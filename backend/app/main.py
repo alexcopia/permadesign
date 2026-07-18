@@ -1,0 +1,46 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .api import elements, evaluation, geocode, scenarios, terrains
+from .db import SessionLocal, engine
+from .models import Base
+from .seed import seed_si_vide
+from .services.erreurs import IntrouvableError, ValidationMetierError
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(engine)
+    with SessionLocal() as session:
+        seed_si_vide(session)
+    yield
+
+
+app = FastAPI(title="PermaDesign Prototype", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(IntrouvableError)
+async def introuvable_handler(request: Request, exc: IntrouvableError):
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(ValidationMetierError)
+async def validation_metier_handler(request: Request, exc: ValidationMetierError):
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+app.include_router(terrains.router)
+app.include_router(scenarios.router)
+app.include_router(elements.router)
+app.include_router(geocode.router)
+app.include_router(evaluation.router)

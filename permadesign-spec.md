@@ -1,0 +1,434 @@
+# PermaDesign — Spécification technique (document de travail)
+
+Statut : document consolidé à partir d'une session de spécification. Couvre le modèle de données et les contrats d'intégration. L'UX reste à traiter (voir section Points ouverts).
+
+## 1. Positionnement
+
+PermaDesign est le troisième produit d'un triptyque logiciel bâti sur la méthodologie permacole de l'auteur :
+
+- **ERP habitat** : plateforme professionnelle de gestion de projet d'habitat permacole (conception, analyse, construction/fabrication, livraison, maintenance).
+- **PermaGuild** : application mobile de terrain, géoréférencée, gestion de guildes.
+- **PermaDesign** : outil de conception, interface web à l'ergonomie simple et ludique (inspiration city-builder / jeu de simulation), permettant de dessiner un aménagement permacole sur une carte.
+
+PermaDesign n'est pas un outil de CAO ni de BIM. Les bâtiments ne sont pas modélisés ni visualisés en 3D dans l'outil : ils sont représentés par une empreinte simplifiée (esquisse) et pointent vers un objet ERP qui, lui, porte le lien vers le modèle détaillé (IFC, SketchUp, etc.) et le cycle de vie complet de l'objet.
+
+PermaDesign se branche sur des API externes pour ses fonctionnalités avancées : référentiel de guildes, moteur de règles d'évaluation (notation par ombelles/pétales).
+
+**Rôle fonctionnel** : produire une esquisse suffisamment informative pour évaluer en temps quasi réel un projet — financièrement, écologiquement, en autonomie, en temps de travail/entretien, en rendement — afin d'aider à une décision initiale. Le détail de conception fine, de fabrication, de construction, de livraison et de maintenance est géré par l'ERP.
+
+## 2. Cartographie et topographie
+
+- MVP : carte plate avec un repère GPS (point d'ancrage, échelle, éventuellement rotation). Suffisant pour valider l'ergonomie et le moteur d'évaluation.
+- L'import de données topographiques réelles (IGN : RGE ALTI pour l'altimétrie, BD ORTHO pour l'imagerie, cadastre pour les parcelles) est un domaine technique distinct. Recommandation : traiter cela comme un service séparé de fourniture de fond de carte, consommé par PermaDesign via une interface abstraite, plutôt que de l'intégrer nativement. Permet de changer de fournisseur sans toucher au cœur applicatif.
+
+## 3. Modèle géométrique
+
+### 3.1 Primitives
+
+Quatre primitives géométriques :
+
+1. **Polygone libre** (vecteur)
+2. **Point** (position sur grille, avec orientation optionnelle)
+3. **Cercle / ellipse** (forme paramétrique simple, rayon ajustable)
+4. **Ligne** — éditée en mode courbe (spline/Bézier) ou angulaire (segments), selon le besoin. La courbe est une commodité d'édition ; pour tout calcul géométrique (longueur, appartenance à une zone, croisement), la ligne est échantillonnée en polyligne dense. *Point ouvert : faut-il conserver aussi les points de contrôle de la courbe d'origine, ou uniquement la polyligne échantillonnée ?*
+
+La primitive rectangle orienté n'a pas été retenue séparément. Tout élément non ponctuel, non circulaire et non linéaire passe en polygone libre (ex. serre, pergola).
+
+### 3.2 Coordonnées
+
+Système à deux niveaux :
+
+- **Coordonnées de grille locale** : utilisées pour le rendu et l'interaction (drag & drop, snapping).
+- **Transformation grille → GPS** : portée par l'entité Terrain (point d'ancrage GPS, échelle mètres/cellule, rotation optionnelle), permettant de convertir toute position en coordonnées géographiques réelles. Nécessaire pour l'interopérabilité avec PermaGuild (géoréférencement réel de terrain).
+
+La résolution de grille est paramétrable par projet (ou dépendante du niveau de zoom), pas une constante universelle — un tiers-lieu de 320 ha et un jardin de 500 m² n'ont pas la même granularité utile.
+
+### 3.3 Rattachement primitive ↔ type d'élément
+
+Le type catalogue détermine un **ensemble de primitives autorisées** (parfois un seul choix, parfois plusieurs) :
+
+| Type catalogue | Primitives autorisées |
+|---|---|
+| Zone permacole (numérotée) | Polygone (toujours) |
+| Zone fonctionnelle (libre) | Polygone (toujours) |
+| Guilde | Point, cercle/ellipse, ou polygone (choix libre de l'utilisateur, esquisse évolutive) |
+| Mare | Cercle/ellipse (par défaut) |
+| Chemin | Ligne |
+| Poulailler | Point |
+| Récupérateur d'eau | Point |
+| Serre | Polygone libre |
+| Pergola | Polygone libre |
+
+Le catalogue complet des types et de leurs attributs est traité en section 5.
+
+## 4. Catégorisation ERP (GLD / WRK / CMP / ELT / GNR)
+
+Taxonomie existante côté backend ERP, orthogonale au type catalogue et à la primitive géométrique :
+
+- **GLD** — créations vivantes (permaculture)
+- **WRK** — créations bâties
+- **CMP** — composants préexistants, non modifiés
+- **ELT** — nœud composite, regroupe d'autres éléments (GLD/WRK/CMP/GNR, y compris ELT imbriqué)
+- **GNR** — élément générique : pas d'objet de suivi de cycle de vie côté ERP, mais peut être modélisé géométriquement côté PermaDesign sans restriction de primitive (le « pas d'objet » concerne uniquement le suivi ERP, pas la représentation spatiale)
+
+La catégorie ERP est un **attribut par instance** d'élément placé, avec une valeur par défaut suggérée selon le type catalogue mais toujours modifiable. Exemple : une mare préexistante est CMP, une mare à creuser est WRK — le type catalogue « mare » ne détermine pas la catégorie à lui seul.
+
+## 5. Catalogue de types d'éléments
+
+Le catalogue est le référentiel des types que l'utilisateur peut choisir en plaçant un élément (mare, chemin, poulailler, guilde, zone, etc.). C'est une définition générique de type, distincte des éléments réellement placés dans un scénario (voir section 6).
+
+### 5.1 Modélisation technique des attributs
+
+- Les attributs propres à chaque type sont stockés en **JSONB dans PostgreSQL**, pas dans une base documentaire séparée : chaque type définit un schéma d'attributs, chaque élément placé stocke un objet JSON conforme à ce schéma, tout en restant dans la même base relationnelle que le reste du système.
+- **Types de données standards** pour les attributs :
+  - `texte`
+  - `nombre` (avec unité optionnelle attachée — un nombre seul est ambigu pour une profondeur, une capacité, etc.)
+  - `booléen`
+  - `liste de choix` (énumération fermée)
+  - `référence` (pointeur vers une compétence ou un produit externe, plutôt que duplication)
+- **Socle commun retenu par défaut** (aucune préférence exprimée sur ce point, position par défaut de l'architecte, réversible) : chaque élément porte un socle d'attributs descriptifs communs (nom, description libre, etc.), complété par les attributs spécifiques à son type.
+- Les attributs sont des **faits descriptifs intrinsèques**, indépendants de tout modèle d'évaluation (voir section 11) — chaque modèle d'évaluation déclare séparément quels attributs il consomme, avec gestion explicite des attributs manquants plutôt qu'un échec silencieux.
+- Chaque type de catalogue porte un drapeau **`cultivable`** (booléen). Un type marqué cultivable (guilde, et potentiellement un potager modélisé en ELT ou un futur type verger) active la capacité d'estimation de rendement décrite en 6.4, sans que cette liste de types soit codée en dur dans le modèle.
+
+### 5.2 Catégories de menu
+
+Les catégories de menu (Eau, Structures légères, etc.) sont un regroupement d'affichage, en relation **plusieurs-à-plusieurs** avec les types catalogue — un type peut apparaître dans plusieurs catégories (ex. la haie brise-vent dans « Clôtures et limites » et « Végétal », le poulailler dans « Structures légères » et « Élevage »). C'est une simple table de liaison, sans conflit avec le reste du modèle (primitives, catégorie ERP et attributs restent portés par le type, pas par la catégorie).
+
+| Catégorie de menu | Éléments qui rentrent dedans | Éléments par défaut MVP |
+|---|---|---|
+| Eau | Mare, bassin de rétention, noue, baissière, citerne, récupérateur d'eau, puits, fossé de drainage, irrigation goutte-à-goutte | Mare, récupérateur d'eau |
+| Structures légères | Serre, pergola, poulailler, abri à outils, composteur, tunnel maraîcher, cabane, atelier extérieur | Serre, pergola, poulailler |
+| Circulation | Chemin, allée, escalier extérieur, portail, passerelle | Chemin |
+| Végétal | Guilde, arbre isolé, haie fruitière, forêt-jardin, verger, planche de potager, prairie fleurie | Guilde |
+| Élevage | Poulailler, ruche, clapier, bergerie, mare à canards | Poulailler |
+| Clôtures et limites | Clôture, haie brise-vent, mur de pierre, portail | Aucun au MVP |
+| Énergie | Panneau solaire, éolienne, méthaniseur | Aucun au MVP |
+| Zone | Zone permacole (numérotée), zone fonctionnelle (libre) | Zone permacole, zone fonctionnelle |
+
+*Catalogue à considérer comme une première bibliothèque de départ, complétée au fil des designs réels plutôt que figée d'avance.*
+
+### 5.3 Zonage permacole (0 à 5)
+
+Deux types distincts au sein de la catégorie Zone :
+
+- **Zone permacole numérotée** : porte un attribut numéro de zone (0 à 5). Les valeurs décimales sont acceptées comme zones de transition légitimes (ex. 1,5), pas d'arrondi systématique.
+- **Zone fonctionnelle libre** : délimitation d'usage sans numérotation (ex. zone humide, zone d'ombre), peut se superposer librement avec les zones permacoles ou entre elles.
+
+**Chevauchement entre zones permacoles numérotées** : signalé par un avertissement non bloquant (cohérent avec le principe de détection de divergence retenu ailleurs dans le modèle, jamais de blocage dur de l'interaction). À l'enregistrement, si un chevauchement persiste, le système **propose** la création d'une zone intermédiaire couvrant l'intersection, avec un numéro par défaut égal à la moyenne des zones concernées (valeur décimale possible). Cette création **découpe géométriquement** les zones d'origine par intersection et différence (opération de géométrie booléenne, portée par PostGIS côté serveur), de sorte que le chevauchement soit réellement résolu et non simplement superposé par une zone supplémentaire.
+
+*Point ouvert (UX) : un accrochage du tracé en cours aux contours des zones déjà présentes, pour éviter le chevauchement dès la saisie, est une aide de dessin à spécifier lors du chantier UX — elle réduit la fréquence du problème sans dispenser du mécanisme de résolution ci-dessus, qui reste nécessaire (ex. après déplacement d'une zone existante).*
+
+### 5.4 Catalogue produit et référentiel de compétences
+
+Deux référentiels distincts, à vocation commerciale et pédagogique, qui **vivent côté ERP** : PermaDesign ne stocke qu'une référence (identifiant) vers l'entrée produit et vers la ou les compétences associées à chaque type d'élément, sur le même principe que la référence externe déjà retenue pour les objets de conception détaillée (section 10.2).
+
+- **Catalogue produit** : usage commercial (vente).
+- **Référentiel de compétences** : double usage — alimente la notation du design (une compétence rare ou complexe peut peser sur l'autonomie ou la faisabilité) et permet de proposer des capsules de formation associées à un type d'élément.
+
+## 6. Entité Élément
+
+Schéma de l'entité de base représentant tout élément placé dans un scénario :
+
+| Champ | Description |
+|---|---|
+| `id` | Identifiant unique |
+| `type_catalogue` | mare, chemin, poulailler, serre, pergola, récupérateur d'eau, guilde, zone permacole, zone fonctionnelle, etc. (catalogue extensible, voir section 5) |
+| `categorie_erp` | GLD \| WRK \| CMP \| ELT \| GNR — défaut suggéré par `type_catalogue`, modifiable par instance |
+| `primitive_geometrique` | Choisie parmi l'ensemble autorisé pour le `type_catalogue` |
+| `attributs` | Objet JSONB conforme au schéma d'attributs du `type_catalogue` (voir 5.1) |
+| `parent_id` | Optionnel — rattachement à un nœud ELT parent (structure en arbre) |
+| `historique_geometrie` | Liste de snapshots `{stade, géométrie, timestamp, source}` — mécanisme générique à tout type d'élément dès le MVP |
+| `zone_permacole_id` | Référence unique vers la zone permacole numérotée qui contient l'élément — voir 6.1 |
+| `zones_fonctionnelles_ids` | Liste de références vers les zones fonctionnelles libres qui contiennent l'élément (peut en contenir plusieurs simultanément) — voir 6.1 |
+| `visible` | Booléen — contrôle utilisateur, indépendant du parent (pas de cascade) |
+| `reference_externe` | Identifiant d'objet ERP, optionnel, vide tant qu'aucun export/liaison n'a eu lieu. Ne pointe jamais directement vers un fichier ou système technique externe (IFC, SketchUp) — voir section 10.2 |
+| `reference_produit` | Optionnel — identifiant vers le catalogue produit côté ERP (voir 5.4) |
+| `references_competences` | Optionnel — liste d'identifiants vers le référentiel de compétences côté ERP (voir 5.4) |
+| `historique_rendement` | Optionnel, actif si le `type_catalogue` est marqué cultivable — liste de snapshots d'estimation de rendement, voir 6.4 |
+
+### 6.1 Appartenance à une zone
+
+Calculée automatiquement par confinement spatial du point de référence de l'élément, **selon deux axes indépendants** : appartenance à une zone permacole numérotée (`zone_permacole_id`, singulière — les zones permacoles ne se chevauchent pas, voir 5.3) et appartenance à une ou plusieurs zones fonctionnelles libres (`zones_fonctionnelles_ids`, liste — les zones fonctionnelles peuvent se superposer entre elles et avec les zones permacoles).
+
+En cas de divergence entre une nouvelle géométrie (ex. après capture terrain) et la zone actuellement assignée sur l'un ou l'autre axe, le système **signale la divergence et propose** à l'utilisateur de changer l'élément de zone ou de modifier la zone — pas de recalcul silencieux, pas de gel définitif non plus.
+
+### 6.2 Historique de géométrie et écart
+
+Mécanisme générique (tous types d'éléments) de suivi de l'évolution de la géométrie d'un élément à travers des stades :
+
+- Stades a minima : **esquisse** (positionnement approximatif en phase de design) et **vérifié terrain** (capture réelle, ex. via PermaGuild). Extensible à d'autres stades futurs (ex. *réalisé*/as-built après construction) sans refonte de schéma.
+- Les deux versions sont **conservées**, jamais écrasées.
+- **Calcul d'écart** entre deux stades, dépendant de la primitive :
+  - Point : distance simple entre les deux positions.
+  - Cercle/ellipse : déplacement du centre + variation de rayon/aire.
+  - Polygone : déplacement du centroïde + différence d'aire + taux de recouvrement (proposition par défaut, à valider avec le moteur d'évaluation).
+
+### 6.3 Capture terrain
+
+- Positionnement initial approximatif dans PermaDesign, puis capture réelle sur site via PermaGuild ou une application dédiée. *Point ouvert : PermaGuild existant vs quatrième application — à trancher plus tard.*
+- Disponible librement sur n'importe quel scénario, sans restriction de statut (cohérent avec l'absence de statut de scénario, voir section 9).
+- Précision GPS smartphone (de l'ordre de quelques mètres, dégradée en sous-couvert végétal) **acceptée comme suffisante** pour le principe d'esquisse évolutive. Pas de méthode de mesure complémentaire (RTK, triangulation) prévue au départ.
+
+### 6.4 Estimation de rendement
+
+Pour tout élément dont le `type_catalogue` est marqué cultivable (guilde, potager, etc.), un rendement agricole peut être estimé et enregistré, sur le même principe de snapshot horodaté que l'historique de géométrie (6.2), avec une exigence de traçabilité de la méthode de calcul.
+
+| Champ du snapshot | Description |
+|---|---|
+| `valeur` | Nombre avec unité (ex. kg/m²/an, kg/an) |
+| `methode` | `manuel` \| `api` |
+| `parametres_utilises` | Paramètres effectivement pris en compte : surface, pratique culturale, plante/guilde, climat, coordonnées, pédologie (Unité Typologique de Sol), selon ce qui a été fourni ou déduit |
+| `projet_id_reference` | Optionnel — si l'API a déduit tout ou partie des paramètres à partir du projet plutôt que de recevoir des valeurs explicites (voir 11.4) |
+| `timestamp` | Horodatage de l'estimation |
+
+Une estimation manuelle est explicitement marquée comme telle dans `methode`, jamais confondue avec une estimation calculée.
+
+## 7. Flux entre éléments
+
+Un flux est une relation orientée d'échange entre deux éléments (au sens large : élément, guilde, bâtiment, zone permacole ou fonctionnelle — tout ce qui est une instance de l'entité Élément, section 6). Exemples : paillage vers un poulailler, compost d'un composteur vers un potager, aromates vers la maison, nourriture du jardin vers la maison, transport (accès tracteur). Notion centrale pour l'évaluation, elle correspond à la matrice fonctionnelle et à l'agencement par diagramme de Venn de la méthodologie source — un flux mal placé se traduit directement par du temps de travail et une autonomie dégradés.
+
+### 7.1 Schéma
+
+| Champ | Description |
+|---|---|
+| `id` | Identifiant unique |
+| `type_flux_id` | Optionnel — référence vers le catalogue structuré de types de flux (paillage, compost, aromates, nourriture, transport/accès, etc., extensible sur le même principe que le catalogue d'éléments) |
+| `type_flux_libre` | Optionnel — texte libre, utilisé quand aucune entrée catalogue ne convient. L'un des deux champs `type_flux_id` / `type_flux_libre` doit être renseigné |
+| `source_id` | Référence vers l'élément ou la zone d'origine — aucune contrainte de type, deux éléments quelconques peuvent être reliés |
+| `destination_id` | Référence vers l'élément ou la zone de destination |
+| `chemin_id` | Optionnel — référence vers un élément de type chemin ; s'il est renseigné, la distance est dérivée de son tracé réel plutôt que calculée à vol d'oiseau |
+| `quantite` | Nombre avec unité, unité par défaut suggérée si `type_flux_id` est renseigné |
+| `frequence` | Nombre d'occurrences plus une unité de période (jour, semaine, mois, saison, an) |
+| `temps_travail` | Estimation saisie par l'utilisateur, avec sa propre unité de période (jour, semaine, saison, année) — non dérivée automatiquement de la distance ou de la fréquence |
+| `distance` | Toujours **calculée**, jamais saisie : longueur du chemin rattaché si `chemin_id` est renseigné, sinon distance à vol d'oiseau entre les points de référence des deux extrémités (centroïde pour polygone/zone, centre pour cercle/ellipse, position pour point, milieu pour ligne) |
+
+Le flux est toujours dirigé, de la source vers la destination.
+
+### 7.2 Points de vigilance
+
+- La pente éventuelle d'un chemin rattaché à un flux dépend d'une donnée d'altimétrie non disponible tant que l'import topographique IGN (section 2) reste hors périmètre MVP — ce n'est donc pas exploitable avant que ce point ouvert soit levé.
+- `quantite`, `frequence` et `temps_travail` peuvent chacun porter une unité de période différente (ex. quantité par livraison, temps de travail par semaine). Le moteur d'évaluation devra normaliser ces périodes sur une base commune (probablement annualisée) pour agréger plusieurs flux d'un même scénario — à traiter dans le contrat d'intégration API d'évaluation (section 11).
+- Un flux n'a pas de représentation géométrique propre à dessiner : il est rendu comme une relation logique entre les points de référence de ses deux extrémités, ou le long du chemin rattaché s'il existe.
+
+## 8. Composition — nœud ELT
+
+- Un ELT est un **nœud d'arborescence** : il porte un élément visuel propre dans PermaDesign, et regroupe des enfants de tout type (GLD, WRK, CMP, GNR, ou un autre ELT imbriqué).
+- Usage : simplifier un design à une échelle donnée sans tout détailler immédiatement (ex. marquer la présence d'un potager sans détailler ses planches, guildes et chemins, voire ne jamais les détailler si la prestation ne le prévoit pas).
+- **Visibilité** : contrôlée manuellement par l'utilisateur, comme un calque. Pas de cascade automatique — masquer un parent ELT n'affecte pas la visibilité de ses enfants.
+- **Évaluation** : un ELT non détaillé (sans enfants) doit porter des attributs sommaires minimaux (surface propre issue de sa géométrie, catégorie fonctionnelle, éventuellement un ordre de grandeur estimé) pour alimenter le moteur d'évaluation. Dès qu'il reçoit des enfants, l'évaluation doit basculer sur l'agrégation des enfants plutôt que sur l'estimation grossière du parent, pour éviter des trous ou un double comptage. *Point ouvert : mécanisme exact de bascule à spécifier.*
+
+## 9. Modèle Terrain / Scénario
+
+- **Terrain** : porte l'ancrage géographique (transformation grille ↔ GPS), la référence de topographie, et les éléments préexistants communs (CMP) partagés par tous les scénarios de ce terrain.
+- **Scénario** : variante de design sur un Terrain donné. Porte son propre ensemble d'éléments conçus (GLD/WRK/ELT/GNR). Référence le Terrain pour hériter des éléments préexistants sans duplication.
+- Pas de mécanisme de branches/fusion façon contrôle de version entre scénarios (architecture volontairement plus simple).
+- **Pas de statut explicite de scénario** côté PermaDesign (pas de brouillon/soumis/retenu/archivé). La promotion et le suivi du cycle de vie se font entièrement côté ERP, après export.
+- Capture terrain disponible librement sur tout scénario, cohérent avec l'absence de statut.
+
+## 10. Sauvegarde, versionnement et export
+
+### 10.1 Support de travail
+
+- La **base de données** (cohérente avec la stack Django/PostgreSQL/PostGIS déjà en place sur l'ERP et PermaGuild) est le support opérationnel des interactions en direct.
+- Le **JSON versionné en git** n'est **pas** le support transactionnel : c'est un mécanisme de sauvegarde à des **points de contrôle délibérés** (fin de session, export explicite, avant promotion).
+- Format : JSON canonique (sérialisation déterministe, diff-friendly) plutôt que YAML.
+- Le flux de revue par pull request sur ces commits est un **usage technique interne** (développeur/équipe), pas une revue destinée à des utilisateurs non techniques. Pas d'UI de diff visuelle grand public nécessaire au MVP.
+
+### 10.2 Référence externe
+
+- `reference_externe` pointe **uniquement** vers un identifiant d'objet ERP, jamais directement vers un fichier ou système technique externe (IFC, SketchUp). L'ERP est la source de vérité unique pour ces objets, leurs fichiers et leurs révisions.
+- Champ optionnel : vide tant qu'aucun export/liaison n'a eu lieu (un élément peut exister en esquisse avant qu'un objet ERP correspondant existe).
+
+### 10.3 Export vers l'ERP
+
+- Action déclenchable sur n'importe quel scénario, à tout moment, sans verrou de statut.
+- Le dernier snapshot JSON committé sert de référence de comparaison : l'état courant du scénario est comparé à ce snapshot pour produire trois listes — **créations**, **mises à jour**, **archivages**.
+- La suppression d'un élément déjà exporté est **propagée** à l'ERP au prochain export, comme signal d'archivage (pas de perte silencieuse d'information côté ERP).
+- Flux **à sens unique** pour le MVP (PermaDesign → ERP). Un canal retour (ERP → PermaDesign, ex. pour pousser un stade *réalisé* après construction) est explicitement **hors périmètre** pour l'instant, mais reste compatible avec l'extensibilité déjà prévue du mécanisme d'historique de géométrie.
+
+## 11. Contrat d'intégration — API d'évaluation
+
+Deux surfaces distinctes :
+
+1. **Indicateurs légers** (financier, écologique, autonomie, temps de travail/entretien, rendement) — appel API en **debounce** à chaque modification substantielle.
+2. **Notation permacole complète** (moteur d'ombelles) — déclenchée explicitement par un **bouton**, jamais automatiquement.
+
+Règles retenues :
+
+- **Charge de l'appel debounce** : état complet du scénario à chaque appel (pas de différentiel — choix de simplicité pour le MVP).
+- **Séquencement des appels** : chaque appel debounce est numéroté ; toute réponse dont le numéro est inférieur au dernier numéro déjà affiché est ignorée côté client. À implémenter dès le MVP pour éviter qu'une réponse obsolète écrase un résultat plus récent.
+- **Modèle d'évaluation nommé et versionné** : chaque appel (indicateurs légers comme notation complète) porte un couple `modele` (nom) + `version` dans son payload, en anticipation d'une pluralité de modèles par secteur d'activité. Pour le MVP, ce couple n'est pas exposé dans l'interface (pas de sélecteur utilisateur), il est fixé par une configuration, mais **doit déjà figurer dans le contrat/mock d'API** pour éviter une rupture de contrat quand le choix sera exposé.
+- **Épinglage de version** : un scénario déjà évalué reste épinglé sur la version du modèle utilisée lors de sa dernière évaluation. Pas de bascule automatique vers la dernière version — migration explicite requise. Cohérent avec la traçabilité historique déjà retenue pour la notation persistée.
+- **Persistance de la notation complète** : chaque résultat du bouton de notation permacole est persisté et horodaté, rattaché au scénario **et au couple modèle/version utilisé**, selon le même principe de snapshot versionné que l'historique de géométrie. Permet la comparaison entre scénarios sans recalcul et garde une trace de l'évolution dans le temps.
+- **Référentiel de guildes** (API externe) : utilisé au minimum pour filtrer les guildes compatibles par zone selon des contraintes pédoclimatiques. *Point ouvert : modalités exactes d'appel (au placement uniquement, ou aussi en réévaluation continue si une zone ou une géométrie change).*
+- **Point de vigilance** : une divergence de géométrie (ex. capture terrain déplaçant une guilde hors de sa zone d'origine) peut invalider une compatibilité pédoclimatique déjà validée à la conception. Le mécanisme de détection de divergence avec proposition d'action (retenu pour l'appartenance de zone, section 6.1) devra probablement s'étendre à la validité des associations de guildes. *Point ouvert.*
+- **Flux (section 7)** : les indicateurs de temps de travail et d'autonomie s'appuient directement sur les flux du scénario. Les payloads d'évaluation doivent inclure l'ensemble des flux, avec leurs quantités, fréquences et temps de travail normalisés sur une base de période commune avant envoi.
+
+### 11.4 Estimation de rendement (module ERP)
+
+Distincte du moteur d'évaluation/notation et du référentiel de guildes : portée par un **module de l'ERP**, avec son propre contrat, plutôt qu'un troisième système totalement indépendant.
+
+- Paramètres optionnels : climat, coordonnées, pédologie (Unité Typologique de Sol), pratique culturale, surface, plante/guilde.
+- Chaque paramètre peut être **fourni explicitement**, ou **déduit par le module ERP** à partir d'un identifiant de projet si l'information est déjà connue à cette échelle (ex. une pédologie déjà établie pour le terrain). Le snapshot enregistre dans tous les cas les paramètres réellement pris en compte, fournis ou déduits, jamais une simple mention « API utilisée » sans détail.
+- *Point ouvert : opportunité de faire remonter climat et pédologie au niveau de l'entité Terrain (section 9) comme données de référence mises en cache pour le terrain entier, plutôt que redéduites à chaque appel — à trancher si la fréquence d'appel le justifie.*
+
+## 12. UX — Modèle d'interaction du canvas
+
+### 12.1 Paradigme d'outil
+
+Sans mode persistant, façon city-builder : sélectionner un type dans le catalogue arme un curseur de pose ; après la pose, retour automatique à l'état de sélection par défaut. Pas de bascule explicite outil sélection / outil dessin comme dans un éditeur vectoriel classique.
+
+Pour un type autorisant plusieurs primitives (ex. guilde : point, cercle, polygone), le choix du type dans le catalogue fait apparaître une sous-sélection rapide de la primitive avant l'armement du curseur de pose.
+
+### 12.2 Sélection
+
+Sélection multiple dès le MVP (rectangle de sélection, clic avec touche modificatrice), nécessaire pour le regroupement a posteriori d'éléments déjà placés en un nœud ELT.
+
+### 12.3 Panneau de calques
+
+Arborescence reflétant la hiérarchie de composition ELT (`parent_id`), pas une liste plate. Chaque nœud porte son propre contrôle de visibilité, sans cascade automatique vers ses enfants.
+
+### 12.4 Accrochage (snapping)
+
+Actif par défaut, à la grille et aux contours des zones existantes, pour limiter les chevauchements de zones permacoles dès la saisie. Dérogation ponctuelle via une touche modificatrice.
+
+### 12.5 Bascule esquisse / vérifié terrain
+
+Un bouton global au niveau du scénario, pas de bascule par élément. En vue terrain, tout élément disposant d'une capture terrain l'affiche ; tout élément n'en disposant pas encore affiche sa géométrie d'esquisse par repli automatique.
+
+### 12.6 Signalements de divergence
+
+Langage visuel unique, réutilisé pour tous les cas de divergence déjà identifiés dans le modèle (zone après capture terrain, chevauchement de zones permacoles, et futures invalidations de compatibilité de guilde) : un badge d'avertissement sur l'élément concerné, plus un panneau centralisé listant tous les signalements en attente.
+
+Aucun signalement ne bloque l'interaction ni l'enregistrement. La proposition de résolution (ex. création d'une zone intermédiaire en cas de chevauchement) reste disponible dans le panneau de signalements tant qu'elle n'est pas traitée.
+
+Ces badges suivent le même régime de visibilité que le reste du détail visuel au dézoom (voir 12.7) : ils disparaissent aux paliers de lecture seule, comme tout le reste.
+
+### 12.7 Zoom et niveaux de détail (LOD)
+
+Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
+
+1. **Rapproché** : sprites/icônes complets, édition possible.
+2. **Intermédiaire** : sprites retirés, seules les zones et les formes géométriques des éléments restent visibles, édition toujours possible.
+3. **Éloigné** : chaque élément est réduit à sa coordonnée centrale (point), **lecture seule**.
+4. **Très éloigné** : seules les zones et les guildes (réduites en point) restent visibles, tout le reste disparaît, **lecture seule**.
+
+Aux paliers 3 et 4, aucune édition n'est possible, seules la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ces niveaux plutôt que affichés mais inopérants.
+
+*Point ouvert : les seuils de zoom exacts déclenchant chaque palier restent à ajuster empiriquement, pas figés à ce stade.*
+
+Cette dégradation progressive résout au passage un risque de performance qu'une cellule de grille de quelques dizaines de centimètres aurait posé sur un terrain de plusieurs centaines d'hectares — la grille d'accrochage (résolution fixe, voir 12.8) reste distincte de la grille visuelle affichée à l'écran, qui suit cette logique de niveau de détail.
+
+### 12.8 Édition d'une géométrie déjà posée
+
+- **Cercle/ellipse** : vrai support ellipse dès le MVP — deux axes ajustables indépendamment plus une rotation, pas seulement un rayon unique.
+- **Polygone et ligne** : ajout et suppression de sommets après le tracé initial dès le MVP, en plus du déplacement des sommets existants.
+
+### 12.9 Système d'unités
+
+- Toute donnée numérique portant une unité (taille de cellule de grille, attributs numériques du catalogue en 5.1) est **stockée en interne dans une unité canonique unique** (métrique), et **convertie à l'affichage et à la saisie** selon la préférence système d'unité de l'utilisateur (métrique ou impérial). Évite toute ambiguïté ou corruption liée à un stockage mélangé.
+- La taille de cellule de grille est un **préréglage**, pas une simple conversion : 40 cm (métrique) et 16 pouces (impérial, entraxe de charpente standard aux États-Unis) sont deux valeurs légitimement différentes proposées selon le système choisi, pas deux affichages de la même valeur.
+
+### 12.10 Barre d'outils du catalogue
+
+- Barre d'outils avec recherche textuelle et filtrage par catégorie, plutôt qu'une arborescence dépliable ou une palette radiale — pensée pour rester utilisable à mesure que le catalogue grossit au fil des designs réels (section 5.2).
+- Un type à primitive unique arme directement le curseur de pose au clic (paradigme sans mode, 12.1).
+- Un type à primitives multiples (ex. guilde) ouvre un **popover contextuel** juste à côté de l'entrée cliquée, proposant le choix de primitive avant l'armement du curseur de pose.
+- Une entrée fixe **élément libre** reste toujours disponible dans la barre d'outils, indépendamment de la recherche et des catégories, pour poser un GNR non catalogué avec une simple description texte — même logique que le texte libre déjà retenu pour les flux non catalogués (7.1).
+
+### 12.11 Création de flux
+
+Mode dédié, distinct du placement d'éléments : l'utilisateur clique d'abord sur l'élément source, puis sur l'élément destination, avant qu'une sélection du type de flux (catalogue structuré ou texte libre, section 7.1) n'apparaisse.
+
+### 12.12 Panneau d'attributs
+
+Panneau latéral fixe, à l'opposé de la barre d'outils du catalogue, affichant les champs JSONB propres au type de l'élément actuellement sélectionné (section 5.1). Cohérent avec le panneau de calques déjà retenu pour la hiérarchie ELT (12.3), qui occupe vraisemblablement un troisième espace de l'interface.
+
+### 12.13 Édition du catalogue
+
+Hors interface pour le MVP : l'ajout de nouveaux types, attributs, primitives autorisées ou catégories se fait en back-office ou directement en base de données, pas dans PermaDesign lui-même. Cohérent avec l'intention de constituer la bibliothèque au fil des designs réels plutôt que de la figer d'avance (5.2).
+
+### 12.14 Création et configuration d'un Terrain
+
+Le point d'ancrage GPS est **obligatoire** à la création d'un Terrain — un terrain sans ancrage réel n'a pas de sens d'usage, même si le modèle de coordonnées (3.2) le tolérerait techniquement, puisque les positions des éléments sont stockées en coordonnées de grille locale, indépendamment de la transformation GPS.
+
+**Flux de création** : un sélecteur de carte mondiale, à la manière d'OpenStreetMap ou Google Maps — pan, zoom, clic pour poser le point de référence — couplé à un champ de saisie de coordonnées GPS directes, synchronisé dans les deux sens (saisir des coordonnées recentre la carte et pose le point ; cliquer sur la carte remplit le champ). Une **recherche par adresse ou nom de lieu** (géocodage) est nécessaire dès le MVP pour accélérer la localisation, en complément du pan/zoom manuel.
+
+Ce sélecteur mondial est une pièce d'interface distincte du canvas de conception : il travaille en coordonnées géographiques réelles à l'échelle du monde, alors que le canvas travaille en coordonnées de grille locale (3.2). **OpenStreetMap** suffit comme fond de carte pour ce sélecteur au MVP — besoin plus léger que l'import topographique IGN déjà différé (section 2), puisqu'il s'agit seulement de pointer un lieu, pas d'importer des données d'altimétrie ou de cadastre.
+
+Seul le point GPS bloque la création. L'échelle (mètres par cellule de grille) et la rotation restent à une valeur par défaut, modifiables ensuite depuis les paramètres du terrain, sans étape supplémentaire obligatoire à la création.
+
+### 12.15 Scénarios : création, duplication et bascule
+
+- Un nouveau scénario peut être créé vide (héritant uniquement des éléments préexistants CMP du Terrain, section 9), ou par **duplication ponctuelle** d'un scénario existant, qui en copie l'état courant comme point de départ indépendant. Pas de lien vivant ensuite entre l'original et la copie, cohérent avec l'absence de branches/fusion.
+- La duplication ne copie **pas** l'historique : chaque élément dupliqué repart avec un unique stade esquisse correspondant à son état courant au moment de la copie, sans reprendre les stades vérifié terrain antérieurs ni l'historique de rendement (6.4) — un scénario dupliqué est une nouvelle variante hypothétique, pas la continuation d'un relevé terrain réel.
+- La duplication **réinitialise systématiquement** `reference_externe` sur tous les éléments copiés : sans cela, un export du scénario dupliqué mettrait à jour par erreur les objets ERP déjà liés au scénario d'origine plutôt que d'en créer de nouveaux (10.3).
+- La notation permacole persistée (11) n'est pas copiée : un scénario dupliqué démarre sans historique d'évaluation, à réévaluer.
+- La bascule entre scénarios d'un même terrain se fait par un **sélecteur direct dans le canvas** (barre ou en-tête persistant), sans quitter la vue de dessin. Ce même en-tête porte vraisemblablement aussi la bascule esquisse/terrain (12.5) et les actions dupliquer/nouveau scénario/exporter vers l'ERP (10.3).
+
+### 12.16 Tableau de bord — indicateurs légers
+
+- Panneau ouvert à la demande (bouton ou onglet), **masqué par défaut** — ne charge pas en continu l'interface de conception, à la différence d'une barre HUD permanente.
+- Affiche les indicateurs légers (financier, écologique, autonomie, temps de travail/entretien, rendement agrégé) issus de l'appel debounce (11), avec le séquencement déjà retenu pour éviter qu'une réponse obsolète écrase un résultat plus récent.
+- Le rendement affiché ici agrège les `historique_rendement` (6.4) de tous les éléments cultivables du scénario ; le détail par élément reste accessible via le panneau d'attributs (12.12).
+
+### 12.17 Notation permacole complète
+
+- Diagramme radial (façon fleur/pétales, cohérent avec le vocabulaire d'ombelles de la méthodologie), affiché dans un **panneau dédié** que l'utilisateur peut garder ouvert à côté du canvas, plutôt qu'une fenêtre modale bloquante — cohérent avec le principe déjà retenu de ne jamais interrompre le flux de conception.
+- Déclenché par le bouton de notation complète (11) ; résultat persisté et horodaté par scénario et par couple modèle/version (11).
+
+### 12.18 Comparaison entre scénarios
+
+Hors périmètre pour le MVP : chaque scénario se consulte individuellement, pas de vue côte à côte. La donnée nécessaire à une comparaison future (notation persistée par scénario et version, section 11) est déjà en place, ce qui rend cette vue ajoutable ultérieurement sans changement de modèle.
+
+## 13. Direction graphique
+
+### 13.1 Perspective et technologie de rendu
+
+- **Perspective isométrique**, façon city-builder, plutôt qu'une vue du dessus classique.
+- Le modèle géométrique **reste stocké en coordonnées 2D à plat**, vue du dessus (section 3.2 : grille, zones, transformation GPS) : l'isométrie est une **projection de rendu appliquée à l'affichage**, une caméra virtuelle, pas un changement du modèle de données.
+- **Moteur de rendu canvas/WebGL orienté jeu** (ex. PixiJS), plus adapté à l'isométrie et à la performance qu'un rendu SVG pur, notamment pour le tri en profondeur des éléments et l'affichage d'un grand nombre de sprites sur un terrain étendu.
+
+### 13.2 Exigences d'implémentation propres à l'isométrie
+
+- **Tri en profondeur** (depth sorting) : les éléments doivent être dessinés de l'arrière vers l'avant selon leur position dans le monde, pour que les occultations visuelles soient correctes — absent d'une vue du dessus classique.
+- **Projection inverse** : toute interaction de pointage (clic, glissement d'un sommet ou d'une poignée, 12.8) doit repasser du repère écran au repère du monde via la projection inverse avant d'être appliquée à la géométrie stockée.
+- Un cercle en coordonnées du monde apparaît visuellement comme une ellipse une fois projeté à l'écran, du fait du raccourci isométrique — à ne pas confondre avec la primitive ellipse elle-même (3.1), qui reste une forme distincte définie en coordonnées du monde.
+
+### 13.3 Icônes de catalogue
+
+- Chaque entrée du catalogue (section 5) porte une icône en tant que **donnée de configuration**, remplaçable sans toucher au code.
+- Pour le MVP, des **icônes de substitution plates et schématiques** suffisent, même posées sur un fond isométrique — pas besoin d'icônes déjà stylisées en isométrique à ce stade, pour ne pas ralentir le développement initial.
+
+### 13.4 Système de couleur et accessibilité
+
+**Contrainte d'accessibilité non négociable** : conçu pour rester lisible en daltonisme (protanopie/deutéranopie notamment), ce qui exclut tout encodage reposant sur un changement de **teinte** seul, en particulier la paire rouge/vert et les dégradés traversant jaune-vert.
+
+- **Zones permacoles numérotées (5.3)** : dégradé **mono-teinte**, vert très pâle (zone 1) à vert profond (zone 5) — variation de clarté uniquement, jamais de changement de teinte. Le numéro de zone est **toujours** affiché en texte sur la zone, jamais porté par la seule couleur.
+- **Zones fonctionnelles libres** : famille de teinte distincte des verts (ex. bleu-gris désaturé), pour ne jamais se confondre visuellement avec le zonage permacole.
+- **Badges de signalement (12.6)** : forme distincte (icône, pas une simple pastille de couleur), teinte bleu ou orange plutôt que rouge/vert.
+- **Distinction esquisse / vérifié terrain (12.5)** : encodée par le style de trait (pointillé/plein), pas par la couleur, cohérent avec ce qui était déjà pressenti.
+- **Neutres et fond** : blanc cassé, beige naturel, gris chaud — pas de blanc pur ni de noir pur.
+- **Ambiance générale** : naturel, sobre, pragmatique — outil de jardinier sérieux plutôt que jeu vidéo, tout en gardant la légèreté d'interaction d'un city-builder (13.1).
+
+### 13.5 Imagerie et typographie
+
+- **Imagerie** : jardins-forêts en vue isométrique, guildes représentées comme des groupements de plantes stylisés, mares, poulaillers, serres — esthétique de carnet de jardin plutôt que rendu photoréaliste.
+- **Typographie** : sans-serif géométrique et arrondie pour les titres, sans-serif utilitaire pour le corps de texte.
+
+## 14. Points ouverts (à traiter dans les prochaines sessions)
+
+- Liste exhaustive des attributs spécifiques par type de catalogue (au-delà des catégories et exemples déjà esquissés en section 5.2) et de leurs types de données précis.
+- Catalogue structuré des types de flux (paillage, compost, aromates, nourriture, transport/accès, etc.) et unités par défaut associées — non détaillé, seule la structure de l'entité Flux est posée (section 7).
+- Règle de normalisation des périodes hétérogènes (`quantite`, `frequence`, `temps_travail`) pour l'agrégation des flux par le moteur d'évaluation (section 11).
+- Interface exacte du mode de recherche/filtre de la barre d'outils du catalogue (facettes disponibles au-delà du nom et de la catégorie).
+- Seuils de zoom exacts déclenchant chaque palier de niveau de détail (voir 12.7).
+- Mécanisme exact de bascule d'évaluation ELT parent → agrégation des enfants au moment du premier ajout d'enfant.
+- Modalités d'appel au référentiel de guildes (ponctuel au placement vs réévaluation continue).
+- Choix entre PermaGuild existant et quatrième application dédiée pour la capture terrain.
+- Extension éventuelle du mécanisme de détection de divergence à la validité des associations de guildes après déplacement.
+- Canal retour ERP → PermaDesign (différé, explicitement hors MVP).
+- Stockage des points de contrôle de courbe (mode ligne courbe) : polyligne échantillonnée seule, ou conservation aussi des points de contrôle d'origine.
+- Opportunité de mettre en cache climat et pédologie au niveau du Terrain plutôt que de les redéduire à chaque appel de rendement (voir 11.4).
+- Vue de comparaison entre scénarios (12.18), différée au-delà du MVP.
+- Production des icônes définitives de catalogue, au-delà des icônes de substitution retenues pour le MVP (13.3).

@@ -1,0 +1,1089 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PermaDesign Prototype",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/terrains": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Lister Terrains",
+        "operationId": "lister_terrains_terrains_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TerrainOut"
+                  },
+                  "type": "array",
+                  "title": "Response Lister Terrains Terrains Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Creer Terrain",
+        "operationId": "creer_terrain_terrains_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerrainCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerrainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Obtenir Terrain",
+        "operationId": "obtenir_terrain_terrains__terrain_id__get",
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerrainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/scenarios": {
+      "post": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Creer Scenario",
+        "operationId": "creer_scenario_terrains__terrain_id__scenarios_post",
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Lister Scenarios",
+        "operationId": "lister_scenarios_terrains__terrain_id__scenarios_get",
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioOut"
+                  },
+                  "title": "Response Lister Scenarios Terrains  Terrain Id  Scenarios Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Obtenir Scenario",
+        "operationId": "obtenir_scenario_scenarios__scenario_id__get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/elements": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Creer Element",
+        "operationId": "creer_element_scenarios__scenario_id__elements_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElementCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}": {
+      "put": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Modifier Element",
+        "operationId": "modifier_element_elements__element_id__put",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElementUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Supprimer Element",
+        "operationId": "supprimer_element_elements__element_id__delete",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/geocode": {
+      "get": {
+        "tags": [
+          "geocode"
+        ],
+        "summary": "Geocoder",
+        "operationId": "geocoder_geocode_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultatGeocodage"
+                  },
+                  "title": "Response Geocoder Geocode Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/evaluation-preview": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Apercu Evaluation",
+        "operationId": "apercu_evaluation_scenarios__scenario_id__evaluation_preview_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ElementCreate": {
+        "properties": {
+          "type_catalogue": {
+            "type": "string",
+            "enum": [
+              "guilde",
+              "mare",
+              "poulailler",
+              "chemin"
+            ],
+            "title": "Type Catalogue"
+          },
+          "primitive_geometrique": {
+            "type": "string",
+            "enum": [
+              "point",
+              "cercle",
+              "ellipse",
+              "polygone",
+              "ligne"
+            ],
+            "title": "Primitive Geometrique"
+          },
+          "geometrie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeometriePoint"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieCercle"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieEllipse"
+              },
+              {
+                "$ref": "#/components/schemas/GeometriePolygone"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieLigne"
+              }
+            ],
+            "title": "Geometrie",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "cercle": "#/components/schemas/GeometrieCercle",
+                "ellipse": "#/components/schemas/GeometrieEllipse",
+                "ligne": "#/components/schemas/GeometrieLigne",
+                "point": "#/components/schemas/GeometriePoint",
+                "polygone": "#/components/schemas/GeometriePolygone"
+              }
+            }
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type_catalogue",
+          "primitive_geometrique",
+          "geometrie"
+        ],
+        "title": "ElementCreate"
+      },
+      "ElementOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "type_catalogue": {
+            "type": "string",
+            "enum": [
+              "guilde",
+              "mare",
+              "poulailler",
+              "chemin"
+            ],
+            "title": "Type Catalogue"
+          },
+          "primitive_geometrique": {
+            "type": "string",
+            "enum": [
+              "point",
+              "cercle",
+              "ellipse",
+              "polygone",
+              "ligne"
+            ],
+            "title": "Primitive Geometrique"
+          },
+          "geometrie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeometriePoint"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieCercle"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieEllipse"
+              },
+              {
+                "$ref": "#/components/schemas/GeometriePolygone"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieLigne"
+              }
+            ],
+            "title": "Geometrie",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "cercle": "#/components/schemas/GeometrieCercle",
+                "ellipse": "#/components/schemas/GeometrieEllipse",
+                "ligne": "#/components/schemas/GeometrieLigne",
+                "point": "#/components/schemas/GeometriePoint",
+                "polygone": "#/components/schemas/GeometriePolygone"
+              }
+            }
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "type_catalogue",
+          "primitive_geometrique",
+          "geometrie",
+          "nom"
+        ],
+        "title": "ElementOut"
+      },
+      "ElementUpdate": {
+        "properties": {
+          "geometrie": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/GeometriePoint"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GeometrieCercle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GeometrieEllipse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GeometriePolygone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GeometrieLigne"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "cercle": "#/components/schemas/GeometrieCercle",
+                    "ellipse": "#/components/schemas/GeometrieEllipse",
+                    "ligne": "#/components/schemas/GeometrieLigne",
+                    "point": "#/components/schemas/GeometriePoint",
+                    "polygone": "#/components/schemas/GeometriePolygone"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometrie"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "title": "ElementUpdate"
+      },
+      "EvaluationPreview": {
+        "properties": {
+          "financier": {
+            "type": "number",
+            "title": "Financier"
+          },
+          "ecologique": {
+            "type": "string",
+            "title": "Ecologique"
+          },
+          "autonomie": {
+            "type": "number",
+            "title": "Autonomie"
+          }
+        },
+        "type": "object",
+        "required": [
+          "financier",
+          "ecologique",
+          "autonomie"
+        ],
+        "title": "EvaluationPreview"
+      },
+      "GeometrieCercle": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "cercle",
+            "title": "Type"
+          },
+          "centre_x": {
+            "type": "number",
+            "title": "Centre X"
+          },
+          "centre_y": {
+            "type": "number",
+            "title": "Centre Y"
+          },
+          "rayon": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Rayon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "centre_x",
+          "centre_y",
+          "rayon"
+        ],
+        "title": "GeometrieCercle"
+      },
+      "GeometrieEllipse": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ellipse",
+            "title": "Type"
+          },
+          "centre_x": {
+            "type": "number",
+            "title": "Centre X"
+          },
+          "centre_y": {
+            "type": "number",
+            "title": "Centre Y"
+          },
+          "rayon_x": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Rayon X"
+          },
+          "rayon_y": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Rayon Y"
+          },
+          "rotation": {
+            "type": "number",
+            "title": "Rotation",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "centre_x",
+          "centre_y",
+          "rayon_x",
+          "rayon_y"
+        ],
+        "title": "GeometrieEllipse"
+      },
+      "GeometrieLigne": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "ligne",
+            "title": "Type"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "points"
+        ],
+        "title": "GeometrieLigne"
+      },
+      "GeometriePoint": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "point",
+            "title": "Type"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "x",
+          "y"
+        ],
+        "title": "GeometriePoint"
+      },
+      "GeometriePolygone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "polygone",
+            "title": "Type"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 3,
+            "title": "Points"
+          },
+          "rayon_angles": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Rayon Angles",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "points"
+        ],
+        "title": "GeometriePolygone"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ResultatGeocodage": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "lat",
+          "lon"
+        ],
+        "title": "ResultatGeocodage"
+      },
+      "ScenarioCreate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "ScenarioCreate"
+      },
+      "ScenarioDetailOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "terrain_id": {
+            "type": "integer",
+            "title": "Terrain Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/ElementOut"
+            },
+            "type": "array",
+            "title": "Elements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "terrain_id",
+          "nom",
+          "elements"
+        ],
+        "title": "ScenarioDetailOut"
+      },
+      "ScenarioOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "terrain_id": {
+            "type": "integer",
+            "title": "Terrain Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "terrain_id",
+          "nom"
+        ],
+        "title": "ScenarioOut"
+      },
+      "TerrainCreate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "ancrage_lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Ancrage Lat"
+          },
+          "ancrage_lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Ancrage Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "ancrage_lat",
+          "ancrage_lon"
+        ],
+        "title": "TerrainCreate"
+      },
+      "TerrainOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "ancrage_lat": {
+            "type": "number",
+            "title": "Ancrage Lat"
+          },
+          "ancrage_lon": {
+            "type": "number",
+            "title": "Ancrage Lon"
+          },
+          "taille_cellule_m": {
+            "type": "number",
+            "title": "Taille Cellule M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nom",
+          "ancrage_lat",
+          "ancrage_lon",
+          "taille_cellule_m"
+        ],
+        "title": "TerrainOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

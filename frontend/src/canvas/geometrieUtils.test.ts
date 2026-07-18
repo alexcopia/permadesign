@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  airePolygone,
+  contourPolygoneArrondi,
+  formatterMesure,
+  longueurPolyligne,
+  mesureGeometrie,
+} from './geometrieUtils'
+
+const TRIANGLE: [number, number][] = [
+  [0, 0],
+  [4, 0],
+  [2, 3],
+]
+
+describe('contourPolygoneArrondi', () => {
+  it('rend les sommets inchangés quand le rayon est nul', () => {
+    expect(contourPolygoneArrondi(TRIANGLE, 0)).toEqual([
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 2, y: 3 },
+    ])
+  })
+
+  it('remplace chaque angle par une courbe échantillonnée', () => {
+    const contour = contourPolygoneArrondi(TRIANGLE, 0.8, 6)
+    expect(contour.length).toBe(TRIANGLE.length * 7)
+    for (const p of contour) {
+      expect(Number.isFinite(p.x)).toBe(true)
+      expect(Number.isFinite(p.y)).toBe(true)
+    }
+    // Le contour arrondi ne passe plus par les sommets d'origine.
+    for (const [sx, sy] of TRIANGLE) {
+      for (const p of contour) {
+        expect(Math.hypot(p.x - sx, p.y - sy)).toBeGreaterThan(0.01)
+      }
+    }
+  })
+
+  it('borne le rayon à la moitié des arêtes adjacentes', () => {
+    // Rayon énorme : les tangentes doivent rester aux milieux des arêtes,
+    // sans produire de points aberrants hors du triangle.
+    const contour = contourPolygoneArrondi(TRIANGLE, 100, 4)
+    for (const p of contour) {
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(4)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(3)
+    }
+  })
+})
+
+describe('mesures', () => {
+  it("longueur cumulée d'une polyligne", () => {
+    expect(longueurPolyligne([[0, 0], [3, 4], [3, 10]])).toBeCloseTo(11, 9)
+  })
+
+  it('aire du triangle par la formule du lacet', () => {
+    expect(airePolygone([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 2, y: 3 }])).toBeCloseTo(6, 9)
+  })
+
+  it('mesures par géométrie : cercle, ellipse, ligne, point', () => {
+    expect(mesureGeometrie({ type: 'cercle', centre_x: 0, centre_y: 0, rayon: 2 })).toEqual({
+      type: 'aire',
+      valeur: Math.PI * 4,
+    })
+    expect(
+      mesureGeometrie({
+        type: 'ellipse', centre_x: 0, centre_y: 0, rayon_x: 3, rayon_y: 1.5, rotation: 0.4,
+      })?.valeur,
+    ).toBeCloseTo(Math.PI * 4.5, 9)
+    expect(mesureGeometrie({ type: 'ligne', points: [[0, 0], [0, 5]] })).toEqual({
+      type: 'longueur',
+      valeur: 5,
+    })
+    expect(mesureGeometrie({ type: 'point', x: 1, y: 1 })).toBeNull()
+  })
+
+  it("l'arrondi des angles réduit l'aire du polygone", () => {
+    const vif = mesureGeometrie({ type: 'polygone', points: TRIANGLE, rayon_angles: 0 })!
+    const arrondi = mesureGeometrie({ type: 'polygone', points: TRIANGLE, rayon_angles: 0.8 })!
+    expect(vif.valeur).toBeCloseTo(6, 6)
+    expect(arrondi.valeur).toBeLessThan(vif.valeur)
+    expect(arrondi.valeur).toBeGreaterThan(4)
+  })
+
+  it('formate en unités réelles selon la taille de cellule', () => {
+    // 25 unités² × (0,4 m)² = 4 m² ; 10 unités × 0,4 m = 4 m
+    expect(formatterMesure({ type: 'aire', valeur: 25 }, 0.4)).toBe('4 m²')
+    expect(formatterMesure({ type: 'longueur', valeur: 10 }, 0.4)).toBe('4 m')
+  })
+})

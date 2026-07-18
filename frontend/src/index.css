@@ -1,0 +1,355 @@
+/* Palette : verts et neutres naturels (blanc cassé, beige, gris chaud). */
+:root {
+  --fond: #f6f3ec;
+  --fond-panneau: #efe9dc;
+  --encre: #3a372f;
+  --encre-douce: #6b6457;
+  --vert: #5d8a54;
+  --vert-fonce: #3c5c36;
+  --accent: #c07b3a;
+  --bordure: #d9d2c0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--fond);
+  color: var(--encre);
+}
+
+h1 {
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1rem;
+  margin: 0 0 0.6rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  background: #fdfbf5;
+  color: var(--encre);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--vert);
+}
+
+button.primaire {
+  background: var(--vert);
+  border-color: var(--vert-fonce);
+  color: #fdfbf5;
+}
+
+button.danger {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  background: #fdfbf5;
+  width: 100%;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--encre-douce);
+  margin-bottom: 0.6rem;
+}
+
+.placeholder,
+.hint {
+  color: var(--encre-douce);
+  font-size: 0.85rem;
+}
+
+.page-message {
+  padding: 2rem;
+}
+
+/* --- Accueil --- */
+.home {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.home-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.terrain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+.terrain-card {
+  background: #fdfbf5;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.terrain-card h3 {
+  margin: 0 0 0.2rem;
+}
+
+.terrain-card .coords {
+  color: var(--encre-douce);
+  font-size: 0.8rem;
+  margin: 0 0 0.6rem;
+}
+
+.terrain-card form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.terrain-card form button {
+  white-space: nowrap;
+}
+
+.scenario-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.scenario-list li {
+  padding: 0.25rem 0;
+}
+
+.scenario-list a {
+  color: var(--vert-fonce);
+  font-weight: 600;
+}
+
+/* --- Modale terrain --- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(58, 55, 47, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: var(--fond);
+  border-radius: 12px;
+  padding: 1.2rem;
+  width: min(640px, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.map-picker {
+  height: 300px;
+  border-radius: 8px;
+  margin: 0.6rem 0;
+}
+
+.geocode-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.geocode-resultats {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  max-height: 140px;
+  overflow-y: auto;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  background: #fdfbf5;
+}
+
+.geocode-resultats li button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.geocode-resultats li button:hover {
+  background: var(--fond-panneau);
+}
+
+.coord-row {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.coord-row label {
+  flex: 1;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.erreur {
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+/* --- Page scénario --- */
+.scenario-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.scenario-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--bordure);
+  background: var(--fond-panneau);
+}
+
+.scenario-header a {
+  color: var(--vert-fonce);
+}
+
+.evaluation-badge {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--encre-douce);
+  background: #fdfbf5;
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+}
+
+.scenario-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.toolbar,
+.element-panel {
+  width: 230px;
+  flex-shrink: 0;
+  padding: 1rem;
+  background: var(--fond-panneau);
+  overflow-y: auto;
+}
+
+.toolbar {
+  border-right: 1px solid var(--bordure);
+}
+
+.element-panel {
+  border-left: 1px solid var(--bordure);
+}
+
+.toolbar-entry {
+  position: relative;
+  margin-bottom: 0.4rem;
+}
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.toolbar-btn.actif {
+  border-color: var(--vert-fonce);
+  background: #e6efe2;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.swatch-poulailler {
+  border-radius: 2px;
+}
+
+.swatch-chemin {
+  height: 3px;
+  border-radius: 0;
+}
+
+.popover-primitives {
+  margin: 0.3rem 0 0.3rem 1.4rem;
+  background: #fdfbf5;
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  box-shadow: 0 2px 8px rgba(58, 55, 47, 0.15);
+}
+
+.aide-pose {
+  margin-top: 1rem;
+  font-size: 0.82rem;
+  color: var(--encre-douce);
+  border-top: 1px solid var(--bordure);
+  padding-top: 0.8rem;
+}
+
+.canvas-wrapper {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-wrapper canvas {
+  display: block;
+}
+
+/* Curseur de rotation de la vue (Maj enfoncée) : flèches circulaires façon SketchUp. */
+.canvas-wrapper.rotation-vue,
+.canvas-wrapper.rotation-vue canvas {
+  cursor: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%233a372f' stroke='%23fdfbf5' stroke-width='0.8' d='M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm-6 8c0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3c-3.31 0-6-2.69-6-6z'/%3E%3C/svg%3E") 12 12, grab;
+}

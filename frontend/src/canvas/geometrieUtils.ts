@@ -1,0 +1,144 @@
+import type { Geometrie } from '../api/client'
+import type { Point2D } from './projection'
+
+export const arrondir = (v: number) => Math.round(v * 100) / 100
+
+export function pointReference(geometrie: Geometrie): Point2D {
+  switch (geometrie.type) {
+    case 'point':
+      return { x: geometrie.x, y: geometrie.y }
+    case 'cercle':
+    case 'ellipse':
+      return { x: geometrie.centre_x, y: geometrie.centre_y }
+    case 'polygone':
+    case 'ligne': {
+      const points = geometrie.points
+      const somme = points.reduce((acc, [x, y]) => ({ x: acc.x + x, y: acc.y + y }), {
+        x: 0,
+        y: 0,
+      })
+      return { x: somme.x / points.length, y: somme.y / points.length }
+    }
+  }
+}
+
+export function translater(geometrie: Geometrie, dx: number, dy: number): Geometrie {
+  switch (geometrie.type) {
+    case 'point':
+      return { ...geometrie, x: geometrie.x + dx, y: geometrie.y + dy }
+    case 'cercle':
+    case 'ellipse':
+      return { ...geometrie, centre_x: geometrie.centre_x + dx, centre_y: geometrie.centre_y + dy }
+    case 'polygone':
+    case 'ligne':
+      return {
+        ...geometrie,
+        points: geometrie.points.map(([x, y]) => [x + dx, y + dy] as [number, number]),
+      }
+  }
+}
+
+export function deplacerSommet(
+  geometrie: Geometrie,
+  index: number,
+  position: Point2D,
+): Geometrie {
+  if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return geometrie
+  const points = geometrie.points.map((p, i) =>
+    i === index ? ([position.x, position.y] as [number, number]) : p,
+  )
+  return { ...geometrie, points }
+}
+
+export function distance(a: Point2D, b: Point2D): number {
+  return Math.hypot(b.x - a.x, b.y - a.y)
+}
+
+export function longueurPolyligne(points: [number, number][]): number {
+  let total = 0
+  for (let i = 1; i < points.length; i++) {
+    total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+  }
+  return total
+}
+
+// Aire d'un polygone par la formule du lacet (shoelace).
+export function airePolygone(points: Point2D[]): number {
+  let somme = 0
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    somme += points[j].x * points[i].y - points[i].x * points[j].y
+  }
+  return Math.abs(somme) / 2
+}
+
+export type Mesure = { type: 'aire' | 'longueur'; valeur: number }
+
+// Mesure caractéristique d'une géométrie, en unités de grille (aire en
+// unités², longueur en unités) — null pour un point.
+export function mesureGeometrie(geometrie: Geometrie): Mesure | null {
+  switch (geometrie.type) {
+    case 'point':
+      return null
+    case 'cercle':
+      return { type: 'aire', valeur: Math.PI * geometrie.rayon ** 2 }
+    case 'ellipse':
+      return { type: 'aire', valeur: Math.PI * geometrie.rayon_x * geometrie.rayon_y }
+    case 'polygone':
+      return {
+        type: 'aire',
+        valeur: airePolygone(
+          contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0),
+        ),
+      }
+    case 'ligne':
+      return { type: 'longueur', valeur: longueurPolyligne(geometrie.points) }
+  }
+}
+
+// Conversion en unités réelles via la taille de cellule du Terrain (mètres).
+export function formatterMesure(mesure: Mesure, tailleCelluleM: number): string {
+  const valeur =
+    mesure.type === 'aire'
+      ? mesure.valeur * tailleCelluleM ** 2
+      : mesure.valeur * tailleCelluleM
+  const texte = valeur.toLocaleString('fr-FR', {
+    maximumFractionDigits: valeur < 10 ? 2 : 1,
+  })
+  return `${texte} ${mesure.type === 'aire' ? 'm²' : 'm'}`
+}
+
+// Contour d'un polygone à angles arrondis, en coordonnées monde : chaque angle
+// est remplacé par une courbe de Bézier quadratique dont les tangentes partent
+// à `rayon` du sommet (borné à la moitié de chaque arête adjacente).
+export function contourPolygoneArrondi(
+  points: [number, number][],
+  rayon: number,
+  segmentsParAngle = 6,
+): Point2D[] {
+  if (rayon <= 0 || points.length < 3) return points.map(([x, y]) => ({ x, y }))
+  const n = points.length
+  const resultat: Point2D[] = []
+  for (let i = 0; i < n; i++) {
+    const [px, py] = points[i]
+    const [ax, ay] = points[(i - 1 + n) % n]
+    const [bx, by] = points[(i + 1) % n]
+    const l1 = Math.hypot(ax - px, ay - py)
+    const l2 = Math.hypot(bx - px, by - py)
+    if (l1 === 0 || l2 === 0) {
+      resultat.push({ x: px, y: py })
+      continue
+    }
+    const t1 = Math.min(rayon, l1 / 2)
+    const t2 = Math.min(rayon, l2 / 2)
+    const p1 = { x: px + ((ax - px) / l1) * t1, y: py + ((ay - py) / l1) * t1 }
+    const p2 = { x: px + ((bx - px) / l2) * t2, y: py + ((by - py) / l2) * t2 }
+    for (let s = 0; s <= segmentsParAngle; s++) {
+      const u = s / segmentsParAngle
+      const a = (1 - u) ** 2
+      const b = 2 * (1 - u) * u
+      const c = u ** 2
+      resultat.push({ x: a * p1.x + b * px + c * p2.x, y: a * p1.y + b * py + c * p2.y })
+    }
+  }
+  return resultat
+}
