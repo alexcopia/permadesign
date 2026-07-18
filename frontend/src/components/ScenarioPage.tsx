@@ -1,48 +1,174 @@
-import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
 
-import { useApercuEvaluation, useScenario } from '../api/hooks'
+import { useCatalogue, useCreerFlux, useScenario, useSignalements, useTerrain, useTypesFlux } from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
-import { useUIStore } from '../state/uiStore'
+import { editionPossible, palierPourZoom } from '../canvas/lod'
+import { type PanneauLateral, useUIStore } from '../state/uiStore'
+import { DashboardPanel } from './DashboardPanel'
 import { ElementPanel } from './ElementPanel'
+import { FluxPanel } from './FluxPanel'
+import { LayersPanel } from './LayersPanel'
+import { NotationPanel } from './NotationPanel'
+import { ScenarioHeader } from './ScenarioHeader'
+import { SignalementsPanel } from './SignalementsPanel'
+import { TerrainSettingsModal } from './TerrainSettingsModal'
 import { Toolbar } from './Toolbar'
+
+const ONGLETS: { cle: PanneauLateral; libelle: string }[] = [
+  { cle: 'element', libelle: 'Élément' },
+  { cle: 'calques', libelle: 'Calques' },
+  { cle: 'signalements', libelle: 'Signal.' },
+  { cle: 'tableau_bord', libelle: 'Indicateurs' },
+  { cle: 'notation', libelle: 'Notation' },
+]
 
 export function ScenarioPage() {
   const { scenarioId } = useParams()
   const id = Number(scenarioId)
   const { data: scenario, isLoading, error } = useScenario(id)
-  const { data: evaluation } = useApercuEvaluation(id)
+  const { data: catalogue } = useCatalogue()
+  const { data: signalements } = useSignalements(id)
+  const { data: terrain } = useTerrain(scenario?.terrain_id ?? 0)
+  const { data: typesFlux } = useTypesFlux()
+  const creerFlux = useCreerFlux(id)
 
   const setSelection = useUIStore((s) => s.setSelection)
+  const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
   const resetCamera = useUIStore((s) => s.resetCamera)
+  const setModeFlux = useUIStore((s) => s.setModeFlux)
+  const panneau = useUIStore((s) => s.panneau)
+  const setPanneau = useUIStore((s) => s.setPanneau)
+  const selectionFluxId = useUIStore((s) => s.selectionFluxId)
+  const selectionIds = useUIStore((s) => s.selectionIds)
+  const camera = useUIStore((s) => s.camera)
+  const vueGeometrie = useUIStore((s) => s.vueGeometrie)
+
+  const [parametresOuverts, setParametresOuverts] = useState(false)
+  const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
 
   useEffect(() => {
-    setSelection(null)
+    setSelection([])
+    setSelectionFlux(null)
     desarmerOutil()
     resetCamera()
-  }, [id, setSelection, desarmerOutil, resetCamera])
+    setModeFlux(false)
+  }, [id, setSelection, setSelectionFlux, desarmerOutil, resetCamera, setModeFlux])
 
-  if (isLoading) return <p className="page-message">Chargement…</p>
+  // La sélection d'un élément ou d'un flux ramène le panneau adapté.
+  useEffect(() => {
+    if (selectionFluxId !== null || selectionIds.length > 0) setPanneau('element')
+  }, [selectionFluxId, selectionIds, setPanneau])
+
+  if (isLoading || !catalogue) return <p className="page-message">Chargement…</p>
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
+
+  const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
+  const peutEditer = editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
 
   return (
     <div className="scenario-layout">
-      <header className="scenario-header">
-        <Link to="/">← Terrains</Link>
-        <h1>{scenario.nom}</h1>
-        {evaluation && (
-          <span className="evaluation-badge" title="Aperçu d'évaluation (mock)">
-            {evaluation.financier} € · éco {evaluation.ecologique} · autonomie{' '}
-            {Math.round(evaluation.autonomie * 100)} %
-          </span>
-        )}
-      </header>
+      <ScenarioHeader scenario={scenario} nbSignalements={scenario.nb_signalements_en_attente} />
       <div className="scenario-body">
-        <Toolbar />
-        <IsoCanvas scenario={scenario} />
-        <ElementPanel scenario={scenario} />
+        <Toolbar catalogue={catalogue} peutEditer={peutEditer} />
+        <IsoCanvas
+          scenario={scenario}
+          catalogue={catalogue}
+          signalements={signalements ?? []}
+          onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
+        />
+        <aside className="panneau-lateral">
+          <nav className="onglets">
+            {ONGLETS.map((o) => (
+              <button
+                key={o.cle}
+                type="button"
+                className={panneau === o.cle ? 'actif' : ''}
+                onClick={() => setPanneau(o.cle)}
+              >
+                {o.libelle}
+                {o.cle === 'signalements' && scenario.nb_signalements_en_attente > 0 && (
+                  <span className="pastille">{scenario.nb_signalements_en_attente}</span>
+                )}
+              </button>
+            ))}
+            <button type="button" onClick={() => setParametresOuverts(true)} title="Paramètres du terrain">
+              ⚙
+            </button>
+          </nav>
+          <div className="panneau-contenu">
+            {panneau === 'element' &&
+              (fluxSelectionne ? (
+                <FluxPanel scenario={scenario} flux={fluxSelectionne} />
+              ) : (
+                <ElementPanel scenario={scenario} catalogue={catalogue} />
+              ))}
+            {panneau === 'calques' && <LayersPanel scenario={scenario} catalogue={catalogue} />}
+            {panneau === 'signalements' && (
+              <SignalementsPanel scenario={scenario} signalements={signalements ?? []} />
+            )}
+            {panneau === 'tableau_bord' && <DashboardPanel scenario={scenario} />}
+            {panneau === 'notation' && <NotationPanel scenario={scenario} />}
+          </div>
+        </aside>
       </div>
+
+      {parametresOuverts && terrain && (
+        <TerrainSettingsModal terrain={terrain} onClose={() => setParametresOuverts(false)} />
+      )}
+
+      {fluxEnCreation && (
+        <div className="modal-backdrop" onClick={() => setFluxEnCreation(null)}>
+          <div className="modal modal-flux" onClick={(e) => e.stopPropagation()}>
+            <h2>Type de flux</h2>
+            <p className="hint">
+              {nomElement(scenario, fluxEnCreation.source)} → {nomElement(scenario, fluxEnCreation.destination)}
+            </p>
+            <div className="choix-flux">
+              {(typesFlux ?? []).map((t) => (
+                <button
+                  key={t.slug}
+                  type="button"
+                  onClick={() => {
+                    creerFlux.mutate({
+                      type_flux_id: t.slug,
+                      source_id: fluxEnCreation.source,
+                      destination_id: fluxEnCreation.destination,
+                      quantite_unite: t.unite_defaut,
+                    })
+                    setFluxEnCreation(null)
+                  }}
+                >
+                  {t.libelle}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const champ = (e.target as HTMLFormElement).elements.namedItem('libre') as HTMLInputElement
+                if (champ.value.trim()) {
+                  creerFlux.mutate({
+                    type_flux_libre: champ.value.trim(),
+                    source_id: fluxEnCreation.source,
+                    destination_id: fluxEnCreation.destination,
+                  })
+                  setFluxEnCreation(null)
+                }
+              }}
+            >
+              <input name="libre" placeholder="…ou texte libre" />
+              <button type="submit">Créer</button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+function nomElement(scenario: { elements: { id: number; nom: string | null; type_catalogue: string }[] }, id: number) {
+  const e = scenario.elements.find((el) => el.id === id)
+  return e?.nom || e?.type_catalogue || `#${id}`
 }

@@ -2,25 +2,46 @@ import type { Graphics } from 'pixi.js'
 import { useCallback } from 'react'
 
 import type { ElementScenario, Geometrie } from '../api/client'
-import { dessinerGeometrie } from './dessin'
-import { ICONES } from './iconRegistry'
-import type { Camera } from './projection'
+import { dessinerGeometrie, dessinerSprite } from './dessin'
+import { pointReference } from './geometrieUtils'
+import type { IconeRendu } from './iconRegistry'
+import { type Camera, mondeVersEcran } from './projection'
 
 interface Props {
   element: ElementScenario
-  // Géométrie effective : celle du serveur, ou la version temporaire pendant un drag.
-  geometrie: Geometrie
+  geometrie: Geometrie // géométrie effective (drag temporaire, ou capture en vue terrain)
+  icone: IconeRendu
   camera: Camera
   selectionnee: boolean
+  traitEsquisse: boolean
+  reduitEnPoint: boolean
+  avecSprite: boolean
 }
 
-export function ElementSprite({ element, geometrie, camera, selectionnee }: Props) {
+export function ElementSprite({
+  element,
+  geometrie,
+  icone,
+  camera,
+  selectionnee,
+  traitEsquisse,
+  reduitEnPoint,
+  avecSprite,
+}: Props) {
   const draw = useCallback(
     (g: Graphics) => {
       g.clear()
-      dessinerGeometrie(g, geometrie, ICONES[element.type_catalogue], camera, selectionnee)
+      dessinerGeometrie(g, geometrie, icone, camera, {
+        selectionnee,
+        traitEsquisse,
+        reduitEnPoint,
+      })
+      if (avecSprite && !reduitEnPoint && geometrie.type !== 'point') {
+        dessinerSprite(g, mondeVersEcran(pointReference(geometrie), camera), icone)
+      }
     },
-    [element.type_catalogue, geometrie, camera, selectionnee],
+    [geometrie, icone, camera, selectionnee, traitEsquisse, reduitEnPoint, avecSprite],
   )
+  void element
   return <pixiGraphics draw={draw} eventMode="none" />
 }

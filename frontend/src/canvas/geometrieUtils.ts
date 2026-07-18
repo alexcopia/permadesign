@@ -1,7 +1,17 @@
 import type { Geometrie } from '../api/client'
+import { echantillonnerLigne } from './courbe'
 import type { Point2D } from './projection'
 
 export const arrondir = (v: number) => Math.round(v * 100) / 100
+
+export function pointsAffichage(geometrie: Geometrie): [number, number][] {
+  // Points effectivement dessinés/calculés : la courbe est échantillonnée.
+  if (geometrie.type === 'ligne') {
+    return echantillonnerLigne(geometrie.points, geometrie.mode ?? 'angulaire')
+  }
+  if (geometrie.type === 'polygone') return geometrie.points
+  return []
+}
 
 export function pointReference(geometrie: Geometrie): Point2D {
   switch (geometrie.type) {
@@ -10,14 +20,28 @@ export function pointReference(geometrie: Geometrie): Point2D {
     case 'cercle':
     case 'ellipse':
       return { x: geometrie.centre_x, y: geometrie.centre_y }
-    case 'polygone':
-    case 'ligne': {
+    case 'polygone': {
       const points = geometrie.points
-      const somme = points.reduce((acc, [x, y]) => ({ x: acc.x + x, y: acc.y + y }), {
-        x: 0,
-        y: 0,
-      })
+      const somme = points.reduce((acc, [x, y]) => ({ x: acc.x + x, y: acc.y + y }), { x: 0, y: 0 })
       return { x: somme.x / points.length, y: somme.y / points.length }
+    }
+    case 'ligne': {
+      // Milieu à mi-longueur de la polyligne échantillonnée (spec 7.1).
+      const points = pointsAffichage(geometrie)
+      const total = longueurPolyligne(points)
+      let parcouru = 0
+      for (let i = 1; i < points.length; i++) {
+        const seg = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+        if (parcouru + seg >= total / 2) {
+          const t = seg === 0 ? 0 : (total / 2 - parcouru) / seg
+          return {
+            x: points[i - 1][0] + t * (points[i][0] - points[i - 1][0]),
+            y: points[i - 1][1] + t * (points[i][1] - points[i - 1][1]),
+          }
+        }
+        parcouru += seg
+      }
+      return { x: points[0][0], y: points[0][1] }
     }
   }
 }
@@ -38,16 +62,27 @@ export function translater(geometrie: Geometrie, dx: number, dy: number): Geomet
   }
 }
 
-export function deplacerSommet(
-  geometrie: Geometrie,
-  index: number,
-  position: Point2D,
-): Geometrie {
+export function deplacerSommet(geometrie: Geometrie, index: number, position: Point2D): Geometrie {
   if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return geometrie
   const points = geometrie.points.map((p, i) =>
     i === index ? ([position.x, position.y] as [number, number]) : p,
   )
   return { ...geometrie, points }
+}
+
+// Ajout / suppression de sommets après le tracé initial (spec 12.8).
+export function ajouterSommet(geometrie: Geometrie, indexArete: number, position: Point2D): Geometrie {
+  if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return geometrie
+  const points = [...geometrie.points]
+  points.splice(indexArete + 1, 0, [arrondir(position.x), arrondir(position.y)])
+  return { ...geometrie, points }
+}
+
+export function supprimerSommet(geometrie: Geometrie, index: number): Geometrie {
+  if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return geometrie
+  const minimum = geometrie.type === 'polygone' ? 3 : 2
+  if (geometrie.points.length <= minimum) return geometrie
+  return { ...geometrie, points: geometrie.points.filter((_, i) => i !== index) }
 }
 
 export function distance(a: Point2D, b: Point2D): number {
@@ -73,8 +108,6 @@ export function airePolygone(points: Point2D[]): number {
 
 export type Mesure = { type: 'aire' | 'longueur'; valeur: number }
 
-// Mesure caractéristique d'une géométrie, en unités de grille (aire en
-// unités², longueur en unités) — null pour un point.
 export function mesureGeometrie(geometrie: Geometrie): Mesure | null {
   switch (geometrie.type) {
     case 'point':
@@ -86,24 +119,17 @@ export function mesureGeometrie(geometrie: Geometrie): Mesure | null {
     case 'polygone':
       return {
         type: 'aire',
-        valeur: airePolygone(
-          contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0),
-        ),
+        valeur: airePolygone(contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0)),
       }
     case 'ligne':
-      return { type: 'longueur', valeur: longueurPolyligne(geometrie.points) }
+      return { type: 'longueur', valeur: longueurPolyligne(pointsAffichage(geometrie)) }
   }
 }
 
-// Conversion en unités réelles via la taille de cellule du Terrain (mètres).
 export function formatterMesure(mesure: Mesure, tailleCelluleM: number): string {
   const valeur =
-    mesure.type === 'aire'
-      ? mesure.valeur * tailleCelluleM ** 2
-      : mesure.valeur * tailleCelluleM
-  const texte = valeur.toLocaleString('fr-FR', {
-    maximumFractionDigits: valeur < 10 ? 2 : 1,
-  })
+    mesure.type === 'aire' ? mesure.valeur * tailleCelluleM ** 2 : mesure.valeur * tailleCelluleM
+  const texte = valeur.toLocaleString('fr-FR', { maximumFractionDigits: valeur < 10 ? 2 : 1 })
   return `${texte} ${mesure.type === 'aire' ? 'm²' : 'm'}`
 }
 

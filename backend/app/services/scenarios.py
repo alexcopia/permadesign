@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Scenario
+from ..models import Element, Scenario, Signalement
 from ..schemas.scenario import ScenarioCreate
 from .erreurs import IntrouvableError
 from .terrains import obtenir_terrain
@@ -29,3 +29,92 @@ def obtenir_scenario(session: Session, scenario_id: int) -> Scenario:
     if scenario is None:
         raise IntrouvableError(f"Scénario {scenario_id} introuvable")
     return scenario
+
+
+def elements_du_scenario(session: Session, scenario: Scenario) -> list[Element]:
+    """Éléments du scénario + éléments préexistants (CMP) hérités du Terrain,
+    sans duplication (spec 9)."""
+    propres = session.scalars(
+        select(Element).where(Element.scenario_id == scenario.id).order_by(Element.id)
+    ).all()
+    herites = session.scalars(
+        select(Element).where(Element.terrain_id == scenario.terrain_id).order_by(Element.id)
+    ).all()
+    return [*herites, *propres]
+
+
+def nb_signalements_en_attente(session: Session, scenario_id: int) -> int:
+    return len(
+        session.scalars(
+            select(Signalement).where(
+                Signalement.scenario_id == scenario_id, Signalement.statut == "en_attente"
+            )
+        ).all()
+    )
+
+
+def dupliquer_scenario(session: Session, scenario_id: int, nom: str) -> Scenario:
+    """Duplication ponctuelle (spec 12.15) : copie l'état courant, sans historique
+    (unique stade esquisse), sans rendements, sans notation, et réinitialise
+    systématiquement reference_externe."""
+    original = obtenir_scenario(session, scenario_id)
+    copie = Scenario(terrain_id=original.terrain_id, nom=nom)
+    session.add(copie)
+    session.flush()
+
+    correspondance: dict[int, int] = {}
+    originaux = session.scalars(
+        select(Element).where(Element.scenario_id == scenario_id).order_by(Element.id)
+    ).all()
+    for element in originaux:
+        clone = Element(
+            scenario_id=copie.id,
+            type_catalogue=element.type_catalogue,
+            categorie_erp=element.categorie_erp,
+            primitive_geometrique=element.primitive_geometrique,
+            geometrie=dict(element.geometrie),
+            attributs=dict(element.attributs or {}),
+            nom=element.nom,
+            description=element.description,
+            visible=element.visible,
+            reference_externe=None,  # jamais copié (spec 12.15)
+            reference_produit=element.reference_produit,
+            references_competences=list(element.references_competences or []),
+        )
+        session.add(clone)
+        session.flush()
+        correspondance[element.id] = clone.id
+
+    # Réécrit les références internes (parent, zones) vers les clones.
+    for element in originaux:
+        clone = session.get(Element, correspondance[element.id])
+        if element.parent_id in correspondance:
+            clone.parent_id = correspondance[element.parent_id]
+        if element.zone_permacole_id in correspondance:
+            clone.zone_permacole_id = correspondance[element.zone_permacole_id]
+        clone.zones_fonctionnelles_ids = [
+            correspondance[zid]
+            for zid in (element.zones_fonctionnelles_ids or [])
+            if zid in correspondance
+        ]
+
+    for flux in original.flux:
+        if flux.source_id in correspondance or flux.destination_id in correspondance:
+            session.add(
+                type(flux)(
+                    scenario_id=copie.id,
+                    type_flux_id=flux.type_flux_id,
+                    type_flux_libre=flux.type_flux_libre,
+                    source_id=correspondance.get(flux.source_id, flux.source_id),
+                    destination_id=correspondance.get(flux.destination_id, flux.destination_id),
+                    chemin_id=correspondance.get(flux.chemin_id) if flux.chemin_id else None,
+                    quantite_valeur=flux.quantite_valeur,
+                    quantite_unite=flux.quantite_unite,
+                    frequence_valeur=flux.frequence_valeur,
+                    frequence_periode=flux.frequence_periode,
+                    temps_travail_valeur=flux.temps_travail_valeur,
+                    temps_travail_periode=flux.temps_travail_periode,
+                )
+            )
+    session.flush()
+    return copie

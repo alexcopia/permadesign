@@ -2,22 +2,95 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.element import ElementCreate, ElementOut, ElementUpdate
+from ..dependencies import get_rendement_port
+from ..ports.rendement import RendementPort
+from ..schemas.element import (
+    CaptureTerrainCreate,
+    EcartOut,
+    ElementCreate,
+    ElementOut,
+    ElementUpdate,
+    GeometrieSnapshotOut,
+    RegrouperRequest,
+    RendementEstimation,
+    RendementManuel,
+    RendementSnapshotOut,
+)
 from ..services import elements as service
+from ..services import rendement as rendement_service
 
 router = APIRouter(tags=["elements"])
 
 
 @router.post("/scenarios/{scenario_id}/elements", response_model=ElementOut, status_code=201)
 def creer_element(scenario_id: int, data: ElementCreate, session: Session = Depends(get_session)):
-    return service.creer_element(session, scenario_id, data)
+    return service.serialiser(service.creer_element(session, scenario_id, data))
+
+
+@router.post("/scenarios/{scenario_id}/elements/regrouper", response_model=ElementOut, status_code=201)
+def regrouper_elements(
+    scenario_id: int, data: RegrouperRequest, session: Session = Depends(get_session)
+):
+    return service.serialiser(service.regrouper(session, scenario_id, data))
 
 
 @router.put("/elements/{element_id}", response_model=ElementOut)
 def modifier_element(element_id: int, data: ElementUpdate, session: Session = Depends(get_session)):
-    return service.modifier_element(session, element_id, data)
+    return service.serialiser(service.modifier_element(session, element_id, data))
 
 
 @router.delete("/elements/{element_id}", status_code=204)
 def supprimer_element(element_id: int, session: Session = Depends(get_session)):
     service.supprimer_element(session, element_id)
+
+
+@router.post(
+    "/elements/{element_id}/captures-terrain",
+    response_model=GeometrieSnapshotOut,
+    status_code=201,
+)
+def ajouter_capture(
+    element_id: int, data: CaptureTerrainCreate, session: Session = Depends(get_session)
+):
+    return service.ajouter_capture_terrain(session, element_id, data)
+
+
+@router.get("/elements/{element_id}/captures-terrain", response_model=list[GeometrieSnapshotOut])
+def lister_captures(element_id: int, session: Session = Depends(get_session)):
+    element = service.obtenir_element(session, element_id)
+    return sorted(
+        (s for s in element.geometrie_snapshots if s.stade == "verifie_terrain"),
+        key=lambda s: s.timestamp,
+        reverse=True,
+    )
+
+
+@router.get("/elements/{element_id}/ecart", response_model=EcartOut)
+def obtenir_ecart(element_id: int, session: Session = Depends(get_session)):
+    return service.calculer_ecart_element(session, element_id)
+
+
+@router.post(
+    "/elements/{element_id}/rendement/estimer",
+    response_model=RendementSnapshotOut,
+    status_code=201,
+)
+async def estimer_rendement(
+    element_id: int,
+    data: RendementEstimation,
+    session: Session = Depends(get_session),
+    port: RendementPort = Depends(get_rendement_port),
+):
+    return await rendement_service.estimer(session, port, element_id, data)
+
+
+@router.post("/elements/{element_id}/rendement", response_model=RendementSnapshotOut, status_code=201)
+def rendement_manuel(
+    element_id: int, data: RendementManuel, session: Session = Depends(get_session)
+):
+    return rendement_service.enregistrer_manuel(session, element_id, data)
+
+
+@router.get("/elements/{element_id}/rendement", response_model=list[RendementSnapshotOut])
+def historique_rendement(element_id: int, session: Session = Depends(get_session)):
+    return rendement_service.historique(session, element_id)

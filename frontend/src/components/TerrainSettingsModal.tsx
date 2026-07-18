@@ -1,0 +1,87 @@
+import { useState } from 'react'
+
+import type { Terrain } from '../api/client'
+import { useModifierTerrain } from '../api/hooks'
+import { useUIStore } from '../state/uiStore'
+import { formatterCellule, PREREGLAGES_CELLULE } from '../utils/unites'
+
+// Paramètres du terrain (spec 12.14) : échelle et rotation modifiables après
+// création. La taille de cellule est un préréglage par système d'unités (12.9).
+
+export function TerrainSettingsModal({
+  terrain,
+  onClose,
+}: {
+  terrain: Terrain
+  onClose: () => void
+}) {
+  const unites = useUIStore((s) => s.unites)
+  const modifier = useModifierTerrain(terrain.id)
+  const [nom, setNom] = useState(terrain.nom)
+  const [taille, setTaille] = useState(terrain.taille_cellule_m)
+  const [rotation, setRotation] = useState(terrain.rotation_deg)
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>Paramètres du terrain</h2>
+        <label>
+          Nom
+          <input value={nom} onChange={(e) => setNom(e.target.value)} />
+        </label>
+        <label>
+          Taille de cellule — actuelle : {formatterCellule(taille, unites)}
+          <div className="preset-row">
+            {(['metrique', 'imperial'] as const).map((systeme) => (
+              <button
+                key={systeme}
+                type="button"
+                className={Math.abs(taille - PREREGLAGES_CELLULE[systeme].valeur_m) < 1e-6 ? 'actif' : ''}
+                onClick={() => setTaille(PREREGLAGES_CELLULE[systeme].valeur_m)}
+              >
+                {PREREGLAGES_CELLULE[systeme].libelle}
+              </button>
+            ))}
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={taille}
+              onChange={(e) => setTaille(Number(e.target.value))}
+            />
+          </div>
+        </label>
+        <label>
+          Rotation grille → nord (degrés)
+          <input
+            type="number"
+            step="1"
+            value={rotation}
+            onChange={(e) => setRotation(Number(e.target.value))}
+          />
+        </label>
+        <p className="hint">
+          Ancrage GPS : {terrain.ancrage_lat.toFixed(5)}, {terrain.ancrage_lon.toFixed(5)} — la
+          transformation grille → GPS utilise l'ancrage, l'échelle et la rotation.
+        </p>
+        <div className="modal-actions">
+          <button type="button" onClick={onClose}>
+            Annuler
+          </button>
+          <button
+            type="button"
+            className="primaire"
+            onClick={() =>
+              modifier.mutate(
+                { nom, taille_cellule_m: taille, rotation_deg: rotation },
+                { onSuccess: onClose },
+              )
+            }
+          >
+            Enregistrer
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

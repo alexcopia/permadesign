@@ -70,7 +70,9 @@ describe('mesures', () => {
         type: 'ellipse', centre_x: 0, centre_y: 0, rayon_x: 3, rayon_y: 1.5, rotation: 0.4,
       })?.valeur,
     ).toBeCloseTo(Math.PI * 4.5, 9)
-    expect(mesureGeometrie({ type: 'ligne', points: [[0, 0], [0, 5]] })).toEqual({
+    expect(
+      mesureGeometrie({ type: 'ligne', points: [[0, 0], [0, 5]], mode: 'angulaire' }),
+    ).toEqual({
       type: 'longueur',
       valeur: 5,
     })

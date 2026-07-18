@@ -220,3 +220,4 @@ __marimo__/
 # PermaDesign
 node_modules/
 backend/permadesign.db
+backend/snapshots/

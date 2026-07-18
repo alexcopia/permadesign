@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PermaDesign Prototype",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/terrains": {
@@ -87,6 +87,56 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerrainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Modifier Terrain",
+        "operationId": "modifier_terrain_terrains__terrain_id__put",
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerrainUpdate"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -249,6 +299,58 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/dupliquer": {
+      "post": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Dupliquer Scenario",
+        "operationId": "dupliquer_scenario_scenarios__scenario_id__dupliquer_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DupliquerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/elements": {
       "post": {
         "tags": [
@@ -273,6 +375,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ElementCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/elements/regrouper": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Regrouper Elements",
+        "operationId": "regrouper_elements_scenarios__scenario_id__elements_regrouper_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegrouperRequest"
               }
             }
           }
@@ -386,6 +540,626 @@
         }
       }
     },
+    "/elements/{element_id}/captures-terrain": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Ajouter Capture",
+        "operationId": "ajouter_capture_elements__element_id__captures_terrain_post",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureTerrainCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeometrieSnapshotOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Lister Captures",
+        "operationId": "lister_captures_elements__element_id__captures_terrain_get",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GeometrieSnapshotOut"
+                  },
+                  "title": "Response Lister Captures Elements  Element Id  Captures Terrain Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}/ecart": {
+      "get": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Obtenir Ecart",
+        "operationId": "obtenir_ecart_elements__element_id__ecart_get",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EcartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}/rendement/estimer": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Estimer Rendement",
+        "operationId": "estimer_rendement_elements__element_id__rendement_estimer_post",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RendementEstimation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RendementSnapshotOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}/rendement": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Rendement Manuel",
+        "operationId": "rendement_manuel_elements__element_id__rendement_post",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RendementManuel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RendementSnapshotOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Historique Rendement",
+        "operationId": "historique_rendement_elements__element_id__rendement_get",
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RendementSnapshotOut"
+                  },
+                  "title": "Response Historique Rendement Elements  Element Id  Rendement Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "Obtenir Catalogue",
+        "operationId": "obtenir_catalogue_catalogue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/types-flux": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "Lister Types Flux",
+        "operationId": "lister_types_flux_types_flux_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TypeFluxOut"
+                  },
+                  "type": "array",
+                  "title": "Response Lister Types Flux Types Flux Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/referentiel/guildes": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "summary": "Rechercher Guildes",
+        "operationId": "rechercher_guildes_referentiel_guildes_get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GuildeModeleOut"
+                  },
+                  "title": "Response Rechercher Guildes Referentiel Guildes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/flux": {
+      "post": {
+        "tags": [
+          "flux"
+        ],
+        "summary": "Creer Flux",
+        "operationId": "creer_flux_scenarios__scenario_id__flux_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FluxCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FluxOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/flux/{flux_id}": {
+      "put": {
+        "tags": [
+          "flux"
+        ],
+        "summary": "Modifier Flux",
+        "operationId": "modifier_flux_flux__flux_id__put",
+        "parameters": [
+          {
+            "name": "flux_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Flux Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FluxUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FluxOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "flux"
+        ],
+        "summary": "Supprimer Flux",
+        "operationId": "supprimer_flux_flux__flux_id__delete",
+        "parameters": [
+          {
+            "name": "flux_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Flux Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/signalements": {
+      "get": {
+        "tags": [
+          "signalements"
+        ],
+        "summary": "Lister Signalements",
+        "operationId": "lister_signalements_scenarios__scenario_id__signalements_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignalementOut"
+                  },
+                  "title": "Response Lister Signalements Scenarios  Scenario Id  Signalements Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/signalements/{signalement_id}/resoudre": {
+      "post": {
+        "tags": [
+          "signalements"
+        ],
+        "summary": "Resoudre Signalement",
+        "operationId": "resoudre_signalement_signalements__signalement_id__resoudre_post",
+        "parameters": [
+          {
+            "name": "signalement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Signalement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolutionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/geocode": {
       "get": {
         "tags": [
@@ -433,13 +1207,107 @@
         }
       }
     },
-    "/scenarios/{scenario_id}/evaluation-preview": {
+    "/scenarios/{scenario_id}/indicateurs": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Indicateurs Legers",
+        "operationId": "indicateurs_legers_scenarios__scenario_id__indicateurs_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndicateursRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicateursOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/notation": {
+      "post": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Noter Scenario",
+        "operationId": "noter_scenario_scenarios__scenario_id__notation_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/notations": {
       "get": {
         "tags": [
           "evaluation"
         ],
-        "summary": "Apercu Evaluation",
-        "operationId": "apercu_evaluation_scenarios__scenario_id__evaluation_preview_get",
+        "summary": "Lister Notations",
+        "operationId": "lister_notations_scenarios__scenario_id__notations_get",
         "parameters": [
           {
             "name": "scenario_id",
@@ -457,7 +1325,95 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EvaluationPreview"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotationOut"
+                  },
+                  "title": "Response Lister Notations Scenarios  Scenario Id  Notations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/points-de-controle": {
+      "post": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Creer Point De Controle",
+        "operationId": "creer_point_de_controle_scenarios__scenario_id__points_de_controle_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointDeControleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/export-erp": {
+      "post": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Exporter Vers Erp",
+        "operationId": "exporter_vers_erp_scenarios__scenario_id__export_erp_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportErpOut"
                 }
               }
             }
@@ -478,16 +1434,191 @@
   },
   "components": {
     "schemas": {
+      "CaptureTerrainCreate": {
+        "properties": {
+          "geometrie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeometriePoint"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieCercle"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieEllipse"
+              },
+              {
+                "$ref": "#/components/schemas/GeometriePolygone"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieLigne"
+              }
+            ],
+            "title": "Geometrie",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "cercle": "#/components/schemas/GeometrieCercle",
+                "ellipse": "#/components/schemas/GeometrieEllipse",
+                "ligne": "#/components/schemas/GeometrieLigne",
+                "point": "#/components/schemas/GeometriePoint",
+                "polygone": "#/components/schemas/GeometriePolygone"
+              }
+            }
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "permaguild"
+          }
+        },
+        "type": "object",
+        "required": [
+          "geometrie"
+        ],
+        "title": "CaptureTerrainCreate"
+      },
+      "CatalogueOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategorieMenuOut"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/TypeCatalogueOut"
+            },
+            "type": "array",
+            "title": "Types"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "types"
+        ],
+        "title": "CatalogueOut"
+      },
+      "CategorieMenuOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "ordre": {
+            "type": "integer",
+            "title": "Ordre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "libelle",
+          "ordre"
+        ],
+        "title": "CategorieMenuOut"
+      },
+      "DupliquerRequest": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "DupliquerRequest"
+      },
+      "EcartOut": {
+        "properties": {
+          "primitive": {
+            "type": "string",
+            "enum": [
+              "point",
+              "cercle",
+              "ellipse",
+              "polygone",
+              "ligne"
+            ],
+            "title": "Primitive"
+          },
+          "deplacement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement"
+          },
+          "deplacement_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deplacement M"
+          },
+          "variation_aire": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variation Aire"
+          },
+          "taux_recouvrement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taux Recouvrement"
+          },
+          "variation_longueur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variation Longueur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "primitive"
+        ],
+        "title": "EcartOut",
+        "description": "Écart entre l'esquisse courante et la dernière capture terrain (spec 6.2)."
+      },
       "ElementCreate": {
         "properties": {
           "type_catalogue": {
             "type": "string",
-            "enum": [
-              "guilde",
-              "mare",
-              "poulailler",
-              "chemin"
-            ],
             "title": "Type Catalogue"
           },
           "primitive_geometrique": {
@@ -541,6 +1672,51 @@
               }
             ],
             "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "attributs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributs"
+          },
+          "categorie_erp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GLD",
+                  "WRK",
+                  "CMP",
+                  "ELT",
+                  "GNR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categorie Erp"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
           }
         },
         "type": "object",
@@ -558,18 +1734,41 @@
             "title": "Id"
           },
           "scenario_id": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scenario Id"
+          },
+          "terrain_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terrain Id"
           },
           "type_catalogue": {
             "type": "string",
-            "enum": [
-              "guilde",
-              "mare",
-              "poulailler",
-              "chemin"
-            ],
             "title": "Type Catalogue"
+          },
+          "categorie_erp": {
+            "type": "string",
+            "enum": [
+              "GLD",
+              "WRK",
+              "CMP",
+              "ELT",
+              "GNR"
+            ],
+            "title": "Categorie Erp"
           },
           "primitive_geometrique": {
             "type": "string",
@@ -612,6 +1811,11 @@
               }
             }
           },
+          "attributs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributs"
+          },
           "nom": {
             "anyOf": [
               {
@@ -622,16 +1826,120 @@
               }
             ],
             "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible"
+          },
+          "zone_permacole_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Permacole Id"
+          },
+          "zones_fonctionnelles_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Zones Fonctionnelles Ids"
+          },
+          "reference_externe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Externe"
+          },
+          "reference_produit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Produit"
+          },
+          "references_competences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References Competences"
+          },
+          "derniere_capture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeometrieSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dernier_rendement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RendementSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "id",
           "scenario_id",
+          "terrain_id",
           "type_catalogue",
+          "categorie_erp",
           "primitive_geometrique",
           "geometrie",
-          "nom"
+          "attributs",
+          "nom",
+          "description",
+          "parent_id",
+          "visible",
+          "zone_permacole_id",
+          "zones_fonctionnelles_ids",
+          "reference_externe",
+          "reference_produit",
+          "references_competences"
         ],
         "title": "ElementOut"
       },
@@ -684,33 +1992,576 @@
               }
             ],
             "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "attributs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributs"
+          },
+          "categorie_erp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "GLD",
+                  "WRK",
+                  "CMP",
+                  "ELT",
+                  "GNR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categorie Erp"
+          },
+          "visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "zone_permacole_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Permacole Id"
+          },
+          "reference_produit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Produit"
+          },
+          "references_competences": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "References Competences"
           }
         },
         "type": "object",
         "title": "ElementUpdate"
       },
-      "EvaluationPreview": {
+      "ExportErpOut": {
         "properties": {
-          "financier": {
-            "type": "number",
-            "title": "Financier"
+          "creations": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Creations"
           },
-          "ecologique": {
-            "type": "string",
-            "title": "Ecologique"
+          "mises_a_jour": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Mises A Jour"
           },
-          "autonomie": {
-            "type": "number",
-            "title": "Autonomie"
+          "archivages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Archivages"
+          },
+          "references_attribuees": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "References Attribuees"
+          },
+          "point_de_controle": {
+            "$ref": "#/components/schemas/PointDeControleOut"
           }
         },
         "type": "object",
         "required": [
-          "financier",
-          "ecologique",
-          "autonomie"
+          "creations",
+          "mises_a_jour",
+          "archivages",
+          "references_attribuees",
+          "point_de_controle"
         ],
-        "title": "EvaluationPreview"
+        "title": "ExportErpOut",
+        "description": "Résultat d'un export vers l'ERP mock : trois listes (spec 10.3)."
+      },
+      "FluxCreate": {
+        "properties": {
+          "type_flux_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Id"
+          },
+          "type_flux_libre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Libre"
+          },
+          "source_id": {
+            "type": "integer",
+            "title": "Source Id"
+          },
+          "destination_id": {
+            "type": "integer",
+            "title": "Destination Id"
+          },
+          "chemin_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chemin Id"
+          },
+          "quantite_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Valeur"
+          },
+          "quantite_unite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Unite"
+          },
+          "frequence_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Valeur"
+          },
+          "frequence_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Periode"
+          },
+          "temps_travail_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Valeur"
+          },
+          "temps_travail_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Periode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "destination_id"
+        ],
+        "title": "FluxCreate"
+      },
+      "FluxOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "type_flux_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Id"
+          },
+          "type_flux_libre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Libre"
+          },
+          "source_id": {
+            "type": "integer",
+            "title": "Source Id"
+          },
+          "destination_id": {
+            "type": "integer",
+            "title": "Destination Id"
+          },
+          "chemin_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chemin Id"
+          },
+          "quantite_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Valeur"
+          },
+          "quantite_unite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Unite"
+          },
+          "frequence_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Valeur"
+          },
+          "frequence_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Periode"
+          },
+          "temps_travail_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Valeur"
+          },
+          "temps_travail_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Periode"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "type_flux_id",
+          "type_flux_libre",
+          "source_id",
+          "destination_id",
+          "chemin_id",
+          "quantite_valeur",
+          "quantite_unite",
+          "frequence_valeur",
+          "frequence_periode",
+          "temps_travail_valeur",
+          "temps_travail_periode"
+        ],
+        "title": "FluxOut"
+      },
+      "FluxUpdate": {
+        "properties": {
+          "type_flux_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Id"
+          },
+          "type_flux_libre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Libre"
+          },
+          "chemin_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chemin Id"
+          },
+          "quantite_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Valeur"
+          },
+          "quantite_unite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Unite"
+          },
+          "frequence_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Valeur"
+          },
+          "frequence_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Periode"
+          },
+          "temps_travail_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Valeur"
+          },
+          "temps_travail_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Periode"
+          }
+        },
+        "type": "object",
+        "title": "FluxUpdate"
       },
       "GeometrieCercle": {
         "properties": {
@@ -807,6 +2658,15 @@
             "type": "array",
             "minItems": 2,
             "title": "Points"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "angulaire",
+              "courbe"
+            ],
+            "title": "Mode",
+            "default": "angulaire"
           }
         },
         "type": "object",
@@ -879,6 +2739,124 @@
         ],
         "title": "GeometriePolygone"
       },
+      "GeometrieSnapshotOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "stade": {
+            "type": "string",
+            "enum": [
+              "esquisse",
+              "verifie_terrain"
+            ],
+            "title": "Stade"
+          },
+          "geometrie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeometriePoint"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieCercle"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieEllipse"
+              },
+              {
+                "$ref": "#/components/schemas/GeometriePolygone"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieLigne"
+              }
+            ],
+            "title": "Geometrie",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "cercle": "#/components/schemas/GeometrieCercle",
+                "ellipse": "#/components/schemas/GeometrieEllipse",
+                "ligne": "#/components/schemas/GeometrieLigne",
+                "point": "#/components/schemas/GeometriePoint",
+                "polygone": "#/components/schemas/GeometriePolygone"
+              }
+            }
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "stade",
+          "geometrie",
+          "source",
+          "timestamp"
+        ],
+        "title": "GeometrieSnapshotOut"
+      },
+      "GuildeModeleOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "shortname": {
+            "type": "string",
+            "title": "Shortname"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "guild_type": {
+            "type": "string",
+            "title": "Guild Type"
+          },
+          "categorie": {
+            "type": "string",
+            "title": "Categorie"
+          },
+          "zones_compatibles": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Zones Compatibles"
+          },
+          "plants": {
+            "items": {
+              "$ref": "#/components/schemas/PlantInGuildOut"
+            },
+            "type": "array",
+            "title": "Plants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shortname",
+          "description",
+          "guild_type",
+          "categorie",
+          "zones_compatibles",
+          "plants"
+        ],
+        "title": "GuildeModeleOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -891,6 +2869,380 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "IndicateursOut": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "modele": {
+            "type": "string",
+            "title": "Modele"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "financier": {
+            "type": "number",
+            "title": "Financier"
+          },
+          "ecologique": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G"
+            ],
+            "title": "Ecologique"
+          },
+          "autonomie": {
+            "type": "number",
+            "title": "Autonomie"
+          },
+          "temps_travail_h_an": {
+            "type": "number",
+            "title": "Temps Travail H An"
+          },
+          "rendement_kg_an": {
+            "type": "number",
+            "title": "Rendement Kg An"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence",
+          "modele",
+          "version",
+          "financier",
+          "ecologique",
+          "autonomie",
+          "temps_travail_h_an",
+          "rendement_kg_an"
+        ],
+        "title": "IndicateursOut"
+      },
+      "IndicateursRequest": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence"
+        ],
+        "title": "IndicateursRequest",
+        "description": "Appel debounce : numéro de séquence côté client, modèle+version au contrat (spec 11)."
+      },
+      "NotationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "modele": {
+            "type": "string",
+            "title": "Modele"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "notes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NoteOmbelleOut"
+            },
+            "type": "object",
+            "title": "Notes"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "modele",
+          "version",
+          "notes",
+          "timestamp"
+        ],
+        "title": "NotationOut"
+      },
+      "NoteOmbelleOut": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G"
+            ],
+            "title": "Note"
+          },
+          "points_positifs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points Positifs"
+          },
+          "points_negatifs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Points Negatifs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "points_positifs",
+          "points_negatifs"
+        ],
+        "title": "NoteOmbelleOut"
+      },
+      "PlantInGuildOut": {
+        "properties": {
+          "botanical_name": {
+            "type": "string",
+            "title": "Botanical Name"
+          },
+          "common_name": {
+            "type": "string",
+            "title": "Common Name"
+          },
+          "layer": {
+            "type": "string",
+            "title": "Layer"
+          },
+          "use": {
+            "type": "string",
+            "title": "Use"
+          }
+        },
+        "type": "object",
+        "required": [
+          "botanical_name",
+          "common_name",
+          "layer",
+          "use"
+        ],
+        "title": "PlantInGuildOut"
+      },
+      "PointDeControleOut": {
+        "properties": {
+          "fichier": {
+            "type": "string",
+            "title": "Fichier"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fichier",
+          "commit",
+          "message"
+        ],
+        "title": "PointDeControleOut",
+        "description": "Snapshot JSON canonique committé en git (spec 10.1)."
+      },
+      "RegrouperRequest": {
+        "properties": {
+          "element_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Element Ids"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_ids"
+        ],
+        "title": "RegrouperRequest",
+        "description": "Regroupement a posteriori d'éléments en nœud ELT (spec 8, 12.2)."
+      },
+      "RendementEstimation": {
+        "properties": {
+          "pratique_culturale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pratique Culturale"
+          },
+          "plante_ou_guilde": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plante Ou Guilde"
+          },
+          "surface_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface M2"
+          },
+          "projet_id_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projet Id Reference"
+          }
+        },
+        "type": "object",
+        "title": "RendementEstimation",
+        "description": "Paramètres explicites d'une estimation ; le module mock déduit le reste (spec 11.4)."
+      },
+      "RendementManuel": {
+        "properties": {
+          "valeur": {
+            "type": "number",
+            "title": "Valeur"
+          },
+          "unite": {
+            "type": "string",
+            "title": "Unite",
+            "default": "kg/an"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valeur"
+        ],
+        "title": "RendementManuel"
+      },
+      "RendementSnapshotOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "valeur": {
+            "type": "number",
+            "title": "Valeur"
+          },
+          "unite": {
+            "type": "string",
+            "title": "Unite"
+          },
+          "methode": {
+            "type": "string",
+            "enum": [
+              "manuel",
+              "api"
+            ],
+            "title": "Methode"
+          },
+          "parametres_utilises": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parametres Utilises"
+          },
+          "projet_id_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projet Id Reference"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "valeur",
+          "unite",
+          "methode",
+          "parametres_utilises",
+          "projet_id_reference",
+          "timestamp"
+        ],
+        "title": "RendementSnapshotOut"
+      },
+      "ResolutionRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "appliquer",
+              "ignorer"
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "ResolutionRequest"
       },
       "ResultatGeocodage": {
         "properties": {
@@ -943,12 +3295,45 @@
             "type": "string",
             "title": "Nom"
           },
+          "modele_evaluation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modele Evaluation"
+          },
+          "version_evaluation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Evaluation"
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/ElementOut"
             },
             "type": "array",
             "title": "Elements"
+          },
+          "flux": {
+            "items": {
+              "$ref": "#/components/schemas/FluxOut"
+            },
+            "type": "array",
+            "title": "Flux"
+          },
+          "nb_signalements_en_attente": {
+            "type": "integer",
+            "title": "Nb Signalements En Attente"
           }
         },
         "type": "object",
@@ -956,7 +3341,11 @@
           "id",
           "terrain_id",
           "nom",
-          "elements"
+          "modele_evaluation",
+          "version_evaluation",
+          "elements",
+          "flux",
+          "nb_signalements_en_attente"
         ],
         "title": "ScenarioDetailOut"
       },
@@ -973,15 +3362,105 @@
           "nom": {
             "type": "string",
             "title": "Nom"
+          },
+          "modele_evaluation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modele Evaluation"
+          },
+          "version_evaluation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Evaluation"
           }
         },
         "type": "object",
         "required": [
           "id",
           "terrain_id",
-          "nom"
+          "nom",
+          "modele_evaluation",
+          "version_evaluation"
         ],
         "title": "ScenarioOut"
+      },
+      "SignalementOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "element_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "divergence_zone",
+              "chevauchement_zones"
+            ],
+            "title": "Type"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "proposition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Proposition"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "en_attente",
+              "resolu",
+              "ignore"
+            ],
+            "title": "Statut"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "element_id",
+          "type",
+          "message",
+          "proposition",
+          "statut",
+          "timestamp"
+        ],
+        "title": "SignalementOut"
       },
       "TerrainCreate": {
         "properties": {
@@ -1032,6 +3511,10 @@
           "taille_cellule_m": {
             "type": "number",
             "title": "Taille Cellule M"
+          },
+          "rotation_deg": {
+            "type": "number",
+            "title": "Rotation Deg"
           }
         },
         "type": "object",
@@ -1040,9 +3523,166 @@
           "nom",
           "ancrage_lat",
           "ancrage_lon",
-          "taille_cellule_m"
+          "taille_cellule_m",
+          "rotation_deg"
         ],
         "title": "TerrainOut"
+      },
+      "TerrainUpdate": {
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "taille_cellule_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taille Cellule M"
+          },
+          "rotation_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation Deg"
+          }
+        },
+        "type": "object",
+        "title": "TerrainUpdate"
+      },
+      "TypeCatalogueOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "primitives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Primitives"
+          },
+          "categorie_erp_defaut": {
+            "type": "string",
+            "title": "Categorie Erp Defaut"
+          },
+          "cultivable": {
+            "type": "boolean",
+            "title": "Cultivable"
+          },
+          "est_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Est Zone"
+          },
+          "schema_attributs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Schema Attributs"
+          },
+          "icone": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Icone"
+          },
+          "pose_rectangulaire": {
+            "type": "boolean",
+            "title": "Pose Rectangulaire"
+          },
+          "fixe_toolbar": {
+            "type": "boolean",
+            "title": "Fixe Toolbar"
+          },
+          "masque_toolbar": {
+            "type": "boolean",
+            "title": "Masque Toolbar"
+          },
+          "categories_menu": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories Menu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "libelle",
+          "primitives",
+          "categorie_erp_defaut",
+          "cultivable",
+          "est_zone",
+          "schema_attributs",
+          "icone",
+          "pose_rectangulaire",
+          "fixe_toolbar",
+          "masque_toolbar",
+          "categories_menu"
+        ],
+        "title": "TypeCatalogueOut"
+      },
+      "TypeFluxOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "unite_defaut": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unite Defaut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "libelle",
+          "unite_defaut"
+        ],
+        "title": "TypeFluxOut"
       },
       "ValidationError": {
         "properties": {

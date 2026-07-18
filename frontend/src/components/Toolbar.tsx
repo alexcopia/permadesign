@@ -1,10 +1,7 @@
 import { useState } from 'react'
 
-import type { PrimitiveGeometrique, TypeCatalogue } from '../api/client'
-import { ICONES } from '../canvas/iconRegistry'
+import type { Catalogue, PrimitiveGeometrique, TypeCatalogue } from '../api/client'
 import { useUIStore } from '../state/uiStore'
-
-const TYPES: TypeCatalogue[] = ['guilde', 'mare', 'poulailler', 'chemin']
 
 const LIBELLES_PRIMITIVES: Record<PrimitiveGeometrique, string> = {
   point: 'Point',
@@ -14,100 +11,143 @@ const LIBELLES_PRIMITIVES: Record<PrimitiveGeometrique, string> = {
   ligne: 'Ligne',
 }
 
-export function Toolbar() {
+function couleurCss(type: TypeCatalogue): string {
+  const icone = type.icone as Record<string, unknown>
+  return typeof icone?.couleur === 'string' ? icone.couleur : '#8d8577'
+}
+
+export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutEditer: boolean }) {
   const outilArme = useUIStore((s) => s.outilArme)
   const armerOutil = useUIStore((s) => s.armerOutil)
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
-  const [choixPrimitivePour, setChoixPrimitivePour] = useState<TypeCatalogue | null>(null)
+  const [recherche, setRecherche] = useState('')
+  const [categorie, setCategorie] = useState<string | null>(null)
+  const [choixPrimitivePour, setChoixPrimitivePour] = useState<string | null>(null)
+
+  // Barre d'outils avec recherche textuelle et filtrage par catégorie (spec 12.10).
+  const typesVisibles = catalogue.types.filter((type) => {
+    if (type.masque_toolbar || type.fixe_toolbar) return false
+    if (categorie && !type.categories_menu.includes(categorie)) return false
+    if (recherche && !type.libelle.toLowerCase().includes(recherche.toLowerCase())) return false
+    return true
+  })
+  const elementLibre = catalogue.types.find((type) => type.fixe_toolbar)
 
   const cliquerType = (type: TypeCatalogue) => {
-    const primitives = ICONES[type].primitives
-    if (primitives.length === 1) {
-      armerOutil({ type, primitive: primitives[0] })
+    if (!peutEditer) return
+    if (type.primitives.length === 1) {
+      armerOutil({ type: type.slug, primitive: type.primitives[0] as PrimitiveGeometrique })
       setChoixPrimitivePour(null)
     } else {
-      // Type à primitives multiples : sous-sélection avant l'armement du curseur.
-      setChoixPrimitivePour(choixPrimitivePour === type ? null : type)
+      // Popover contextuel de sous-sélection de primitive (spec 12.10).
+      setChoixPrimitivePour(choixPrimitivePour === type.slug ? null : type.slug)
     }
   }
 
-  const enTrace =
-    outilArme && (outilArme.primitive === 'polygone' || outilArme.primitive === 'ligne')
+  const rendreEntree = (type: TypeCatalogue) => {
+    const actif = outilArme?.type === type.slug
+    return (
+      <div key={type.slug} className="toolbar-entry">
+        <button
+          type="button"
+          className={`toolbar-btn${actif ? ' actif' : ''}`}
+          disabled={!peutEditer}
+          onClick={() => cliquerType(type)}
+        >
+          <span className="swatch" style={{ backgroundColor: couleurCss(type) }} />
+          {type.libelle}
+        </button>
+        {choixPrimitivePour === type.slug && (
+          <div className="popover-primitives">
+            {type.primitives.map((primitive) => (
+              <button
+                key={primitive}
+                type="button"
+                onClick={() => {
+                  armerOutil({ type: type.slug, primitive: primitive as PrimitiveGeometrique })
+                  setChoixPrimitivePour(null)
+                }}
+              >
+                {LIBELLES_PRIMITIVES[primitive as PrimitiveGeometrique]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const typeArme = outilArme ? catalogue.types.find((t) => t.slug === outilArme.type) : null
 
   return (
     <aside className="toolbar">
       <h2>Catalogue</h2>
-      {TYPES.map((type) => {
-        const icone = ICONES[type]
-        const actif = outilArme?.type === type
-        return (
-          <div key={type} className="toolbar-entry">
-            <button
-              type="button"
-              className={`toolbar-btn${actif ? ' actif' : ''}`}
-              onClick={() => cliquerType(type)}
-            >
-              <span
-                className={`swatch swatch-${type}`}
-                style={{ backgroundColor: `#${icone.couleur.toString(16).padStart(6, '0')}` }}
-              />
-              {icone.libelle}
-            </button>
-            {choixPrimitivePour === type && (
-              <div className="popover-primitives">
-                {icone.primitives.map((primitive) => (
-                  <button
-                    key={primitive}
-                    type="button"
-                    onClick={() => {
-                      armerOutil({ type, primitive })
-                      setChoixPrimitivePour(null)
-                    }}
-                  >
-                    {LIBELLES_PRIMITIVES[primitive]}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )
-      })}
+      <input
+        value={recherche}
+        onChange={(e) => setRecherche(e.target.value)}
+        placeholder="Rechercher un type…"
+        className="toolbar-recherche"
+      />
+      <div className="toolbar-categories">
+        <button
+          type="button"
+          className={categorie === null ? 'actif' : ''}
+          onClick={() => setCategorie(null)}
+        >
+          Tout
+        </button>
+        {catalogue.categories.map((c) => (
+          <button
+            key={c.slug}
+            type="button"
+            className={categorie === c.slug ? 'actif' : ''}
+            onClick={() => setCategorie(categorie === c.slug ? null : c.slug)}
+          >
+            {c.libelle}
+          </button>
+        ))}
+      </div>
+      {typesVisibles.map(rendreEntree)}
+      {typesVisibles.length === 0 && <p className="placeholder">Aucun type ne correspond.</p>}
 
-      {outilArme && (
+      {/* Entrée fixe « élément libre », indépendante de la recherche (spec 12.10). */}
+      {elementLibre && (
+        <div className="toolbar-fixe">
+          <p className="hint">Non catalogué :</p>
+          {rendreEntree(elementLibre)}
+        </div>
+      )}
+
+      {outilArme && typeArme && (
         <div className="aide-pose">
           <p>
             <strong>
-              {ICONES[outilArme.type].libelle} — {LIBELLES_PRIMITIVES[outilArme.primitive]}
+              {typeArme.libelle} — {LIBELLES_PRIMITIVES[outilArme.primitive]}
             </strong>
           </p>
           {outilArme.primitive === 'point' && <p>Cliquez pour poser.</p>}
-          {outilArme.primitive === 'cercle' && (
-            <p>Cliquez le centre, puis cliquez pour fixer le rayon.</p>
-          )}
+          {outilArme.primitive === 'cercle' && <p>Cliquez le centre, puis fixez le rayon.</p>}
           {outilArme.primitive === 'ellipse' && (
-            <p>
-              Cliquez le centre, puis cliquez pour fixer le grand rayon et l'orientation. Les
-              poignées ajustent ensuite chaque rayon.
-            </p>
+            <p>Cliquez le centre, puis fixez le grand rayon et l'orientation.</p>
           )}
           {outilArme.primitive === 'polygone' &&
-            (ICONES[outilArme.type].poseRectangulaire ? (
+            (typeArme.pose_rectangulaire ? (
               <p>Cliquez deux coins opposés du rectangle.</p>
             ) : (
               <p>
                 Cliquez chaque sommet ({traceEnCours.length} posé
-                {traceEnCours.length > 1 ? 's' : ''}). Recliquez le premier point ou appuyez sur
-                Entrée pour fermer (3 minimum).
+                {traceEnCours.length > 1 ? 's' : ''}). Premier point, Entrée, ou Ctrl+clic (pose le
+                dernier point et ferme).
               </p>
             ))}
           {outilArme.primitive === 'ligne' && (
             <p>
-              Cliquez chaque point ({traceEnCours.length} posé{traceEnCours.length > 1 ? 's' : ''}
-              ). Entrée pour terminer (2 minimum).
+              Cliquez chaque point ({traceEnCours.length} posé{traceEnCours.length > 1 ? 's' : ''}).
+              Entrée, ou Ctrl+clic pour poser le dernier point et terminer.
             </p>
           )}
-          <p>Échap pour annuler.</p>
+          <p>Alt désactive l'accrochage. Échap annule.</p>
           <button type="button" onClick={desarmerOutil}>
             Annuler la pose
           </button>
@@ -115,12 +155,11 @@ export function Toolbar() {
       )}
       {!outilArme && (
         <div className="aide-pose aide-passive">
-          <p>Cliquez un élément pour le sélectionner et le déplacer.</p>
-          <p>Glissez le fond pour vous déplacer, molette pour zoomer.</p>
-          <p>Maj + glisser pour tourner la vue.</p>
+          <p>Clic : sélectionner. Ctrl+clic ou Ctrl+glisser : sélection multiple.</p>
+          <p>Glisser le fond : déplacer la vue. Molette : zoom. Maj+glisser : rotation.</p>
+          <p>Double-clic sur une arête : ajouter un sommet. Alt+clic sur un sommet : le supprimer.</p>
         </div>
       )}
-      {enTrace && null}
     </aside>
   )
 }

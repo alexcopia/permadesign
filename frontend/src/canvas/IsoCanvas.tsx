@@ -9,34 +9,49 @@ import {
 } from 'pixi.js'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 
-import type { Geometrie, ScenarioDetail } from '../api/client'
-import {
-  useCreerElement,
-  useModifierElement,
-  useSupprimerElement,
-  useTerrain,
-} from '../api/hooks'
+import type {
+  Catalogue,
+  ElementScenario,
+  Geometrie,
+  ScenarioDetail,
+  SignalementScenario,
+  TypeCatalogue,
+} from '../api/client'
+import { useCreerElement, useModifierElement, useSupprimerElement, useTerrain } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 import { trierParProfondeur } from './depthSort'
-import { projeterCercle, projeterEllipse, tracerPolyligne } from './dessin'
+import {
+  dessinerBadge,
+  dessinerFleche,
+  dessinerZone,
+  projeterCercle,
+  projeterEllipse,
+  tracerPolyligne,
+} from './dessin'
 import { ElementSprite } from './ElementSprite'
 import {
+  ajouterSommet,
   arrondir,
   contourPolygoneArrondi,
   distance,
   formatterMesure,
   mesureGeometrie,
   pointReference,
+  pointsAffichage,
+  supprimerSommet,
   translater,
 } from './geometrieUtils'
 import {
   appliquerPoignee,
+  areteSousCurseur,
   elementSousCurseur,
+  fluxSousCurseur,
   type Poignee,
   poigneesPour,
   poigneeSousCurseur,
 } from './hitTest'
-import { COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, ICONES } from './iconRegistry'
+import { COULEUR_FLUX, COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, couleurZonePermacole, iconeDuType } from './iconRegistry'
+import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import {
   type Camera,
   ecranVersMonde,
@@ -45,8 +60,13 @@ import {
   tournerAutourPoint,
   zoomerVersPoint,
 } from './projection'
+import { accrocher } from './snapping'
 
 extend({ Container, Graphics, Text })
+
+const ROTATION_PAR_PIXEL = 0.008
+const TAILLE_GRILLE = 24
+const HIT_AREA = new Rectangle(-1e5, -1e5, 2e5, 2e5)
 
 const STYLE_MESURE = {
   fontFamily: 'system-ui, sans-serif',
@@ -55,19 +75,29 @@ const STYLE_MESURE = {
   stroke: { color: 0xf6f3ec, width: 4 },
 }
 
-const TAILLE_GRILLE = 24
-const HIT_AREA = new Rectangle(-1e5, -1e5, 2e5, 2e5)
-
-// Sensibilité de la rotation : radians par pixel de déplacement horizontal.
-const ROTATION_PAR_PIXEL = 0.008
+const STYLE_ZONE = {
+  fontFamily: 'system-ui, sans-serif',
+  fontSize: 13,
+  fontWeight: '700',
+  fill: 0x2e4429,
+  stroke: { color: 0xf6f3ec, width: 3 },
+}
 
 type Interaction =
   | { mode: 'pan'; ecranDepart: Point2D; cameraDepart: Camera }
   | { mode: 'rotation'; ecranDepart: Point2D; cameraDepart: Camera }
+  | { mode: 'rectangle'; ecranDepart: Point2D }
   | { mode: 'deplacement'; elementId: number; geometrieInitiale: Geometrie; mondeDepart: Point2D }
   | { mode: 'poignee'; elementId: number; geometrieInitiale: Geometrie; poignee: Poignee }
 
-export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
+interface Props {
+  scenario: ScenarioDetail
+  catalogue: Catalogue
+  signalements: SignalementScenario[]
+  onExtremitesFlux: (sourceId: number, destinationId: number) => void
+}
+
+export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
 
@@ -77,8 +107,16 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
   const ajouterPointTrace = useUIStore((s) => s.ajouterPointTrace)
-  const selectionId = useUIStore((s) => s.selectionId)
+  const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
+  const toggleSelection = useUIStore((s) => s.toggleSelection)
+  const selectionFluxId = useUIStore((s) => s.selectionFluxId)
+  const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
+  const modeFlux = useUIStore((s) => s.modeFlux)
+  const fluxSourceId = useUIStore((s) => s.fluxSourceId)
+  const setFluxSource = useUIStore((s) => s.setFluxSource)
+  const setModeFlux = useUIStore((s) => s.setModeFlux)
+  const vueGeometrie = useUIStore((s) => s.vueGeometrie)
 
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
@@ -87,17 +125,88 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
 
   const [curseurMonde, setCurseurMonde] = useState<Point2D | null>(null)
+  const [rectangleSelection, setRectangleSelection] = useState<{ a: Point2D; b: Point2D } | null>(null)
+  const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(null)
   const [majEnfoncee, setMajEnfoncee] = useState(false)
-  // Géométrie temporaire pendant un drag, avant validation par PUT au relâchement.
-  const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(
-    null,
+  const altRef = useRef(false)
+
+  // --- Préparation des données -------------------------------------------
+
+  const typesParSlug = new Map<string, TypeCatalogue>(catalogue.types.map((t) => [t.slug, t]))
+  const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone != null
+  const estGuilde = (e: ElementScenario) =>
+    Boolean(typesParSlug.get(e.type_catalogue)?.cultivable)
+
+  const palier = palierPourZoom(camera.zoom)
+  const vueTerrain = vueGeometrie === 'terrain'
+  // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur l'esquisse).
+  const peutEditer = editionPossible(palier) && !vueTerrain
+
+  // Géométrie affichée : capture terrain si disponible en vue terrain, sinon
+  // esquisse (repli automatique, trait pointillé) — spec 12.5.
+  const geometrieAffichee = (e: ElementScenario): { geometrie: Geometrie; repli: boolean } => {
+    if (geoTemporaire?.id === e.id) return { geometrie: geoTemporaire.geometrie, repli: false }
+    if (vueTerrain) {
+      if (e.derniere_capture) return { geometrie: e.derniere_capture.geometrie, repli: false }
+      return { geometrie: e.geometrie, repli: true }
+    }
+    return { geometrie: e.geometrie, repli: false }
+  }
+
+  const zones = scenario.elements.filter((e) => estZone(e) && e.visible)
+  const zonesPermacoles = zones
+    .filter((e) => typesParSlug.get(e.type_catalogue)?.est_zone === 'permacole')
+    .sort(
+      (a, b) =>
+        Number(a.attributs?.numero_zone ?? 99) - Number(b.attributs?.numero_zone ?? 99),
+    )
+  const zonesFonctionnelles = zones.filter(
+    (e) => typesParSlug.get(e.type_catalogue)?.est_zone === 'fonctionnelle',
+  )
+  const contoursZonesPermacoles = zonesPermacoles
+    .map((z) => z.geometrie)
+    .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
+    .map((g) => g.points)
+
+  const elementsCanvas = scenario.elements.filter(
+    (e) =>
+      !estZone(e) &&
+      e.visible &&
+      elementVisibleAuPalier(palier, false, estGuilde(e)),
+  )
+  const elementsTries = trierParProfondeur(
+    elementsCanvas.map((e) => ({ ...e, geometrie: geometrieAffichee(e).geometrie })),
   )
 
-  const elementsTries = trierParProfondeur(scenario.elements)
-  const geometrieEffective = (id: number, geometrie: Geometrie) =>
-    geoTemporaire?.id === id ? geoTemporaire.geometrie : geometrie
+  const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
+  const idsAvecSignalement = new Set(
+    signalements.filter((s) => s.statut === 'en_attente' && s.element_id != null).map((s) => s.element_id),
+  )
 
-  const elementSelectionne = scenario.elements.find((e) => e.id === selectionId) ?? null
+  // Tracés des flux : le long du chemin rattaché, sinon entre points de référence.
+  const tracesFlux =
+    palier <= 2
+      ? scenario.flux.map((flux) => {
+          const source = elementsParId.get(flux.source_id)
+          const destination = elementsParId.get(flux.destination_id)
+          const chemin = flux.chemin_id != null ? elementsParId.get(flux.chemin_id) : null
+          let trace: Point2D[] = []
+          if (chemin && chemin.geometrie.type === 'ligne') {
+            trace = pointsAffichage(chemin.geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
+          } else if (source && destination) {
+            trace = [
+              mondeVersEcran(pointReference(geometrieAffichee(source).geometrie), camera),
+              mondeVersEcran(pointReference(geometrieAffichee(destination).geometrie), camera),
+            ]
+          }
+          return { flux, trace }
+        })
+      : []
+
+  const selectionPrincipale =
+    selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
+
+  // --- Pose (paradigme city-builder) --------------------------------------
 
   const terminerTrace = useCallback(() => {
     const outil = useUIStore.getState().outilArme
@@ -110,8 +219,6 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
         geometrie: {
           type: 'polygone',
           points: trace,
-          // Une mare polygonale démarre avec des angles arrondis (réglables
-          // ensuite dans le panneau) ; les autres types gardent des angles vifs.
           rayon_angles: outil.type === 'mare' ? 0.6 : 0,
         },
       })
@@ -119,45 +226,48 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
       creerElement.mutate({
         type_catalogue: outil.type,
         primitive_geometrique: 'ligne',
-        geometrie: { type: 'ligne', points: trace },
+        geometrie: { type: 'ligne', points: trace, mode: 'angulaire' },
       })
     }
     useUIStore.getState().desarmerOutil()
   }, [creerElement])
 
-  // Raccourcis clavier : Entrée termine le tracé, Échap annule, Suppr supprime la sélection.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      altRef.current = e.altKey
+      setMajEnfoncee(e.shiftKey)
       const cible = document.activeElement
       if (cible instanceof HTMLInputElement || cible instanceof HTMLTextAreaElement) return
       if (e.key === 'Enter') terminerTrace()
       if (e.key === 'Escape') {
         desarmerOutil()
-        setSelection(null)
+        setSelection([])
+        setSelectionFlux(null)
+        setModeFlux(false)
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectionId !== null) {
-        supprimerElement.mutate(selectionId)
-        setSelection(null)
+      if ((e.key === 'Delete' || e.key === 'Backspace') && peutEditer) {
+        for (const id of useUIStore.getState().selectionIds) supprimerElement.mutate(id)
+        setSelection([])
       }
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      altRef.current = e.altKey
+      setMajEnfoncee(e.shiftKey)
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [terminerTrace, desarmerOutil, setSelection, selectionId, supprimerElement])
-
-  // Suivi de la touche Maj pour afficher le curseur de rotation de la vue.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => setMajEnfoncee(e.shiftKey)
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('keyup', onKey)
+    window.addEventListener('keyup', onKeyUp)
     return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('keyup', onKey)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
     }
-  }, [])
+  }, [terminerTrace, desarmerOutil, setSelection, setSelectionFlux, setModeFlux, supprimerElement, peutEditer])
 
-  const poserClic = (monde: Point2D) => {
+  const poserClic = (mondeBrut: Point2D, terminer = false) => {
     if (!outilArme) return
+    // Accrochage grille + contours de zones, dérogation via Alt (spec 12.4).
+    const monde = accrocher(mondeBrut, contoursZonesPermacoles, altRef.current)
     const point: [number, number] = [arrondir(monde.x), arrondir(monde.y)]
+    const type = typesParSlug.get(outilArme.type)
     switch (outilArme.primitive) {
       case 'point':
         creerElement.mutate({
@@ -168,21 +278,6 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
         desarmerOutil()
         return
       case 'cercle':
-        if (traceEnCours.length === 0) {
-          ajouterPointTrace(point)
-        } else {
-          const [cx, cy] = traceEnCours[0]
-          const rayon = distance({ x: cx, y: cy }, monde)
-          if (rayon > 0.15) {
-            creerElement.mutate({
-              type_catalogue: outilArme.type,
-              primitive_geometrique: 'cercle',
-              geometrie: { type: 'cercle', centre_x: cx, centre_y: cy, rayon: arrondir(rayon) },
-            })
-            desarmerOutil()
-          }
-        }
-        return
       case 'ellipse':
         if (traceEnCours.length === 0) {
           ajouterPointTrace(point)
@@ -190,35 +285,35 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
           const [cx, cy] = traceEnCours[0]
           const dx = monde.x - cx
           const dy = monde.y - cy
-          const rayonX = Math.hypot(dx, dy)
-          if (rayonX > 0.15) {
-            // Le second clic fixe le grand rayon et l'orientation ; le petit
-            // rayon démarre à 60 % et s'ajuste ensuite avec sa poignée.
+          const rayon = Math.hypot(dx, dy)
+          if (rayon > 0.15) {
             creerElement.mutate({
               type_catalogue: outilArme.type,
-              primitive_geometrique: 'ellipse',
-              geometrie: {
-                type: 'ellipse',
-                centre_x: cx,
-                centre_y: cy,
-                rayon_x: arrondir(rayonX),
-                rayon_y: Math.max(0.15, arrondir(rayonX * 0.6)),
-                rotation: arrondir(Math.atan2(dy, dx)),
-              },
+              primitive_geometrique: outilArme.primitive,
+              geometrie:
+                outilArme.primitive === 'cercle'
+                  ? { type: 'cercle', centre_x: cx, centre_y: cy, rayon: arrondir(rayon) }
+                  : {
+                      type: 'ellipse',
+                      centre_x: cx,
+                      centre_y: cy,
+                      rayon_x: arrondir(rayon),
+                      rayon_y: Math.max(0.15, arrondir(rayon * 0.6)),
+                      rotation: arrondir(Math.atan2(dy, dx)),
+                    },
             })
             desarmerOutil()
           }
         }
         return
       case 'polygone': {
-        // Pose rectangulaire (ex. poulailler) : deux clics aux coins opposés.
-        if (ICONES[outilArme.type].poseRectangulaire) {
+        if (type?.pose_rectangulaire) {
           if (traceEnCours.length === 0) {
             ajouterPointTrace(point)
           } else {
             const [x1, y1] = traceEnCours[0]
-            const x2 = Math.abs(monde.x - x1) < 0.2 ? x1 + (monde.x >= x1 ? 0.2 : -0.2) : point[0]
-            const y2 = Math.abs(monde.y - y1) < 0.2 ? y1 + (monde.y >= y1 ? 0.2 : -0.2) : point[1]
+            const x2 = Math.abs(monde.x - x1) < 0.2 ? x1 + 0.2 : point[0]
+            const y2 = Math.abs(monde.y - y1) < 0.2 ? y1 + 0.2 : point[1]
             creerElement.mutate({
               type_catalogue: outilArme.type,
               primitive_geometrique: 'polygone',
@@ -244,6 +339,10 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
           distance({ x: premier[0], y: premier[1] }, monde) < 0.5
         ) {
           terminerTrace()
+        } else if (terminer) {
+          // Ctrl+clic : pose ce dernier point puis termine (comme Entrée).
+          ajouterPointTrace(point)
+          terminerTrace()
         } else {
           ajouterPointTrace(point)
         }
@@ -251,33 +350,65 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
       }
       case 'ligne':
         ajouterPointTrace(point)
+        if (terminer) terminerTrace()
         return
     }
   }
+
+  // --- Interactions pointeur ----------------------------------------------
 
   const onPointerDown = (e: FederatedPointerEvent) => {
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
 
-    // Maj + glisser : rotation de la vue, prioritaire sur toute autre interaction.
     if (e.shiftKey) {
       interactionRef.current = { mode: 'rotation', ecranDepart: ecran, cameraDepart: camera }
       return
     }
 
-    if (outilArme) {
-      poserClic(monde)
+    // Mode flux (spec 12.11) : source puis destination.
+    if (modeFlux) {
+      const cible =
+        elementSousCurseur(elementsTries, monde, ecran, camera) ??
+        elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
+      if (cible) {
+        if (fluxSourceId === null) {
+          setFluxSource(cible.id)
+        } else if (cible.id !== fluxSourceId) {
+          onExtremitesFlux(fluxSourceId, cible.id)
+          setModeFlux(false)
+        }
+      }
       return
     }
 
-    // 1. Poignées d'édition de la sélection courante.
-    if (elementSelectionne) {
-      const geometrie = geometrieEffective(elementSelectionne.id, elementSelectionne.geometrie)
+    if (outilArme && peutEditer) {
+      // Ctrl/Cmd+clic sur un polygone/trait : pose le dernier point et termine.
+      poserClic(monde, e.ctrlKey || e.metaKey)
+      return
+    }
+
+    // Sélection rectangle avec Ctrl/Cmd depuis le fond (spec 12.2).
+    const ctrl = e.ctrlKey || e.metaKey
+
+    // 1. Poignées d'édition de la sélection courante (Alt+clic = suppression de sommet).
+    if (selectionPrincipale && peutEditer) {
+      const geometrie = geometrieAffichee(selectionPrincipale).geometrie
       const poignee = poigneeSousCurseur(geometrie, ecran, camera)
       if (poignee) {
+        if (e.altKey && poignee.type === 'sommet') {
+          const nouvelle = supprimerSommet(geometrie, poignee.index)
+          if (nouvelle !== geometrie) {
+            modifierElement.mutate({
+              elementId: selectionPrincipale.id,
+              data: { geometrie: nouvelle },
+            })
+          }
+          return
+        }
         interactionRef.current = {
           mode: 'poignee',
-          elementId: elementSelectionne.id,
+          elementId: selectionPrincipale.id,
           geometrieInitiale: geometrie,
           poignee,
         }
@@ -285,28 +416,64 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
       }
     }
 
-    // 2. Sélection + début de déplacement d'un élément.
+    // 2. Éléments (avant), puis flux, puis zones (dessous).
     const cible = elementSousCurseur(elementsTries, monde, ecran, camera)
     if (cible) {
-      setSelection(cible.id)
-      interactionRef.current = {
-        mode: 'deplacement',
-        elementId: cible.id,
-        geometrieInitiale: cible.geometrie,
-        mondeDepart: monde,
+      if (ctrl) {
+        toggleSelection(cible.id)
+        return
+      }
+      setSelection([cible.id])
+      if (peutEditer) {
+        interactionRef.current = {
+          mode: 'deplacement',
+          elementId: cible.id,
+          geometrieInitiale: geometrieAffichee(elementsParId.get(cible.id)!).geometrie,
+          mondeDepart: monde,
+        }
       }
       return
     }
 
-    // 3. Fond : désélection et pan.
-    setSelection(null)
+    const fluxTouche = fluxSousCurseur(tracesFlux, ecran)
+    if (fluxTouche) {
+      setSelectionFlux(fluxTouche.id)
+      return
+    }
+
+    const zoneTouchee = elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
+    if (zoneTouchee) {
+      if (ctrl) {
+        toggleSelection(zoneTouchee.id)
+        return
+      }
+      setSelection([zoneTouchee.id])
+      if (peutEditer) {
+        interactionRef.current = {
+          mode: 'deplacement',
+          elementId: zoneTouchee.id,
+          geometrieInitiale: zoneTouchee.geometrie,
+          mondeDepart: monde,
+        }
+      }
+      return
+    }
+
+    // 3. Fond : rectangle de sélection (Ctrl) ou pan.
+    setSelection([])
+    setSelectionFlux(null)
+    if (ctrl) {
+      interactionRef.current = { mode: 'rectangle', ecranDepart: ecran }
+      setRectangleSelection({ a: ecran, b: ecran })
+      return
+    }
     interactionRef.current = { mode: 'pan', ecranDepart: ecran, cameraDepart: camera }
   }
 
   const onPointerMove = (e: FederatedPointerEvent) => {
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
-    if (outilArme) setCurseurMonde(monde)
+    if (outilArme || modeFlux) setCurseurMonde(monde)
 
     const interaction = interactionRef.current
     if (!interaction) return
@@ -322,15 +489,17 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
       }
       case 'rotation': {
         const { ecranDepart, cameraDepart } = interaction
-        // Souris vers la droite → sens antihoraire (angle négatif : à l'écran,
-        // un angle de rotation positif tourne la scène en sens horaire).
         const delta = -(ecran.x - ecranDepart.x) * ROTATION_PAR_PIXEL
         setCamera(tournerAutourPoint(cameraDepart, ecranDepart, delta))
         return
       }
+      case 'rectangle':
+        setRectangleSelection({ a: interaction.ecranDepart, b: ecran })
+        return
       case 'deplacement': {
-        const dx = arrondir(monde.x - interaction.mondeDepart.x)
-        const dy = arrondir(monde.y - interaction.mondeDepart.y)
+        const accroche = accrocher(monde, contoursZonesPermacoles, altRef.current)
+        const dx = arrondir(accroche.x - interaction.mondeDepart.x)
+        const dy = arrondir(accroche.y - interaction.mondeDepart.y)
         setGeoTemporaire({
           id: interaction.elementId,
           geometrie: translater(interaction.geometrieInitiale, dx, dy),
@@ -338,9 +507,10 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
         return
       }
       case 'poignee': {
+        const accroche = accrocher(monde, contoursZonesPermacoles, altRef.current)
         setGeoTemporaire({
           id: interaction.elementId,
-          geometrie: appliquerPoignee(interaction.geometrieInitiale, interaction.poignee, monde),
+          geometrie: appliquerPoignee(interaction.geometrieInitiale, interaction.poignee, accroche),
         })
         return
       }
@@ -350,7 +520,24 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
   const onPointerUp = async () => {
     const interaction = interactionRef.current
     interactionRef.current = null
-    if (!interaction || interaction.mode === 'pan' || interaction.mode === 'rotation') return
+    if (!interaction) return
+    if (interaction.mode === 'rectangle') {
+      const rect = rectangleSelection
+      setRectangleSelection(null)
+      if (rect) {
+        const [x1, x2] = [Math.min(rect.a.x, rect.b.x), Math.max(rect.a.x, rect.b.x)]
+        const [y1, y2] = [Math.min(rect.a.y, rect.b.y), Math.max(rect.a.y, rect.b.y)]
+        const ids = elementsTries
+          .filter((el) => {
+            const p = mondeVersEcran(pointReference(el.geometrie), camera)
+            return p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2
+          })
+          .map((el) => el.id)
+        setSelection(ids)
+      }
+      return
+    }
+    if (interaction.mode === 'pan' || interaction.mode === 'rotation') return
     if (geoTemporaire && geoTemporaire.id === interaction.elementId) {
       try {
         await modifierElement.mutateAsync({
@@ -363,147 +550,142 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
     }
   }
 
+  // Double-clic sur une arête : insertion de sommet (spec 12.8).
+  const onPointerTap = (e: FederatedPointerEvent) => {
+    if (e.detail !== 2 || !selectionPrincipale || !peutEditer) return
+    const ecran = { x: e.global.x, y: e.global.y }
+    const monde = ecranVersMonde(ecran, camera)
+    const geometrie = selectionPrincipale.geometrie
+    const arete = areteSousCurseur(geometrie, ecran, camera)
+    if (arete !== null) {
+      modifierElement.mutate({
+        elementId: selectionPrincipale.id,
+        data: { geometrie: ajouterSommet(geometrie, arete, monde) },
+      })
+    }
+  }
+
   const onWheel = (e: FederatedWheelEvent) => {
     const facteur = e.deltaY < 0 ? 1.15 : 1 / 1.15
     setCamera(zoomerVersPoint(camera, { x: e.global.x, y: e.global.y }, facteur))
   }
 
+  // --- Couches de dessin ---------------------------------------------------
+
   const drawGrille = useCallback(
     (g: Graphics) => {
       g.clear()
       const coin = (x: number, y: number) => mondeVersEcran({ x, y }, camera)
-      const c0 = coin(0, 0)
-      const c1 = coin(TAILLE_GRILLE, 0)
-      const c2 = coin(TAILLE_GRILLE, TAILLE_GRILLE)
-      const c3 = coin(0, TAILLE_GRILLE)
-      g.moveTo(c0.x, c0.y)
-      g.lineTo(c1.x, c1.y)
-      g.lineTo(c2.x, c2.y)
-      g.lineTo(c3.x, c3.y)
+      const c = [coin(0, 0), coin(TAILLE_GRILLE, 0), coin(TAILLE_GRILLE, TAILLE_GRILLE), coin(0, TAILLE_GRILLE)]
+      g.moveTo(c[0].x, c[0].y)
+      for (const p of c.slice(1)) g.lineTo(p.x, p.y)
       g.closePath()
       g.fill(COULEUR_SOL)
-      for (let i = 0; i <= TAILLE_GRILLE; i++) {
-        const a = coin(i, 0)
-        const b = coin(i, TAILLE_GRILLE)
-        g.moveTo(a.x, a.y)
-        g.lineTo(b.x, b.y)
-        const c = coin(0, i)
-        const d = coin(TAILLE_GRILLE, i)
-        g.moveTo(c.x, c.y)
-        g.lineTo(d.x, d.y)
+      // Grille visuelle dégradée au dézoom (distincte de la grille d'accrochage).
+      const pas = palier === 1 ? 1 : palier === 2 ? 2 : palier === 3 ? 6 : 0
+      if (pas > 0) {
+        for (let i = 0; i <= TAILLE_GRILLE; i += pas) {
+          const a = coin(i, 0)
+          const b = coin(i, TAILLE_GRILLE)
+          g.moveTo(a.x, a.y)
+          g.lineTo(b.x, b.y)
+          const d1 = coin(0, i)
+          const d2 = coin(TAILLE_GRILLE, i)
+          g.moveTo(d1.x, d1.y)
+          g.lineTo(d2.x, d2.y)
+        }
+        g.stroke({ width: 1, color: COULEUR_GRILLE })
       }
-      g.stroke({ width: 1, color: COULEUR_GRILLE })
     },
-    [camera],
+    [camera, palier],
   )
 
-  // Aperçu de pose : forme fantôme suivant le curseur selon l'outil armé.
-  const drawApercu = useCallback(
+  const drawZones = useCallback(
     (g: Graphics) => {
       g.clear()
-      if (!outilArme || !curseurMonde) return
-      const couleur = ICONES[outilArme.type].couleur
-      switch (outilArme.primitive) {
-        case 'point': {
-          const p = mondeVersEcran(curseurMonde, camera)
-          g.circle(p.x, p.y, 9 * Math.sqrt(camera.zoom))
-          g.fill({ color: couleur, alpha: 0.5 })
-          return
-        }
-        case 'cercle':
-        case 'ellipse': {
-          if (traceEnCours.length === 0) {
-            const p = mondeVersEcran(curseurMonde, camera)
-            g.circle(p.x, p.y, 4)
-            g.fill(couleur)
-            return
-          }
-          const [cx, cy] = traceEnCours[0]
-          const dx = curseurMonde.x - cx
-          const dy = curseurMonde.y - cy
-          const rayon = Math.max(0.15, Math.hypot(dx, dy))
-          const contourEcran =
-            outilArme.primitive === 'cercle'
-              ? projeterCercle({ x: cx, y: cy }, rayon, camera)
-              : projeterEllipse({ x: cx, y: cy }, rayon, rayon * 0.6, Math.atan2(dy, dx), camera)
-          tracerPolyligne(g, contourEcran, true)
-          g.fill({ color: couleur, alpha: 0.3 })
-          g.stroke({ width: 1.5, color: couleur })
-          return
-        }
-        case 'polygone':
-        case 'ligne': {
-          // Aperçu de pose rectangulaire : rectangle entre le premier coin et le curseur.
-          if (
-            outilArme.primitive === 'polygone' &&
-            ICONES[outilArme.type].poseRectangulaire &&
-            traceEnCours.length === 1
-          ) {
-            const [x1, y1] = traceEnCours[0]
-            const coins: Point2D[] = [
-              { x: x1, y: y1 },
-              { x: curseurMonde.x, y: y1 },
-              { x: curseurMonde.x, y: curseurMonde.y },
-              { x: x1, y: curseurMonde.y },
-            ]
-            tracerPolyligne(g, coins.map((p) => mondeVersEcran(p, camera)), true)
-            g.fill({ color: couleur, alpha: 0.3 })
-            g.stroke({ width: 1.5, color: couleur })
-            return
-          }
-          const sommets: [number, number][] = [
-            ...traceEnCours,
-            [curseurMonde.x, curseurMonde.y],
-          ]
-          const enMonde =
-            outilArme.primitive === 'polygone' && outilArme.type === 'mare' && sommets.length > 2
-              ? contourPolygoneArrondi(sommets, 0.6)
-              : sommets.map(([x, y]) => ({ x, y }))
-          const points = enMonde.map((p) => mondeVersEcran(p, camera))
-          tracerPolyligne(g, points, outilArme.primitive === 'polygone' && points.length > 2)
-          if (outilArme.primitive === 'polygone' && points.length > 2) {
-            g.fill({ color: couleur, alpha: 0.2 })
-          }
-          g.stroke({ width: 2, color: couleur })
-          for (const [x, y] of sommets.slice(0, -1)) {
-            const p = mondeVersEcran({ x, y }, camera)
-            g.circle(p.x, p.y, 3.5)
-            g.fill(couleur)
-          }
-          return
-        }
+      for (const zone of zonesPermacoles) {
+        const numero = zone.attributs?.numero_zone != null ? Number(zone.attributs.numero_zone) : null
+        dessinerZone(g, geometrieAffichee(zone).geometrie, false, numero, camera, selectionIds.includes(zone.id))
+      }
+      for (const zone of zonesFonctionnelles) {
+        dessinerZone(g, geometrieAffichee(zone).geometrie, true, null, camera, selectionIds.includes(zone.id))
       }
     },
-    [outilArme, curseurMonde, traceEnCours, camera],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scenario.elements, camera, selectionIds, geoTemporaire, vueGeometrie],
   )
 
-  // Géométrie virtuelle de la forme en cours de pose, pour la mesure temps réel.
+  const drawFlux = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      for (const { flux, trace } of tracesFlux) {
+        dessinerFleche(g, trace, COULEUR_FLUX, flux.id === selectionFluxId)
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scenario.flux, scenario.elements, camera, selectionFluxId, palier, geoTemporaire],
+  )
+
+  const drawBadges = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (palier > 2) return // les badges disparaissent aux paliers lecture seule (spec 12.6)
+      for (const id of idsAvecSignalement) {
+        const element = id != null ? elementsParId.get(id) : null
+        if (!element || !element.visible) continue
+        const p = mondeVersEcran(pointReference(geometrieAffichee(element).geometrie), camera)
+        dessinerBadge(g, { x: p.x + 14, y: p.y - 16 })
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signalements, scenario.elements, camera, palier, vueGeometrie],
+  )
+
+  const drawPoignees = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (!selectionPrincipale || !peutEditer) return
+      const geometrie =
+        geoTemporaire?.id === selectionPrincipale.id
+          ? geoTemporaire.geometrie
+          : selectionPrincipale.geometrie
+      for (const { position } of poigneesPour(geometrie)) {
+        const p = mondeVersEcran(position, camera)
+        g.circle(p.x, p.y, 6)
+        g.fill(0xfdfbf5)
+        g.stroke({ width: 2, color: COULEUR_SELECTION })
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectionPrincipale, geoTemporaire, camera, peutEditer],
+  )
+
   const geometrieEnCoursDePose = (): Geometrie | null => {
     if (!outilArme || !curseurMonde) return null
+    const type = typesParSlug.get(outilArme.type)
     switch (outilArme.primitive) {
       case 'point':
         return null
-      case 'cercle': {
-        if (traceEnCours.length === 0) return null
-        const [cx, cy] = traceEnCours[0]
-        const rayon = Math.max(0.15, distance({ x: cx, y: cy }, curseurMonde))
-        return { type: 'cercle', centre_x: cx, centre_y: cy, rayon }
-      }
+      case 'cercle':
       case 'ellipse': {
         if (traceEnCours.length === 0) return null
         const [cx, cy] = traceEnCours[0]
-        const rayonX = Math.max(0.15, distance({ x: cx, y: cy }, curseurMonde))
-        return {
-          type: 'ellipse',
-          centre_x: cx,
-          centre_y: cy,
-          rayon_x: rayonX,
-          rayon_y: rayonX * 0.6,
-          rotation: 0,
-        }
+        const dx = curseurMonde.x - cx
+        const dy = curseurMonde.y - cy
+        const rayon = Math.max(0.15, Math.hypot(dx, dy))
+        return outilArme.primitive === 'cercle'
+          ? { type: 'cercle', centre_x: cx, centre_y: cy, rayon }
+          : {
+              type: 'ellipse',
+              centre_x: cx,
+              centre_y: cy,
+              rayon_x: rayon,
+              rayon_y: rayon * 0.6,
+              rotation: Math.atan2(dy, dx),
+            }
       }
       case 'polygone': {
-        if (ICONES[outilArme.type].poseRectangulaire) {
+        if (type?.pose_rectangulaire) {
           if (traceEnCours.length !== 1) return null
           const [x1, y1] = traceEnCours[0]
           return {
@@ -526,13 +708,106 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
       }
       case 'ligne': {
         if (traceEnCours.length === 0) return null
-        return { type: 'ligne', points: [...traceEnCours, [curseurMonde.x, curseurMonde.y]] }
+        return {
+          type: 'ligne',
+          points: [...traceEnCours, [curseurMonde.x, curseurMonde.y]],
+          mode: 'angulaire',
+        }
       }
     }
   }
 
-  // Étiquette de mesure : près du curseur pendant la pose, au-dessus de la
-  // forme pendant l'édition d'une poignée.
+  const drawApercu = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      // Lien source -> curseur en mode flux.
+      if (modeFlux && fluxSourceId !== null && curseurMonde) {
+        const source = elementsParId.get(fluxSourceId)
+        if (source) {
+          dessinerFleche(
+            g,
+            [
+              mondeVersEcran(pointReference(source.geometrie), camera),
+              mondeVersEcran(curseurMonde, camera),
+            ],
+            COULEUR_FLUX,
+            true,
+          )
+        }
+        return
+      }
+      if (!outilArme || !curseurMonde) return
+      const couleur = iconeDuType(typesParSlug.get(outilArme.type)).couleur
+      const geo = geometrieEnCoursDePose()
+      if (outilArme.primitive === 'point' || (!geo && traceEnCours.length === 0)) {
+        const p = mondeVersEcran(curseurMonde, camera)
+        g.circle(p.x, p.y, outilArme.primitive === 'point' ? 9 * Math.sqrt(camera.zoom) : 4)
+        g.fill({ color: couleur, alpha: 0.55 })
+        return
+      }
+      if (!geo) {
+        // Polygone libre avec un seul point posé : on fixe déjà ce point et on
+        // trace le segment vers le curseur (le remplissage attend 3 points).
+        const chaine = [...traceEnCours, [curseurMonde.x, curseurMonde.y] as [number, number]].map(
+          ([x, y]) => mondeVersEcran({ x, y }, camera),
+        )
+        tracerPolyligne(g, chaine)
+        g.stroke({ width: 2, color: couleur })
+        for (const [x, y] of traceEnCours) {
+          const p = mondeVersEcran({ x, y }, camera)
+          g.circle(p.x, p.y, 3.5)
+          g.fill(couleur)
+        }
+        return
+      }
+      if (geo.type === 'ligne') {
+        const points = geo.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+        tracerPolyligne(g, points)
+        g.stroke({ width: 2, color: couleur })
+        for (const [x, y] of traceEnCours) {
+          const p = mondeVersEcran({ x, y }, camera)
+          g.circle(p.x, p.y, 3.5)
+          g.fill(couleur)
+        }
+        return
+      }
+      const contour =
+        geo.type === 'cercle'
+          ? projeterCercle({ x: geo.centre_x, y: geo.centre_y }, geo.rayon, camera)
+          : geo.type === 'ellipse'
+            ? projeterEllipse({ x: geo.centre_x, y: geo.centre_y }, geo.rayon_x, geo.rayon_y, geo.rotation ?? 0, camera)
+            : geo.type === 'polygone'
+              ? ((geo.rayon_angles ?? 0) > 0
+                  ? contourPolygoneArrondi(geo.points, geo.rayon_angles ?? 0)
+                  : geo.points.map(([x, y]) => ({ x, y }))
+                ).map((p) => mondeVersEcran(p, camera))
+              : []
+      tracerPolyligne(g, contour, true)
+      g.fill({ color: couleur, alpha: 0.3 })
+      g.stroke({ width: 1.5, color: couleur })
+      for (const [x, y] of traceEnCours) {
+        const p = mondeVersEcran({ x, y }, camera)
+        g.circle(p.x, p.y, 3.5)
+        g.fill(couleur)
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [outilArme, curseurMonde, traceEnCours, camera, modeFlux, fluxSourceId],
+  )
+
+  const drawRectangle = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (!rectangleSelection) return
+      const { a, b } = rectangleSelection
+      g.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+      g.fill({ color: COULEUR_SELECTION, alpha: 0.08 })
+      g.stroke({ width: 1, color: COULEUR_SELECTION })
+    },
+    [rectangleSelection],
+  )
+
+  // Étiquette de mesure temps réel (pose et édition par poignée).
   let etiquetteMesure: { texte: string; x: number; y: number } | null = null
   if (outilArme && curseurMonde) {
     const geo = geometrieEnCoursDePose()
@@ -549,27 +824,30 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
     }
   }
 
-  const drawPoignees = useCallback(
-    (g: Graphics) => {
-      g.clear()
-      if (!elementSelectionne) return
-      const geometrie = geometrieEffective(elementSelectionne.id, elementSelectionne.geometrie)
-      for (const { position } of poigneesPour(geometrie)) {
-        const p = mondeVersEcran(position, camera)
-        g.circle(p.x, p.y, 6)
-        g.fill(0xfdfbf5)
-        g.stroke({ width: 2, color: COULEUR_SELECTION })
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [elementSelectionne, geoTemporaire, camera],
-  )
+  // Numéro de zone toujours affiché en texte, jamais porté par la seule couleur (spec 13.4).
+  const etiquettesZones = zones.map((zone) => {
+    const p = mondeVersEcran(pointReference(geometrieAffichee(zone).geometrie), camera)
+    const fonctionnelle = typesParSlug.get(zone.type_catalogue)?.est_zone === 'fonctionnelle'
+    const numero = zone.attributs?.numero_zone
+    const texte = fonctionnelle
+      ? (zone.nom ?? String(zone.attributs?.fonction ?? 'zone'))
+      : `Z${numero != null ? Number(numero).toLocaleString('fr-FR') : '?'}`
+    return { id: zone.id, texte, x: p.x, y: p.y, fonctionnelle }
+  })
+
+  const curseur = majEnfoncee
+    ? undefined
+    : outilArme || modeFlux
+      ? 'crosshair'
+      : peutEditer
+        ? 'grab'
+        : 'default'
 
   return (
     <div
       ref={wrapperRef}
       className={`canvas-wrapper${majEnfoncee ? ' rotation-vue' : ''}`}
-      style={majEnfoncee ? undefined : { cursor: outilArme ? 'crosshair' : 'grab' }}
+      style={majEnfoncee ? undefined : { cursor: curseur }}
     >
       <Application resizeTo={wrapperRef} background={COULEUR_FOND} antialias>
         <pixiContainer
@@ -579,24 +857,47 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerUpOutside={onPointerUp}
+          onPointerTap={onPointerTap}
           onWheel={onWheel}
         >
           <pixiGraphics draw={drawGrille} eventMode="none" />
-          {elementsTries.map((element) => (
-            <ElementSprite
-              key={element.id}
-              element={element}
-              geometrie={geometrieEffective(element.id, element.geometrie)}
-              camera={camera}
-              selectionnee={element.id === selectionId}
-            />
-          ))}
+          <pixiGraphics draw={drawZones} eventMode="none" />
+          {etiquettesZones.map((e) =>
+            createElement('pixiText', {
+              key: `zone-${e.id}`,
+              text: e.texte,
+              x: e.x,
+              y: e.y,
+              anchor: 0.5,
+              style: e.fonctionnelle
+                ? { ...STYLE_ZONE, fill: 0x3d5266, fontStyle: 'italic' }
+                : { ...STYLE_ZONE, fill: couleurZonePermacole(6) },
+              eventMode: 'none',
+            }),
+          )}
+          {elementsTries.map((element) => {
+            const original = elementsParId.get(element.id)!
+            const { geometrie, repli } = geometrieAffichee(original)
+            return (
+              <ElementSprite
+                key={element.id}
+                element={original}
+                geometrie={geometrie}
+                icone={iconeDuType(typesParSlug.get(element.type_catalogue))}
+                camera={camera}
+                selectionnee={selectionIds.includes(element.id)}
+                traitEsquisse={vueTerrain && repli}
+                reduitEnPoint={formeReduiteEnPoint(palier, false)}
+                avecSprite={palier === 1}
+              />
+            )
+          })}
+          <pixiGraphics draw={drawFlux} eventMode="none" />
+          <pixiGraphics draw={drawBadges} eventMode="none" />
           <pixiGraphics draw={drawPoignees} eventMode="none" />
           <pixiGraphics draw={drawApercu} eventMode="none" />
+          <pixiGraphics draw={drawRectangle} eventMode="none" />
           {etiquetteMesure &&
-            // createElement contourne le typage JSX défaillant de pixiText,
-            // faussé par les surcharges dépréciées du constructeur Text
-            // (pixijs/pixi-react#500) — identique à l'exécution.
             createElement('pixiText', {
               text: etiquetteMesure.texte,
               x: etiquetteMesure.x,
@@ -606,6 +907,20 @@ export function IsoCanvas({ scenario }: { scenario: ScenarioDetail }) {
             })}
         </pixiContainer>
       </Application>
+      {!peutEditer && (
+        <div className="canvas-bandeau">
+          {vueTerrain
+            ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
+            : 'Niveau de zoom éloigné — lecture seule'}
+        </div>
+      )}
+      {modeFlux && (
+        <div className="canvas-bandeau flux">
+          {fluxSourceId === null
+            ? 'Créer un flux : cliquez l’élément source'
+            : 'Cliquez l’élément destination'}
+        </div>
+      )}
     </div>
   )
 }

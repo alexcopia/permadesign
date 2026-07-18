@@ -4,8 +4,11 @@ import {
   api,
   type ElementCreate,
   type ElementUpdate,
+  type FluxCreate,
+  type FluxUpdate,
   type ScenarioDetail,
   type TerrainCreate,
+  type TerrainUpdate,
 } from './client'
 
 export function useTerrains() {
@@ -16,6 +19,21 @@ export function useTerrain(terrainId: number) {
   return useQuery({
     queryKey: ['terrains', terrainId],
     queryFn: () => api.obtenirTerrain(terrainId),
+  })
+}
+
+export function useCatalogue() {
+  return useQuery({ queryKey: ['catalogue'], queryFn: api.obtenirCatalogue, staleTime: Infinity })
+}
+
+export function useTypesFlux() {
+  return useQuery({ queryKey: ['types-flux'], queryFn: api.listerTypesFlux, staleTime: Infinity })
+}
+
+export function useGuildesModeles(zone: number | null) {
+  return useQuery({
+    queryKey: ['referentiel-guildes', zone],
+    queryFn: () => api.rechercherGuildes(zone),
   })
 }
 
@@ -33,17 +51,39 @@ export function useScenario(scenarioId: number) {
   })
 }
 
-export function useApercuEvaluation(scenarioId: number) {
+export function useSignalements(scenarioId: number) {
   return useQuery({
-    queryKey: ['scenarios', scenarioId, 'evaluation'],
-    queryFn: () => api.apercuEvaluation(scenarioId),
+    queryKey: ['scenarios', scenarioId, 'signalements'],
+    queryFn: () => api.listerSignalements(scenarioId),
   })
+}
+
+export function useNotations(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'notations'],
+    queryFn: () => api.listerNotations(scenarioId),
+  })
+}
+
+function useInvalidationScenario(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return () => {
+    queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] })
+  }
 }
 
 export function useCreerTerrain() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: TerrainCreate) => api.creerTerrain(data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terrains'] }),
+  })
+}
+
+export function useModifierTerrain(terrainId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: TerrainUpdate) => api.modifierTerrain(terrainId, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terrains'] }),
   })
 }
@@ -57,12 +97,19 @@ export function useCreerScenario(terrainId: number) {
   })
 }
 
-export function useCreerElement(scenarioId: number) {
+export function useDupliquerScenario(scenarioId: number) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationFn: (nom: string) => api.dupliquerScenario(scenarioId, nom),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terrains'] }),
+  })
+}
+
+export function useCreerElement(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
     mutationFn: (data: ElementCreate) => api.creerElement(scenarioId, data),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
+    onSuccess: invalider,
   })
 }
 
@@ -72,8 +119,8 @@ export function useModifierElement(scenarioId: number) {
     mutationFn: ({ elementId, data }: { elementId: number; data: ElementUpdate }) =>
       api.modifierElement(elementId, data),
     onSuccess: (elementMisAJour) => {
-      // Réinjecte l'élément retourné dans le cache avant l'invalidation, pour
-      // qu'un drag relâché ne fasse pas revenir brièvement l'ancienne position.
+      // Réinjecte l'élément retourné avant l'invalidation pour éviter tout
+      // retour visuel à l'ancienne position au relâchement d'un drag.
       queryClient.setQueryData<ScenarioDetail>(['scenarios', scenarioId], (ancien) =>
         ancien
           ? {
@@ -90,10 +137,52 @@ export function useModifierElement(scenarioId: number) {
 }
 
 export function useSupprimerElement(scenarioId: number) {
-  const queryClient = useQueryClient()
+  const invalider = useInvalidationScenario(scenarioId)
   return useMutation({
     mutationFn: (elementId: number) => api.supprimerElement(elementId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
+    onSuccess: invalider,
+  })
+}
+
+export function useRegrouperElements(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ elementIds, nom }: { elementIds: number[]; nom: string }) =>
+      api.regrouperElements(scenarioId, elementIds, nom),
+    onSuccess: invalider,
+  })
+}
+
+export function useCreerFlux(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: (data: FluxCreate) => api.creerFlux(scenarioId, data),
+    onSuccess: invalider,
+  })
+}
+
+export function useModifierFlux(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ fluxId, data }: { fluxId: number; data: FluxUpdate }) =>
+      api.modifierFlux(fluxId, data),
+    onSuccess: invalider,
+  })
+}
+
+export function useSupprimerFlux(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: (fluxId: number) => api.supprimerFlux(fluxId),
+    onSuccess: invalider,
+  })
+}
+
+export function useResoudreSignalement(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'appliquer' | 'ignorer' }) =>
+      api.resoudreSignalement(id, action),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
   })
 }

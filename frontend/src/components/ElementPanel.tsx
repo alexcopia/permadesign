@@ -1,111 +1,536 @@
 import { useEffect, useState } from 'react'
 
-import type { ScenarioDetail } from '../api/client'
-import { useModifierElement, useSupprimerElement, useTerrain } from '../api/hooks'
-import { formatterMesure, mesureGeometrie } from '../canvas/geometrieUtils'
-import { ICONES } from '../canvas/iconRegistry'
+import {
+  api,
+  type Catalogue,
+  type CategorieErp,
+  type ElementScenario,
+  type Geometrie,
+  type ScenarioDetail,
+} from '../api/client'
+import {
+  useGuildesModeles,
+  useModifierElement,
+  useSupprimerElement,
+  useTerrain,
+} from '../api/hooks'
+import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
 import { useUIStore } from '../state/uiStore'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-export function ElementPanel({ scenario }: { scenario: ScenarioDetail }) {
-  const selectionId = useUIStore((s) => s.selectionId)
+const CATEGORIES_ERP: CategorieErp[] = ['GLD', 'WRK', 'CMP', 'ELT', 'GNR']
+
+interface ChampAttribut {
+  cle: string
+  libelle?: string
+  type: 'texte' | 'nombre' | 'booleen' | 'liste' | 'reference'
+  unite?: string
+  choix?: string[]
+  referentiel?: string
+  min?: number
+  max?: number
+  decimales?: number
+  pas_dynamique?: boolean
+}
+
+// Arrondi à `decimales` puis bornage à [min, max] du schéma — miroir de la
+// normalisation serveur (ex. numéro de zone permacole ∈ [0, 6], 2 décimales).
+function normaliserNombreChamp(valeur: number, champ: ChampAttribut): number {
+  let resultat = valeur
+  if (champ.decimales != null) {
+    const facteur = 10 ** champ.decimales
+    resultat = Math.round(resultat * facteur) / facteur
+  }
+  if (champ.min != null) resultat = Math.max(champ.min, resultat)
+  if (champ.max != null) resultat = Math.min(champ.max, resultat)
+  return resultat
+}
+
+// Pas des flèches. En mode dynamique : 0,5 quand la valeur courante est ronde
+// (multiple de 0,05 — entiers, demis, .05/.10…), 0,01 sinon (précision fine).
+function pasChamp(valeur: number | null, champ: ChampAttribut): number | string {
+  if (champ.pas_dynamique) {
+    if (valeur == null) return 0.5
+    return Math.round(valeur * 100) % 5 === 0 ? 0.5 : 0.01
+  }
+  return champ.decimales != null ? 10 ** -champ.decimales : 'any'
+}
+
+// Champ numérique dont le pas des flèches suit la valeur en temps réel (via
+// onInput), et qui borne/arrondit la valeur à la validation (miroir serveur).
+function ChampNombre({
+  champ,
+  valeur,
+  onCommit,
+}: {
+  champ: ChampAttribut
+  valeur: number | null
+  onCommit: (valeur: number | null) => void
+}) {
+  // Suit la valeur saisie/steppée uniquement pour recalculer le pas ; l'input
+  // reste non contrôlé (defaultValue) pour ne pas gêner la frappe.
+  const [valeurPas, setValeurPas] = useState<number | null>(valeur)
+  useEffect(() => setValeurPas(valeur), [valeur])
+
+  return (
+    <input
+      // Re-monté quand la valeur stockée change (ex. après bornage serveur).
+      key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
+      type="number"
+      step={pasChamp(valeurPas, champ)}
+      min={champ.min}
+      max={champ.max}
+      defaultValue={valeur == null ? '' : String(valeur)}
+      onInput={(e) => {
+        const v = e.currentTarget.value
+        setValeurPas(v === '' ? null : Number(v))
+      }}
+      onBlur={(e) => {
+        const brut = e.currentTarget.value
+        if (brut === '') {
+          if (valeur != null) onCommit(null)
+          return
+        }
+        const n = Number(brut)
+        if (!Number.isFinite(n)) return
+        const norm = normaliserNombreChamp(n, champ)
+        e.currentTarget.value = String(norm)
+        setValeurPas(norm)
+        if (norm !== valeur) onCommit(norm)
+      }}
+    />
+  )
+}
+
+export function ElementPanel({
+  scenario,
+  catalogue,
+}: {
+  scenario: ScenarioDetail
+  catalogue: Catalogue
+}) {
+  const selectionIds = useUIStore((s) => s.selectionIds)
+  const element =
+    selectionIds.length === 1
+      ? (scenario.elements.find((e) => e.id === selectionIds[0]) ?? null)
+      : null
+
+  if (selectionIds.length > 1) {
+    return (
+      <div>
+        <h2>Sélection multiple</h2>
+        <p>{selectionIds.length} éléments sélectionnés.</p>
+        <p className="hint">Regroupez-les en ELT depuis le panneau Calques, ou Suppr pour supprimer.</p>
+      </div>
+    )
+  }
+  if (!element) {
+    return (
+      <div>
+        <h2>Élément</h2>
+        <p className="placeholder">Aucun élément sélectionné.</p>
+      </div>
+    )
+  }
+  return <DetailElement key={element.id} scenario={scenario} catalogue={catalogue} element={element} />
+}
+
+function DetailElement({
+  scenario,
+  catalogue,
+  element,
+}: {
+  scenario: ScenarioDetail
+  catalogue: Catalogue
+  element: ElementScenario
+}) {
   const setSelection = useUIStore((s) => s.setSelection)
-  const element = scenario.elements.find((e) => e.id === selectionId) ?? null
-
+  const unites = useUIStore((s) => s.unites)
   const modifier = useModifierElement(scenario.id)
   const supprimer = useSupprimerElement(scenario.id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
+  const queryClient = useQueryClient()
 
-  const [nom, setNom] = useState('')
+  const type = catalogue.types.find((t) => t.slug === element.type_catalogue)
+  const schema = (type?.schema_attributs ?? []) as unknown as ChampAttribut[]
+  const estPreexistant = element.terrain_id != null
+
+  const [nom, setNom] = useState(element.nom ?? '')
+  const [description, setDescription] = useState(element.description ?? '')
+  const [attributs, setAttributs] = useState<Record<string, unknown>>(element.attributs ?? {})
   useEffect(() => {
-    setNom(element?.nom ?? '')
-  }, [element?.id, element?.nom])
+    setNom(element.nom ?? '')
+    setDescription(element.description ?? '')
+    setAttributs(element.attributs ?? {})
+  }, [element])
 
-  const rayonAnglesServeur =
-    element?.geometrie.type === 'polygone' ? (element.geometrie.rayon_angles ?? 0) : 0
-  const [rayonAngles, setRayonAngles] = useState(0)
-  useEffect(() => {
-    setRayonAngles(rayonAnglesServeur)
-  }, [element?.id, rayonAnglesServeur])
+  const zoneNumero = (() => {
+    const zone = scenario.elements.find((e) => e.id === element.zone_permacole_id)
+    const n = zone?.attributs?.numero_zone
+    return n != null ? Number(n) : null
+  })()
+  const { data: guildesModeles } = useGuildesModeles(zoneNumero)
 
-  const enregistrerRayonAngles = (valeur: number) => {
-    if (!element || element.geometrie.type !== 'polygone') return
-    if (valeur !== rayonAnglesServeur) {
-      modifier.mutate({
-        elementId: element.id,
-        data: { geometrie: { ...element.geometrie, rayon_angles: valeur } },
-      })
-    }
+  const { data: ecart } = useQuery({
+    queryKey: ['elements', element.id, 'ecart', element.derniere_capture?.id],
+    queryFn: () => api.obtenirEcart(element.id),
+    enabled: Boolean(element.derniere_capture),
+  })
+
+  const mesure = mesureGeometrie(element.geometrie)
+  const tailleCellule = terrain?.taille_cellule_m ?? 0.4
+
+  const enregistrerAttributs = (nouveaux: Record<string, unknown>) => {
+    setAttributs(nouveaux)
+    modifier.mutate({ elementId: element.id, data: { attributs: nouveaux } })
   }
 
-  if (!element) {
+  const simulerCapture = async () => {
+    // Mock d'une capture PermaGuild : géométrie décalée de l'imprécision GPS.
+    const bruit = () => (Math.random() - 0.5) * 1.6
+    const capture = translater(element.geometrie, bruit(), bruit()) as Geometrie
+    await api.ajouterCapture(element.id, capture)
+    queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
+  }
+
+  const rendreChamp = (champ: ChampAttribut) => {
+    const valeur = attributs[champ.cle]
+    const libelle = champ.libelle ?? champ.cle
+    if (champ.type === 'booleen') {
+      return (
+        <label key={champ.cle} className="champ-booleen">
+          <input
+            type="checkbox"
+            checked={Boolean(valeur)}
+            onChange={(e) => enregistrerAttributs({ ...attributs, [champ.cle]: e.target.checked })}
+          />{' '}
+          {libelle}
+        </label>
+      )
+    }
+    if (champ.type === 'liste') {
+      return (
+        <label key={champ.cle}>
+          {libelle}
+          <select
+            value={String(valeur ?? '')}
+            onChange={(e) =>
+              enregistrerAttributs({ ...attributs, [champ.cle]: e.target.value || null })
+            }
+          >
+            <option value="">—</option>
+            {(champ.choix ?? []).map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+    if (champ.type === 'reference' && champ.referentiel === 'guildes') {
+      return (
+        <label key={champ.cle}>
+          {libelle}
+          {zoneNumero != null && <span className="hint"> (compatibles zone {zoneNumero})</span>}
+          <select
+            value={String(valeur ?? '')}
+            onChange={(e) =>
+              enregistrerAttributs({
+                ...attributs,
+                [champ.cle]: e.target.value ? Number(e.target.value) : null,
+              })
+            }
+          >
+            <option value="">—</option>
+            {(guildesModeles ?? []).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name} ({g.categorie})
+              </option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+    if (champ.type === 'nombre') {
+      return (
+        <label key={champ.cle}>
+          {libelle}
+          {champ.unite ? ` (${champ.unite})` : ''}
+          <ChampNombre
+            champ={champ}
+            valeur={typeof valeur === 'number' ? valeur : null}
+            onCommit={(v) => enregistrerAttributs({ ...attributs, [champ.cle]: v })}
+          />
+        </label>
+      )
+    }
     return (
-      <aside className="element-panel">
-        <h2>Élément</h2>
-        <p className="placeholder">Aucun élément sélectionné.</p>
-      </aside>
+      <label key={champ.cle}>
+        {libelle}
+        <input
+          key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
+          type="text"
+          defaultValue={valeur == null ? '' : String(valeur)}
+          onBlur={(e) => {
+            const converti = e.target.value || null
+            if (converti !== (valeur ?? null)) {
+              enregistrerAttributs({ ...attributs, [champ.cle]: converti })
+            }
+          }}
+        />
+      </label>
     )
   }
 
-  const enregistrerNom = () => {
-    if (nom !== (element.nom ?? '')) {
-      modifier.mutate({ elementId: element.id, data: { nom } })
-    }
-  }
-
-  const mesure = mesureGeometrie(element.geometrie)
-
   return (
-    <aside className="element-panel">
+    <div>
       <h2>Élément</h2>
       <p>
-        <strong>{ICONES[element.type_catalogue].libelle}</strong> —{' '}
-        {element.primitive_geometrique}
+        <strong>{type?.libelle ?? element.type_catalogue}</strong> — {element.primitive_geometrique}
+        {estPreexistant && <span className="hint"> · préexistant (Terrain)</span>}
       </p>
       {mesure && (
         <p>
           {mesure.type === 'aire' ? 'Surface' : 'Longueur'} :{' '}
-          <strong>{formatterMesure(mesure, terrain?.taille_cellule_m ?? 0.4)}</strong>
+          <strong>
+            {formatterMesureAvecUnites(mesure.valeur, mesure.type, tailleCellule, unites)}
+          </strong>
         </p>
       )}
+      <p className="hint">
+        Zone permacole : {zoneNumero != null ? `Z${zoneNumero.toLocaleString('fr-FR')}` : '—'}
+        {element.zones_fonctionnelles_ids.length > 0 &&
+          ` · ${element.zones_fonctionnelles_ids.length} zone(s) fonctionnelle(s)`}
+      </p>
+      {element.reference_externe && (
+        <p className="hint">Réf. ERP : {element.reference_externe}</p>
+      )}
+
       <label>
         Nom
         <input
           value={nom}
           placeholder="(sans nom)"
           onChange={(e) => setNom(e.target.value)}
-          onBlur={enregistrerNom}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          }}
+          onBlur={() =>
+            nom !== (element.nom ?? '') &&
+            modifier.mutate({ elementId: element.id, data: { nom } })
+          }
         />
       </label>
-      {element.type_catalogue === 'mare' && element.geometrie.type === 'polygone' && (
-        <label>
-          Arrondi des angles ({rayonAngles.toFixed(1)})
+      <label>
+        Description
+        <textarea
+          value={description}
+          rows={2}
+          onChange={(e) => setDescription(e.target.value)}
+          onBlur={() =>
+            description !== (element.description ?? '') &&
+            modifier.mutate({ elementId: element.id, data: { description } })
+          }
+        />
+      </label>
+      <label>
+        Catégorie ERP
+        <select
+          value={element.categorie_erp}
+          onChange={(e) =>
+            modifier.mutate({
+              elementId: element.id,
+              data: { categorie_erp: e.target.value as CategorieErp },
+            })
+          }
+        >
+          {CATEGORIES_ERP.map((c) => (
+            <option key={c} value={c}>
+              {c}
+              {c === type?.categorie_erp_defaut ? ' (défaut)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {schema.length > 0 && (
+        <>
+          <h3>Attributs</h3>
+          {schema.map(rendreChamp)}
+        </>
+      )}
+
+      {element.geometrie.type === 'polygone' && (
+        <ArrondiAngles scenario={scenario} element={element} />
+      )}
+      {element.geometrie.type === 'ligne' && (
+        <label className="champ-booleen">
           <input
-            type="range"
-            min={0}
-            max={3}
-            step={0.1}
-            value={rayonAngles}
-            onChange={(e) => setRayonAngles(Number(e.target.value))}
-            onMouseUp={() => enregistrerRayonAngles(rayonAngles)}
-            onTouchEnd={() => enregistrerRayonAngles(rayonAngles)}
-            onKeyUp={() => enregistrerRayonAngles(rayonAngles)}
-          />
+            type="checkbox"
+            checked={element.geometrie.mode === 'courbe'}
+            onChange={(e) =>
+              modifier.mutate({
+                elementId: element.id,
+                data: {
+                  geometrie: {
+                    ...element.geometrie,
+                    mode: e.target.checked ? 'courbe' : 'angulaire',
+                  } as Geometrie,
+                },
+              })
+            }
+          />{' '}
+          Ligne en mode courbe
         </label>
       )}
+
+      {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}
+
+      <h3>Capture terrain</h3>
+      {element.derniere_capture ? (
+        <div className="hint">
+          <p>
+            Dernière capture : {new Date(element.derniere_capture.timestamp).toLocaleDateString('fr-FR')}{' '}
+            ({element.derniere_capture.source})
+          </p>
+          {ecart && (
+            <p>
+              Écart : déplacement{' '}
+              {ecart.deplacement_m != null ? `${ecart.deplacement_m.toFixed(2)} m` : '—'}
+              {ecart.taux_recouvrement != null &&
+                ` · recouvrement ${(ecart.taux_recouvrement * 100).toFixed(0)} %`}
+              {ecart.variation_aire != null &&
+                ` · Δaire ${(ecart.variation_aire * tailleCellule ** 2).toFixed(2)} m²`}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="hint">Aucune capture (positionnement d'esquisse seul).</p>
+      )}
+      <button type="button" onClick={simulerCapture}>
+        Simuler une capture terrain (mock PermaGuild)
+      </button>
+
       <button
         type="button"
         className="danger"
         onClick={() => {
           supprimer.mutate(element.id)
-          setSelection(null)
+          setSelection([])
         }}
       >
         Supprimer
       </button>
-      <p className="hint">Glissez l'élément pour le déplacer, ses poignées pour l'éditer.</p>
-    </aside>
+    </div>
   )
+}
+
+function ArrondiAngles({
+  scenario,
+  element,
+}: {
+  scenario: ScenarioDetail
+  element: ElementScenario
+}) {
+  const modifier = useModifierElement(scenario.id)
+  const valeurServeur =
+    element.geometrie.type === 'polygone' ? (element.geometrie.rayon_angles ?? 0) : 0
+  const [valeur, setValeur] = useState(valeurServeur)
+  useEffect(() => setValeur(valeurServeur), [element.id, valeurServeur])
+  const enregistrer = () => {
+    if (element.geometrie.type !== 'polygone' || valeur === valeurServeur) return
+    modifier.mutate({
+      elementId: element.id,
+      data: { geometrie: { ...element.geometrie, rayon_angles: valeur } },
+    })
+  }
+  return (
+    <label>
+      Arrondi des angles ({valeur.toFixed(1)})
+      <input
+        type="range"
+        min={0}
+        max={3}
+        step={0.1}
+        value={valeur}
+        onChange={(e) => setValeur(Number(e.target.value))}
+        onMouseUp={enregistrer}
+        onTouchEnd={enregistrer}
+        onKeyUp={enregistrer}
+      />
+    </label>
+  )
+}
+
+function SectionRendement({
+  scenario,
+  element,
+}: {
+  scenario: ScenarioDetail
+  element: ElementScenario
+}) {
+  const queryClient = useQueryClient()
+  const [manuel, setManuel] = useState('')
+  const invalider = () =>
+    queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
+
+  return (
+    <>
+      <h3>Rendement</h3>
+      {element.dernier_rendement ? (
+        <p className="hint">
+          Dernier : <strong>{element.dernier_rendement.valeur} {element.dernier_rendement.unite}</strong>{' '}
+          ({element.dernier_rendement.methode},{' '}
+          {new Date(element.dernier_rendement.timestamp).toLocaleDateString('fr-FR')})
+        </p>
+      ) : (
+        <p className="hint">Aucune estimation.</p>
+      )}
+      <button
+        type="button"
+        onClick={async () => {
+          await api.estimerRendement(element.id, {
+            pratique_culturale: element.attributs?.pratique_culturale ?? null,
+            projet_id_reference: `PRJ-${scenario.terrain_id}`,
+          })
+          invalider()
+        }}
+      >
+        Estimer via le module ERP (mock)
+      </button>
+      <div className="rendement-manuel">
+        <input
+          type="number"
+          step="any"
+          value={manuel}
+          onChange={(e) => setManuel(e.target.value)}
+          placeholder="kg/an"
+        />
+        <button
+          type="button"
+          disabled={manuel === ''}
+          onClick={async () => {
+            await api.rendementManuel(element.id, Number(manuel))
+            setManuel('')
+            invalider()
+          }}
+        >
+          Saisie manuelle
+        </button>
+      </div>
+    </>
+  )
+}
+
+function formatterMesureAvecUnites(
+  valeurGrille: number,
+  type: 'aire' | 'longueur',
+  tailleCellule: number,
+  unites: 'metrique' | 'imperial',
+): string {
+  if (unites === 'metrique') {
+    return formatterMesure({ type, valeur: valeurGrille }, tailleCellule)
+  }
+  const PIEDS = 3.280839895
+  const metres = type === 'aire' ? valeurGrille * tailleCellule ** 2 : valeurGrille * tailleCellule
+  const converti = type === 'aire' ? metres * PIEDS * PIEDS : metres * PIEDS
+  return `${converti.toLocaleString('fr-FR', { maximumFractionDigits: converti < 10 ? 2 : 1 })} ${type === 'aire' ? 'ft²' : 'ft'}`
 }

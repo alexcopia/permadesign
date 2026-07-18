@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.scenario import ScenarioCreate, ScenarioDetailOut, ScenarioOut
+from ..schemas.scenario import DupliquerRequest, ScenarioCreate, ScenarioDetailOut, ScenarioOut
+from ..services import elements as elements_service
+from ..services import flux as flux_service
 from ..services import scenarios as service
 
 router = APIRouter(tags=["scenarios"])
@@ -20,4 +22,24 @@ def lister_scenarios(terrain_id: int, session: Session = Depends(get_session)):
 
 @router.get("/scenarios/{scenario_id}", response_model=ScenarioDetailOut)
 def obtenir_scenario(scenario_id: int, session: Session = Depends(get_session)):
-    return service.obtenir_scenario(session, scenario_id)
+    scenario = service.obtenir_scenario(session, scenario_id)
+    taille = scenario.terrain.taille_cellule_m
+    return {
+        "id": scenario.id,
+        "terrain_id": scenario.terrain_id,
+        "nom": scenario.nom,
+        "modele_evaluation": scenario.modele_evaluation,
+        "version_evaluation": scenario.version_evaluation,
+        "elements": [
+            elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
+        ],
+        "flux": [flux_service.serialiser(session, f, taille) for f in scenario.flux],
+        "nb_signalements_en_attente": service.nb_signalements_en_attente(session, scenario_id),
+    }
+
+
+@router.post("/scenarios/{scenario_id}/dupliquer", response_model=ScenarioOut, status_code=201)
+def dupliquer_scenario(
+    scenario_id: int, data: DupliquerRequest, session: Session = Depends(get_session)
+):
+    return service.dupliquer_scenario(session, scenario_id, data.nom)

@@ -1,31 +1,118 @@
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .geometrie import Geometrie
 
-TypeCatalogue = Literal["guilde", "mare", "poulailler", "chemin"]
 PrimitiveGeometrique = Literal["point", "cercle", "ellipse", "polygone", "ligne"]
+CategorieErp = Literal["GLD", "WRK", "CMP", "ELT", "GNR"]
+StadeGeometrie = Literal["esquisse", "verifie_terrain"]
 
 
 class ElementCreate(BaseModel):
-    type_catalogue: TypeCatalogue
+    type_catalogue: str
     primitive_geometrique: PrimitiveGeometrique
     geometrie: Geometrie
     nom: str | None = None
+    description: str | None = None
+    attributs: dict = Field(default_factory=dict)
+    categorie_erp: CategorieErp | None = None  # défaut suggéré par le type si absent
+    parent_id: int | None = None
 
 
 class ElementUpdate(BaseModel):
     geometrie: Geometrie | None = None
     nom: str | None = None
+    description: str | None = None
+    attributs: dict | None = None
+    categorie_erp: CategorieErp | None = None
+    visible: bool | None = None
+    parent_id: int | None = None
+    zone_permacole_id: int | None = None
+    reference_produit: str | None = None
+    references_competences: list[str] | None = None
+
+
+class GeometrieSnapshotOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    stade: StadeGeometrie
+    geometrie: Geometrie
+    source: str
+    timestamp: datetime
+
+
+class RendementSnapshotOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    valeur: float
+    unite: str
+    methode: Literal["manuel", "api"]
+    parametres_utilises: dict
+    projet_id_reference: str | None
+    timestamp: datetime
 
 
 class ElementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    scenario_id: int
-    type_catalogue: TypeCatalogue
+    scenario_id: int | None
+    terrain_id: int | None
+    type_catalogue: str
+    categorie_erp: CategorieErp
     primitive_geometrique: PrimitiveGeometrique
     geometrie: Geometrie
+    attributs: dict
     nom: str | None
+    description: str | None
+    parent_id: int | None
+    visible: bool
+    zone_permacole_id: int | None
+    zones_fonctionnelles_ids: list[int]
+    reference_externe: str | None
+    reference_produit: str | None
+    references_competences: list[str]
+    # Dernière capture terrain, pour la bascule esquisse/vérifié terrain (spec 12.5).
+    derniere_capture: GeometrieSnapshotOut | None = None
+    dernier_rendement: RendementSnapshotOut | None = None
+
+
+class CaptureTerrainCreate(BaseModel):
+    geometrie: Geometrie
+    source: str = "permaguild"
+
+
+class EcartOut(BaseModel):
+    """Écart entre l'esquisse courante et la dernière capture terrain (spec 6.2)."""
+
+    primitive: PrimitiveGeometrique
+    deplacement: float | None = None  # unités de grille
+    deplacement_m: float | None = None
+    variation_aire: float | None = None  # unités²
+    taux_recouvrement: float | None = None  # 0..1, polygone uniquement
+    variation_longueur: float | None = None  # ligne uniquement
+
+
+class RegrouperRequest(BaseModel):
+    """Regroupement a posteriori d'éléments en nœud ELT (spec 8, 12.2)."""
+
+    element_ids: list[int] = Field(min_length=2)
+    nom: str | None = None
+
+
+class RendementEstimation(BaseModel):
+    """Paramètres explicites d'une estimation ; le module mock déduit le reste (spec 11.4)."""
+
+    pratique_culturale: str | None = None
+    plante_ou_guilde: str | None = None
+    surface_m2: float | None = None
+    projet_id_reference: str | None = None
+
+
+class RendementManuel(BaseModel):
+    valeur: float
+    unite: str = "kg/an"

@@ -1,12 +1,156 @@
+"""Évaluation (spec 11) : payload complet du scénario à chaque appel, couple
+modèle/version toujours présent au contrat, épinglage de version par scénario,
+notation complète persistée et horodatée."""
+
+from pydantic import TypeAdapter
 from sqlalchemy.orm import Session
 
+from ..models import Notation, Scenario
 from ..ports.evaluation import EvaluationServicePort
-from ..schemas.evaluation import EvaluationPreview
-from .scenarios import obtenir_scenario
+from ..schemas.geometrie import Geometrie
+from . import elements as elements_service
+from . import flux as flux_service
+from .catalogue import obtenir_type
+from .geometrie import aire
+from .scenarios import elements_du_scenario, obtenir_scenario
+
+# Configuration du modèle par défaut — pas de sélecteur utilisateur pour ce
+# prototype, mais le couple figure déjà dans le contrat (spec 11).
+MODELE_DEFAUT = "permacopia-fleur"
+VERSION_DEFAUT = "0.1.0"
+
+_adapter = TypeAdapter(Geometrie)
 
 
-async def apercu_evaluation(
-    session: Session, port: EvaluationServicePort, scenario_id: int
-) -> EvaluationPreview:
+def _modele_epingle(scenario: Scenario) -> tuple[str, str]:
+    """Un scénario déjà évalué reste épinglé sur sa version (spec 11)."""
+    return (
+        scenario.modele_evaluation or MODELE_DEFAUT,
+        scenario.version_evaluation or VERSION_DEFAUT,
+    )
+
+
+def _epingler(session: Session, scenario: Scenario, modele: str, version: str) -> None:
+    if scenario.modele_evaluation is None:
+        scenario.modele_evaluation = modele
+        scenario.version_evaluation = version
+        session.flush()
+
+
+def construire_payload(session: Session, scenario: Scenario) -> dict:
+    """État complet du scénario (pas de différentiel), flux annualisés (spec 11)."""
+    modele, version = _modele_epingle(scenario)
+    taille_cellule = scenario.terrain.taille_cellule_m
+    aire_cellule_m2 = taille_cellule**2
+
+    elements = elements_du_scenario(session, scenario)
+    types = {e.type_catalogue: obtenir_type(session, e.type_catalogue) for e in elements}
+
+    elements_payload = []
+    aire_gld = aire_wrk = aire_totale = 0.0
+    nb_guildes = nb_zones = nb_wrk = nb_eau = 0
+    rendement_total = 0.0
+    for element in elements:
+        geometrie = _adapter.validate_python(element.geometrie)
+        aire_grille = aire(geometrie) or 0.0
+        aire_m2 = aire_grille * aire_cellule_m2
+        aire_totale += aire_m2
+        type_cat = types[element.type_catalogue]
+        if element.categorie_erp == "GLD":
+            aire_gld += aire_m2
+        if element.categorie_erp == "WRK":
+            aire_wrk += aire_m2
+            nb_wrk += 1
+        if type_cat.cultivable:
+            nb_guildes += 1
+        if type_cat.est_zone is not None:
+            nb_zones += 1
+        if "eau" in (type_cat.categories_menu or []):
+            nb_eau += 1
+        rendements = sorted(element.rendement_snapshots, key=lambda s: s.timestamp)
+        if rendements:
+            rendement_total += rendements[-1].valeur
+        elements_payload.append(
+            {
+                "id": element.id,
+                "type_catalogue": element.type_catalogue,
+                "categorie_erp": element.categorie_erp,
+                "aire_m2": round(aire_m2, 2),
+                "attributs": element.attributs or {},
+                "zone_permacole_id": element.zone_permacole_id,
+            }
+        )
+
+    flux_payload = []
+    temps_travail_total = 0.0
+    nb_flux_nourriture = 0
+    for f in scenario.flux:
+        heures_an = flux_service.annualiser_temps_travail(f)
+        temps_travail_total += heures_an
+        if f.type_flux_id == "nourriture":
+            nb_flux_nourriture += 1
+        flux_payload.append(
+            {
+                "id": f.id,
+                "type": f.type_flux_id or f.type_flux_libre,
+                "source_id": f.source_id,
+                "destination_id": f.destination_id,
+                "distance_m": (flux_service.calculer_distance(session, f) or 0) * taille_cellule,
+                "temps_travail_h_an": heures_an,
+            }
+        )
+
+    return {
+        "modele": modele,
+        "version": version,
+        "scenario_id": scenario.id,
+        "taille_cellule_m": taille_cellule,
+        "elements": elements_payload,
+        "flux": flux_payload,
+        "synthese": {
+            "aire_totale_m2": round(aire_totale, 2),
+            "aire_gld_m2": round(aire_gld, 2),
+            "aire_wrk_m2": round(aire_wrk, 2),
+            "nb_elements_wrk": nb_wrk,
+            "nb_guildes": nb_guildes,
+            "nb_zones": nb_zones,
+            "nb_elements_eau": nb_eau,
+            "nb_flux": len(scenario.flux),
+            "nb_flux_nourriture": nb_flux_nourriture,
+            "temps_travail_h_an": round(temps_travail_total, 1),
+            "rendement_kg_an": round(rendement_total, 1),
+        },
+    }
+
+
+async def indicateurs(
+    session: Session, port: EvaluationServicePort, scenario_id: int, sequence: int
+) -> dict:
     scenario = obtenir_scenario(session, scenario_id)
-    return await port.get_preview(scenario)
+    payload = construire_payload(session, scenario)
+    resultat = await port.get_indicateurs(payload)
+    _epingler(session, scenario, resultat["modele"], resultat["version"])
+    return {"sequence": sequence, **resultat}
+
+
+async def noter(session: Session, port: EvaluationServicePort, scenario_id: int) -> Notation:
+    scenario = obtenir_scenario(session, scenario_id)
+    payload = construire_payload(session, scenario)
+    resultat = await port.get_notation(payload)
+    _epingler(session, scenario, resultat["modele"], resultat["version"])
+    notation = Notation(
+        scenario_id=scenario_id,
+        modele=resultat["modele"],
+        version=resultat["version"],
+        notes=resultat["notes"],
+    )
+    session.add(notation)
+    session.flush()
+    return notation
+
+
+def lister_notations(session: Session, scenario_id: int) -> list[Notation]:
+    obtenir_scenario(session, scenario_id)
+    return sorted(
+        session.get(Scenario, scenario_id).notations, key=lambda n: n.timestamp, reverse=True
+    )

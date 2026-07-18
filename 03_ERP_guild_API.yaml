@@ -1,0 +1,1985 @@
+openapi: 3.0.3
+info:
+  title: ERP Guild API
+  version: 0.0.1
+  description: API mobile pour la gestion des guildes permaculturelles.
+paths:
+  /api/v0/auth/logout/:
+    post:
+      operationId: v0_auth_logout_create
+      description: POST /api/auth/logout/  — blacklists the refresh token.
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v0/auth/me/:
+    get:
+      operationId: v0_auth_me_retrieve
+      description: GET|PATCH /api/auth/me/
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+    patch:
+      operationId: v0_auth_me_partial_update
+      description: GET|PATCH /api/auth/me/
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v0/auth/register/:
+    post:
+      operationId: v0_auth_register_create
+      description: POST /api/auth/register/
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+          description: ''
+  /api/v0/auth/token/:
+    post:
+      operationId: v0_auth_token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/v0/auth/token/refresh/:
+    post:
+      operationId: v0_auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v0/guild:
+    post:
+      operationId: v0_guild_create
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guild'
+          description: ''
+  /api/v0/guild/{id}/:
+    get:
+      operationId: v0_guild_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuildFullDetail'
+          description: ''
+    put:
+      operationId: v0_guild_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GuildRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guild'
+          description: ''
+    patch:
+      operationId: v0_guild_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guild'
+          description: ''
+    delete:
+      operationId: v0_guild_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v0/guild/{id}/maintenance-tasks/:
+    get:
+      operationId: v0_guild_maintenance_tasks_list
+      description: |-
+        GET  /api/guild/<pk>/maintenance-tasks/[?status=]  — list tasks
+        POST /api/guild/<pk>/maintenance-tasks/             — create a task
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceTaskList'
+          description: ''
+    post:
+      operationId: v0_guild_maintenance_tasks_create
+      description: |-
+        GET  /api/guild/<pk>/maintenance-tasks/[?status=]  — list tasks
+        POST /api/guild/<pk>/maintenance-tasks/             — create a task
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceTaskCreate'
+          description: ''
+  /api/v0/guild/{id}/plants/:
+    get:
+      operationId: v0_guild_plants_list
+      description: |-
+        GET  /api/guild/<pk>/plants/
+        POST /api/guild/<pk>/plants/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlantInGuildList'
+          description: ''
+    post:
+      operationId: v0_guild_plants_create
+      description: |-
+        GET  /api/guild/<pk>/plants/
+        POST /api/guild/<pk>/plants/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantInGuildCreate'
+          description: ''
+  /api/v0/guild/{id}/plants/{pig_pk}/:
+    get:
+      operationId: v0_guild_plants_retrieve
+      description: GET|PATCH|DELETE /api/guild/<pk>/plants/<pig_pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: pig_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantInGuild'
+          description: ''
+    put:
+      operationId: v0_guild_plants_update
+      description: GET|PATCH|DELETE /api/guild/<pk>/plants/<pig_pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: pig_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlantInGuildUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantInGuildUpdate'
+          description: ''
+    patch:
+      operationId: v0_guild_plants_partial_update
+      description: GET|PATCH|DELETE /api/guild/<pk>/plants/<pig_pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: pig_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantInGuildUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantInGuildUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantInGuildUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantInGuildUpdate'
+          description: ''
+    delete:
+      operationId: v0_guild_plants_destroy
+      description: GET|PATCH|DELETE /api/guild/<pk>/plants/<pig_pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: pig_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v0/guild/implantation/:
+    post:
+      operationId: v0_guild_implantation_create
+      description: POST /api/guild/implantation/ — crée atomiquement Guild + Location
+        + GuildImplantation.
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuildImplantationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GuildImplantationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GuildImplantationCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuildImplantation'
+          description: ''
+  /api/v0/guild/implantation/{id}/:
+    patch:
+      operationId: v0_guild_implantation_partial_update
+      description: PATCH|DELETE /api/guild/implantation/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildImplantationStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildImplantationStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGuildImplantationStatusRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuildImplantationStatus'
+          description: ''
+    delete:
+      operationId: v0_guild_implantation_destroy
+      description: PATCH|DELETE /api/guild/implantation/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v0/guilds/:
+    get:
+      operationId: v0_guilds_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGuildList'
+          description: ''
+  /api/v0/guilds/nearby/:
+    get:
+      operationId: v0_guilds_nearby_list
+      description: GET /api/guilds/nearby/ — guildes triées par distance croissante.
+      parameters:
+      - in: query
+        name: lat
+        schema:
+          type: number
+          format: double
+        description: Latitude (-90 à 90)
+        required: true
+      - in: query
+        name: lng
+        schema:
+          type: number
+          format: double
+        description: Longitude (-180 à 180)
+        required: true
+      - in: query
+        name: radius_km
+        schema:
+          type: number
+          format: double
+        description: Rayon de recherche en km
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GuildImplantationNearby'
+          description: ''
+  /api/v0/maintenance-task/{id}/:
+    get:
+      operationId: v0_maintenance_task_retrieve
+      description: |-
+        GET    /api/maintenance-task/<pk>/
+        PATCH  /api/maintenance-task/<pk>/
+        DELETE /api/maintenance-task/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceTask'
+          description: ''
+    put:
+      operationId: v0_maintenance_task_update
+      description: |-
+        GET    /api/maintenance-task/<pk>/
+        PATCH  /api/maintenance-task/<pk>/
+        DELETE /api/maintenance-task/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceTaskUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceTaskUpdate'
+          description: ''
+    patch:
+      operationId: v0_maintenance_task_partial_update
+      description: |-
+        GET    /api/maintenance-task/<pk>/
+        PATCH  /api/maintenance-task/<pk>/
+        DELETE /api/maintenance-task/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceTaskUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceTaskUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceTaskUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceTaskUpdate'
+          description: ''
+    delete:
+      operationId: v0_maintenance_task_destroy
+      description: |-
+        GET    /api/maintenance-task/<pk>/
+        PATCH  /api/maintenance-task/<pk>/
+        DELETE /api/maintenance-task/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v0/maintenance-types/:
+    get:
+      operationId: v0_maintenance_types_list
+      description: GET /api/maintenance-types/
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceTypeList'
+          description: ''
+  /api/v0/plant-care/:
+    post:
+      operationId: v0_plant_care_create
+      description: POST /api/plant-care/
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlantCareCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlantCareCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlantCareCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantCareCreate'
+          description: ''
+  /api/v0/plant-care/{id}/:
+    get:
+      operationId: v0_plant_care_retrieve
+      description: GET|PATCH /api/plant-care/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantCare'
+          description: ''
+    put:
+      operationId: v0_plant_care_update
+      description: GET|PATCH /api/plant-care/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlantCareUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlantCareUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlantCareUpdateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantCareUpdate'
+          description: ''
+    patch:
+      operationId: v0_plant_care_partial_update
+      description: GET|PATCH /api/plant-care/<pk>/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantCareUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantCareUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlantCareUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlantCareUpdate'
+          description: ''
+  /api/v0/plants/search/:
+    get:
+      operationId: v0_plants_search_list
+      description: GET /api/plants/search/ — recherche floue dans la base de plantes.
+      parameters:
+      - in: query
+        name: cutoff
+        schema:
+          type: number
+          format: double
+        description: Seuil de similarité 0–1 (défaut 0.6)
+      - in: query
+        name: n
+        schema:
+          type: integer
+        description: Nombre de résultats max (défaut 10)
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Nom à rechercher (botanique ou commun)
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlantSearchResult'
+          description: ''
+  /api/v0/rating/umbel/{id}/svg/:
+    get:
+      operationId: v0_rating_umbel_svg_retrieve
+      description: GET /api/rating/umbel/<pk>/svg/ — diagramme radar SVG d'un Umbel.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v0
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+          description: ''
+components:
+  schemas:
+    BlankEnum:
+      enum:
+      - ''
+    EcologicalServicesEnum:
+      enum:
+      - Biodiversity
+      type: string
+      description: '* `Biodiversity` - Improve biodiversity'
+    Guild:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 256
+        shortname:
+          type: string
+          maxLength: 32
+        description:
+          type: string
+        guild_type:
+          $ref: '#/components/schemas/GuildTypeEnum'
+        is_public:
+          type: boolean
+        deleted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        deletion_reason:
+          type: string
+          readOnly: true
+          nullable: true
+        main_plant:
+          type: integer
+          nullable: true
+        created_by:
+          type: integer
+          nullable: true
+        guilds:
+          type: array
+          items:
+            type: integer
+      required:
+      - deleted_at
+      - deletion_reason
+      - id
+      - name
+      - shortname
+    GuildFullDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 256
+        shortname:
+          type: string
+          maxLength: 32
+        description:
+          type: string
+        guild_type:
+          $ref: '#/components/schemas/GuildTypeEnum'
+        main_plant:
+          type: integer
+          nullable: true
+        plants:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlantInGuild'
+          readOnly: true
+        implantations:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuildImplantationSummary'
+          readOnly: true
+      required:
+      - id
+      - implantations
+      - name
+      - plants
+      - shortname
+    GuildImplantation:
+      type: object
+      description: Serializer de lecture pour une GuildImplantation.
+      properties:
+        id:
+          type: integer
+        guild:
+          $ref: '#/components/schemas/Guild'
+        location:
+          $ref: '#/components/schemas/_LocationCoord'
+        status:
+          type: string
+      required:
+      - guild
+      - id
+      - location
+      - status
+    GuildImplantationCreateRequest:
+      type: object
+      description: 'Serializer d''écriture : crée atomiquement Location + Guild +
+        GuildImplantation.'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        shortname:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+          default: ''
+        guild_type:
+          allOf:
+          - $ref: '#/components/schemas/GuildTypeEnum'
+          default: PERMA
+        main_plant:
+          type: integer
+          nullable: true
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        lng:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - lat
+      - lng
+      - name
+    GuildImplantationNearby:
+      type: object
+      properties:
+        id:
+          type: integer
+        guild:
+          $ref: '#/components/schemas/Guild'
+        location:
+          $ref: '#/components/schemas/_LocationCoord'
+        status:
+          type: string
+        distance_km:
+          type: number
+          format: double
+      required:
+      - distance_km
+      - guild
+      - id
+      - location
+      - status
+    GuildImplantationStatus:
+      type: object
+      properties:
+        status:
+          description: |-
+            Guild monitoring
+
+            * `m` - Monitored
+            * `f` - Finished
+            * `u` - Unknown
+            * `r` - research
+          oneOf:
+          - $ref: '#/components/schemas/PlantationStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+    GuildImplantationSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        location:
+          $ref: '#/components/schemas/_LocationCoord'
+        status:
+          description: |-
+            Guild monitoring
+
+            * `m` - Monitored
+            * `f` - Finished
+            * `u` - Unknown
+            * `r` - research
+          oneOf:
+          - $ref: '#/components/schemas/PlantationStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - id
+      - location
+    GuildRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        shortname:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+        guild_type:
+          $ref: '#/components/schemas/GuildTypeEnum'
+        is_public:
+          type: boolean
+        main_plant:
+          type: integer
+          nullable: true
+        created_by:
+          type: integer
+          nullable: true
+        guilds:
+          type: array
+          items:
+            type: integer
+      required:
+      - name
+      - shortname
+    GuildTypeEnum:
+      enum:
+      - SUPPORT
+      - PARTITIONING
+      - ESTABLISHMENT
+      - MATURE
+      - FUNCTIONAL
+      - SIMPLIFIED
+      - ORNAMENTAL
+      - PERMA
+      - vegetable
+      type: string
+      description: |-
+        * `SUPPORT` - Mutual support guild
+        * `PARTITIONING` - Resource partitioning guild
+        * `ESTABLISHMENT` - Establishment guild
+        * `MATURE` - Mature guild
+        * `FUNCTIONAL` - Functional guild??
+        * `SIMPLIFIED` - Simplified guild
+        * `ORNAMENTAL` - Simplified guild
+        * `PERMA` - Permaculture guild
+        * `vegetable` - Vegetable garden guild
+    LayerEnum:
+      enum:
+      - canopy
+      - tree
+      - shrub
+      - herb
+      - ground_cover
+      - climbing
+      - root
+      - helophytes
+      - hydrophytes
+      - undetermined
+      type: string
+      description: |-
+        * `canopy` - Canopy layer
+        * `tree` - Tree layer
+        * `shrub` - Shrub layer
+        * `herb` - Herb layer
+        * `ground_cover` - Ground cover layer
+        * `climbing` - Climbing layer
+        * `root` - Root layer
+        * `helophytes` - Helophyte layer
+        * `hydrophytes` - Hydrophyte layer
+        * `undetermined` - Undetermined layer
+    LogoutRequestRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    MaintenanceTask:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        plant_care:
+          $ref: '#/components/schemas/PlantCare'
+        date_scheduled:
+          type: string
+          format: date
+        date_completed:
+          type: string
+          format: date
+          nullable: true
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+        notes:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+      required:
+      - date_scheduled
+      - id
+      - plant_care
+    MaintenanceTaskCreate:
+      type: object
+      properties:
+        plant_care:
+          type: integer
+        date_scheduled:
+          type: string
+          format: date
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+        notes:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+      required:
+      - date_scheduled
+      - plant_care
+    MaintenanceTaskCreateRequest:
+      type: object
+      properties:
+        plant_care:
+          type: integer
+        date_scheduled:
+          type: string
+          format: date
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+        notes:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+      required:
+      - date_scheduled
+      - plant_care
+    MaintenanceTaskStatusEnum:
+      enum:
+      - scheduled
+      - pending
+      - completed
+      - skipped
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `pending` - Pending
+        * `completed` - Completed
+        * `skipped` - Skipped
+    MaintenanceTaskUpdate:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+        notes:
+          type: string
+          nullable: true
+        date_completed:
+          type: string
+          format: date
+          nullable: true
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+    MaintenanceTaskUpdateRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+        notes:
+          type: string
+          nullable: true
+        date_completed:
+          type: string
+          format: date
+          nullable: true
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+    MaintenanceType:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+      required:
+      - id
+      - name
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        profile:
+          $ref: '#/components/schemas/_Profile'
+      required:
+      - id
+      - username
+    NullEnum:
+      enum:
+      - null
+    PaginatedGuildList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Guild'
+    PaginatedMaintenanceTaskList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceTask'
+    PaginatedMaintenanceTypeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceType'
+    PaginatedPlantInGuildList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlantInGuild'
+    PatchedGuildImplantationStatusRequest:
+      type: object
+      properties:
+        status:
+          description: |-
+            Guild monitoring
+
+            * `m` - Monitored
+            * `f` - Finished
+            * `u` - Unknown
+            * `r` - research
+          oneOf:
+          - $ref: '#/components/schemas/PlantationStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+    PatchedGuildRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        shortname:
+          type: string
+          minLength: 1
+          maxLength: 32
+        description:
+          type: string
+        guild_type:
+          $ref: '#/components/schemas/GuildTypeEnum'
+        is_public:
+          type: boolean
+        main_plant:
+          type: integer
+          nullable: true
+        created_by:
+          type: integer
+          nullable: true
+        guilds:
+          type: array
+          items:
+            type: integer
+    PatchedMaintenanceTaskUpdateRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/MaintenanceTaskStatusEnum'
+        notes:
+          type: string
+          nullable: true
+        date_completed:
+          type: string
+          format: date
+          nullable: true
+        tolerance_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          description: Jours de marge avant retard
+    PatchedMeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        profile:
+          $ref: '#/components/schemas/_ProfileRequest'
+    PatchedPlantCareUpdateRequest:
+      type: object
+      properties:
+        maintenance_type:
+          type: integer
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+    PatchedPlantInGuildUpdateRequest:
+      type: object
+      properties:
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+    Plant:
+      type: object
+      properties:
+        pk:
+          type: integer
+          readOnly: true
+          title: ID
+        botanical_name:
+          type: string
+          maxLength: 254
+        common_names:
+          type: string
+          maxLength: 2048
+        family_name:
+          type: string
+          maxLength: 32
+        permacopia_name:
+          type: string
+          maxLength: 64
+      required:
+      - botanical_name
+      - pk
+    PlantCare:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        maintenance_type:
+          $ref: '#/components/schemas/MaintenanceType'
+        plant_name:
+          type: string
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+      required:
+      - id
+      - maintenance_type
+    PlantCareCreate:
+      type: object
+      properties:
+        plant:
+          type: integer
+          nullable: true
+        maintenance_type:
+          type: integer
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+      required:
+      - maintenance_type
+    PlantCareCreateRequest:
+      type: object
+      properties:
+        plant:
+          type: integer
+          nullable: true
+        maintenance_type:
+          type: integer
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+      required:
+      - maintenance_type
+    PlantCareUpdate:
+      type: object
+      properties:
+        maintenance_type:
+          type: integer
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+      required:
+      - maintenance_type
+    PlantCareUpdateRequest:
+      type: object
+      properties:
+        maintenance_type:
+          type: integer
+        layer:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LayerEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        description:
+          type: string
+          nullable: true
+      required:
+      - maintenance_type
+    PlantInGuild:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        plant:
+          type: integer
+        botanical_name:
+          type: string
+          readOnly: true
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+        care_id:
+          type: integer
+          nullable: true
+          readOnly: true
+      required:
+      - botanical_name
+      - care_id
+      - id
+      - plant
+    PlantInGuildCreate:
+      type: object
+      properties:
+        plant:
+          type: integer
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+      required:
+      - plant
+    PlantInGuildCreateRequest:
+      type: object
+      properties:
+        plant:
+          type: integer
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+      required:
+      - plant
+    PlantInGuildUpdate:
+      type: object
+      properties:
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+    PlantInGuildUpdateRequest:
+      type: object
+      properties:
+        layer:
+          $ref: '#/components/schemas/LayerEnum'
+        use:
+          oneOf:
+          - $ref: '#/components/schemas/UseEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        ecological_services:
+          oneOf:
+          - $ref: '#/components/schemas/EcologicalServicesEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        details:
+          type: string
+    PlantSearchResult:
+      type: object
+      properties:
+        score:
+          type: number
+          format: double
+        plant:
+          $ref: '#/components/schemas/Plant'
+      required:
+      - plant
+      - score
+    PlantationStatusEnum:
+      enum:
+      - m
+      - f
+      - u
+      - r
+      type: string
+      description: |-
+        * `m` - Monitored
+        * `f` - Finished
+        * `u` - Unknown
+        * `r` - research
+    RegisterRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+      required:
+      - password
+      - username
+    RegisterResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+      required:
+      - email
+      - id
+      - username
+    TokenObtainPair:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
+    TokenObtainPairRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    UseEnum:
+      enum:
+      - Feeders
+      - Fertilisers
+      - Diggers
+      - Mulchers
+      - Climbers
+      - Supporters
+      - Protectors
+      - Attractors
+      type: string
+      description: |-
+        * `Feeders` - Feeders: Feed humans or animals
+        * `Fertilisers` - Fertilisers: Improve the fertility of the soil
+        * `Diggers` - Diggers: Improve soil strucutre
+        * `Mulchers` - Mulchers: Cover bare soil
+        * `Climbers` - Climbers: Grow up on supports
+        * `Supporters` - Supporters: Provide framework for climbers
+        * `Protectors` - Protectors: Protect plants from pest attack, disease or competition
+        * `Attractors` - Attractors: Attract beneficial species into the guild
+    _LocationCoord:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+      required:
+      - lat
+      - lng
+    _Profile:
+      type: object
+      properties:
+        tel:
+          type: string
+          maxLength: 20
+        language:
+          type: string
+          maxLength: 2
+        address:
+          type: string
+    _ProfileRequest:
+      type: object
+      properties:
+        tel:
+          type: string
+          maxLength: 20
+        language:
+          type: string
+          maxLength: 2
+        address:
+          type: string
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,9 +1,6 @@
-import type { ElementScenario, Geometrie } from '../api/client'
-import { arrondir, deplacerSommet, distance } from './geometrieUtils'
+import type { ElementScenario, FluxScenario, Geometrie } from '../api/client'
+import { arrondir, deplacerSommet, distance, pointsAffichage } from './geometrieUtils'
 import { type Camera, mondeVersEcran, type Point2D } from './projection'
-
-// Détection de pointage centralisée : les clics repassent par la projection
-// inverse côté appelant, puis on teste ici en monde ou en écran selon la forme.
 
 const SEUIL_ECRAN_PX = 12
 
@@ -27,7 +24,7 @@ function distanceAuSegment(p: Point2D, a: Point2D, b: Point2D): number {
   return distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
 }
 
-function geometrieTouchee(
+export function geometrieTouchee(
   geometrie: Geometrie,
   monde: Point2D,
   ecran: Point2D,
@@ -39,11 +36,8 @@ function geometrieTouchee(
       return distance(ecran, p) <= SEUIL_ECRAN_PX + 4
     }
     case 'cercle':
-      return (
-        distance(monde, { x: geometrie.centre_x, y: geometrie.centre_y }) <= geometrie.rayon
-      )
+      return distance(monde, { x: geometrie.centre_x, y: geometrie.centre_y }) <= geometrie.rayon
     case 'ellipse': {
-      // Point dans l'ellipse : on repasse dans le repère propre de l'ellipse.
       const dx = monde.x - geometrie.centre_x
       const dy = monde.y - geometrie.centre_y
       const cos = Math.cos(-(geometrie.rotation ?? 0))
@@ -55,7 +49,7 @@ function geometrieTouchee(
     case 'polygone':
       return pointDansPolygone(monde, geometrie.points)
     case 'ligne': {
-      const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+      const points = pointsAffichage(geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
       for (let i = 1; i < points.length; i++) {
         if (distanceAuSegment(ecran, points[i - 1], points[i]) <= SEUIL_ECRAN_PX) return true
       }
@@ -64,7 +58,7 @@ function geometrieTouchee(
   }
 }
 
-// Éléments attendus triés en profondeur (arrière → avant) : on teste de l'avant vers l'arrière.
+// Éléments attendus triés en profondeur (arrière → avant) : test avant → arrière.
 export function elementSousCurseur(
   elementsTries: ElementScenario[],
   monde: Point2D,
@@ -74,6 +68,37 @@ export function elementSousCurseur(
   for (let i = elementsTries.length - 1; i >= 0; i--) {
     if (geometrieTouchee(elementsTries[i].geometrie, monde, ecran, camera)) {
       return elementsTries[i]
+    }
+  }
+  return null
+}
+
+// Flèche de flux sous le curseur : distance aux segments du tracé projeté.
+export function fluxSousCurseur(
+  fluxAvecTraces: { flux: FluxScenario; trace: Point2D[] }[],
+  ecran: Point2D,
+): FluxScenario | null {
+  for (const { flux, trace } of fluxAvecTraces) {
+    for (let i = 1; i < trace.length; i++) {
+      if (distanceAuSegment(ecran, trace[i - 1], trace[i]) <= SEUIL_ECRAN_PX - 2) return flux
+    }
+  }
+  return null
+}
+
+// Arête (du polygone de contrôle) sous le curseur, pour l'insertion de sommet
+// par double-clic (spec 12.8). Retourne l'index de l'arête [i, i+1].
+export function areteSousCurseur(
+  geometrie: Geometrie,
+  ecran: Point2D,
+  camera: Camera,
+): number | null {
+  if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return null
+  const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  const nb = geometrie.type === 'polygone' ? points.length : points.length - 1
+  for (let i = 0; i < nb; i++) {
+    if (distanceAuSegment(ecran, points[i], points[(i + 1) % points.length]) <= SEUIL_ECRAN_PX) {
+      return i
     }
   }
   return null
@@ -126,13 +151,18 @@ export function poigneesPour(geometrie: Geometrie): { poignee: Poignee; position
   }
 }
 
-// Applique le déplacement d'une poignée à la géométrie : rayon pour le cercle,
-// grand rayon + orientation ou petit rayon pour l'ellipse, sommet pour le reste.
-export function appliquerPoignee(
+export function poigneeSousCurseur(
   geometrie: Geometrie,
-  poignee: Poignee,
-  monde: Point2D,
-): Geometrie {
+  ecran: Point2D,
+  camera: Camera,
+): Poignee | null {
+  for (const { poignee, position } of poigneesPour(geometrie)) {
+    if (distance(ecran, mondeVersEcran(position, camera)) <= SEUIL_ECRAN_PX) return poignee
+  }
+  return null
+}
+
+export function appliquerPoignee(geometrie: Geometrie, poignee: Poignee, monde: Point2D): Geometrie {
   switch (poignee.type) {
     case 'rayon': {
       if (geometrie.type !== 'cercle') return geometrie
@@ -160,15 +190,4 @@ export function appliquerPoignee(
         y: arrondir(monde.y),
       })
   }
-}
-
-export function poigneeSousCurseur(
-  geometrie: Geometrie,
-  ecran: Point2D,
-  camera: Camera,
-): Poignee | null {
-  for (const { poignee, position } of poigneesPour(geometrie)) {
-    if (distance(ecran, mondeVersEcran(position, camera)) <= SEUIL_ECRAN_PX) return poignee
-  }
-  return null
 }

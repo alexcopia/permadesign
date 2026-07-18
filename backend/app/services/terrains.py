@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Terrain
-from ..schemas.terrain import TerrainCreate
+from ..schemas.terrain import TerrainCreate, TerrainUpdate
 from .erreurs import IntrouvableError
 
 
@@ -21,4 +21,14 @@ def obtenir_terrain(session: Session, terrain_id: int) -> Terrain:
     terrain = session.get(Terrain, terrain_id)
     if terrain is None:
         raise IntrouvableError(f"Terrain {terrain_id} introuvable")
+    return terrain
+
+
+def modifier_terrain(session: Session, terrain_id: int, data: TerrainUpdate) -> Terrain:
+    """Échelle et rotation modifiables depuis les paramètres du terrain (spec 12.14)."""
+    terrain = obtenir_terrain(session, terrain_id)
+    for champ, valeur in data.model_dump(exclude_unset=True).items():
+        if valeur is not None:
+            setattr(terrain, champ, valeur)
+    session.flush()
     return terrain

@@ -1,11 +1,15 @@
 import type { Graphics } from 'pixi.js'
 
 import type { Geometrie } from '../api/client'
-import { contourPolygoneArrondi } from './geometrieUtils'
-import { COULEUR_SELECTION, type IconeType } from './iconRegistry'
+import { contourPolygoneArrondi, pointReference, pointsAffichage } from './geometrieUtils'
+import {
+  COULEUR_BADGE,
+  COULEUR_SELECTION,
+  COULEUR_ZONE_FONCTIONNELLE,
+  couleurZonePermacole,
+  type IconeRendu,
+} from './iconRegistry'
 import { type Camera, mondeVersEcran, type Point2D } from './projection'
-
-// Routines de dessin partagées entre les éléments posés et les aperçus de pose.
 
 export function projeterEllipse(
   centre: Point2D,
@@ -23,21 +27,13 @@ export function projeterEllipse(
     const lx = Math.cos(angle) * rayonX
     const ly = Math.sin(angle) * rayonY
     points.push(
-      mondeVersEcran(
-        { x: centre.x + lx * cos - ly * sin, y: centre.y + lx * sin + ly * cos },
-        camera,
-      ),
+      mondeVersEcran({ x: centre.x + lx * cos - ly * sin, y: centre.y + lx * sin + ly * cos }, camera),
     )
   }
   return points
 }
 
-export function projeterCercle(
-  centre: Point2D,
-  rayon: number,
-  camera: Camera,
-  segments = 40,
-): Point2D[] {
+export function projeterCercle(centre: Point2D, rayon: number, camera: Camera, segments = 40) {
   return projeterEllipse(centre, rayon, rayon, 0, camera, segments)
 }
 
@@ -66,66 +62,199 @@ export function tracerPolylignePointillee(g: Graphics, points: Point2D[], dash =
   }
 }
 
-export function dessinerGeometrie(
-  g: Graphics,
-  geometrie: Geometrie,
-  icone: IconeType,
-  camera: Camera,
-  selectionnee: boolean,
-) {
-  const contour = selectionnee ? 3 : 1.5
-  const couleurContour = selectionnee ? COULEUR_SELECTION : icone.couleurContour
-
+export function contourEcran(geometrie: Geometrie, camera: Camera): Point2D[] {
   switch (geometrie.type) {
     case 'point': {
-      const p = mondeVersEcran({ x: geometrie.x, y: geometrie.y }, camera)
-      const r = 9 * Math.sqrt(camera.zoom)
-      g.circle(p.x, p.y, r)
-      g.fill(icone.couleur)
-      g.stroke({ width: contour, color: couleurContour })
-      return
+      return [mondeVersEcran({ x: geometrie.x, y: geometrie.y }, camera)]
     }
-    case 'cercle': {
-      const points = projeterCercle(
-        { x: geometrie.centre_x, y: geometrie.centre_y },
-        geometrie.rayon,
-        camera,
-      )
-      tracerPolyligne(g, points, true)
-      g.fill({ color: icone.couleur, alpha: 0.55 })
-      g.stroke({ width: contour, color: couleurContour })
-      return
-    }
-    case 'ellipse': {
-      const points = projeterEllipse(
+    case 'cercle':
+      return projeterCercle({ x: geometrie.centre_x, y: geometrie.centre_y }, geometrie.rayon, camera)
+    case 'ellipse':
+      return projeterEllipse(
         { x: geometrie.centre_x, y: geometrie.centre_y },
         geometrie.rayon_x,
         geometrie.rayon_y,
         geometrie.rotation ?? 0,
         camera,
       )
-      tracerPolyligne(g, points, true)
-      g.fill({ color: icone.couleur, alpha: 0.55 })
-      g.stroke({ width: contour, color: couleurContour })
-      return
-    }
-    case 'polygone': {
-      const contourMonde = contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0)
-      const points = contourMonde.map((p) => mondeVersEcran(p, camera))
-      tracerPolyligne(g, points, true)
-      g.fill({ color: icone.couleur, alpha: 0.55 })
-      g.stroke({ width: contour, color: couleurContour })
-      return
-    }
-    case 'ligne': {
-      const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
-      if (icone.pointille) {
-        tracerPolylignePointillee(g, points)
-      } else {
-        tracerPolyligne(g, points)
-      }
-      g.stroke({ width: Math.max(contour, 3), color: selectionnee ? COULEUR_SELECTION : icone.couleur })
-      return
-    }
+    case 'polygone':
+      return contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0).map((p) =>
+        mondeVersEcran(p, camera),
+      )
+    case 'ligne':
+      return pointsAffichage(geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
   }
+}
+
+export interface OptionsDessin {
+  selectionnee: boolean
+  // Style de trait pointillé = géométrie d'esquisse en vue terrain (spec 13.4).
+  traitEsquisse: boolean
+  reduitEnPoint: boolean
+}
+
+export function dessinerGeometrie(
+  g: Graphics,
+  geometrie: Geometrie,
+  icone: IconeRendu,
+  camera: Camera,
+  options: OptionsDessin,
+) {
+  const { selectionnee, traitEsquisse, reduitEnPoint } = options
+  const contour = selectionnee ? 3 : 1.5
+  const couleurContour = selectionnee ? COULEUR_SELECTION : icone.couleurContour
+
+  if (reduitEnPoint) {
+    // Paliers éloignés : l'élément est réduit à sa coordonnée centrale (spec 12.7).
+    const p = mondeVersEcran(pointReference(geometrie), camera)
+    g.circle(p.x, p.y, 4)
+    g.fill(icone.couleur)
+    if (selectionnee) g.stroke({ width: 2, color: COULEUR_SELECTION })
+    return
+  }
+
+  if (geometrie.type === 'point') {
+    const p = mondeVersEcran({ x: geometrie.x, y: geometrie.y }, camera)
+    const r = 9 * Math.sqrt(camera.zoom)
+    g.circle(p.x, p.y, r)
+    g.fill(icone.couleur)
+    g.stroke({ width: contour, color: couleurContour })
+    return
+  }
+
+  const points = contourEcran(geometrie, camera)
+  if (geometrie.type === 'ligne') {
+    if (icone.pointille || traitEsquisse) {
+      tracerPolylignePointillee(g, points)
+    } else {
+      tracerPolyligne(g, points)
+    }
+    g.stroke({
+      width: Math.max(contour, 3),
+      color: selectionnee ? COULEUR_SELECTION : icone.couleur,
+    })
+    return
+  }
+
+  if (traitEsquisse) {
+    tracerPolyligne(g, points, true)
+    g.fill({ color: icone.couleur, alpha: 0.25 })
+    tracerPolylignePointillee(g, [...points, points[0]])
+    g.stroke({ width: contour, color: couleurContour })
+  } else {
+    tracerPolyligne(g, points, true)
+    g.fill({ color: icone.couleur, alpha: 0.55 })
+    g.stroke({ width: contour, color: couleurContour })
+  }
+}
+
+export function dessinerZone(
+  g: Graphics,
+  geometrie: Geometrie,
+  estFonctionnelle: boolean,
+  numero: number | null,
+  camera: Camera,
+  selectionnee: boolean,
+) {
+  if (geometrie.type !== 'polygone') return
+  const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  const couleur = estFonctionnelle ? COULEUR_ZONE_FONCTIONNELLE : couleurZonePermacole(numero)
+  tracerPolyligne(g, points, true)
+  g.fill({ color: couleur, alpha: estFonctionnelle ? 0.3 : 0.45 })
+  if (estFonctionnelle) {
+    // Famille de teinte distincte + trait tireté pour ne jamais se confondre.
+    tracerPolylignePointillee(g, [...points, points[0]], 10, 6)
+    g.stroke({ width: selectionnee ? 3 : 1.5, color: selectionnee ? COULEUR_SELECTION : couleur })
+  } else {
+    g.stroke({
+      width: selectionnee ? 3 : 1,
+      color: selectionnee ? COULEUR_SELECTION : couleurZonePermacole(6),
+    })
+  }
+}
+
+// Sprite plat au point de référence (palier rapproché, spec 12.7 / 13.3).
+export function dessinerSprite(g: Graphics, p: Point2D, icone: IconeRendu, taille = 7) {
+  switch (icone.forme) {
+    case 'goutte':
+      g.circle(p.x, p.y + taille * 0.2, taille * 0.8)
+      g.fill(icone.couleur)
+      g.moveTo(p.x, p.y - taille * 1.2)
+      g.lineTo(p.x - taille * 0.55, p.y - taille * 0.1)
+      g.lineTo(p.x + taille * 0.55, p.y - taille * 0.1)
+      g.closePath()
+      g.fill(icone.couleur)
+      break
+    case 'carre':
+      g.rect(p.x - taille * 0.8, p.y - taille * 0.8, taille * 1.6, taille * 1.6)
+      g.fill(icone.couleur)
+      break
+    case 'losange':
+      g.moveTo(p.x, p.y - taille)
+      g.lineTo(p.x + taille, p.y)
+      g.lineTo(p.x, p.y + taille)
+      g.lineTo(p.x - taille, p.y)
+      g.closePath()
+      g.fill(icone.couleur)
+      break
+    case 'trait':
+      g.rect(p.x - taille, p.y - 1.5, taille * 2, 3)
+      g.fill(icone.couleur)
+      break
+    case 'etoile': {
+      for (const [dx, dy] of [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ]) {
+        g.moveTo(p.x, p.y)
+        g.lineTo(p.x + dx * taille + dy * taille * 0.35, p.y + dy * taille + dx * taille * 0.35)
+        g.lineTo(p.x + dx * taille - dy * taille * 0.35, p.y + dy * taille - dx * taille * 0.35)
+        g.closePath()
+        g.fill(icone.couleur)
+      }
+      break
+    }
+    default:
+      g.circle(p.x, p.y, taille * 0.85)
+      g.fill(icone.couleur)
+  }
+  g.stroke({ width: 1, color: icone.couleurContour })
+}
+
+// Flèche de flux : relation logique entre points de référence, ou le long du
+// chemin rattaché (spec 7.2).
+export function dessinerFleche(
+  g: Graphics,
+  points: Point2D[],
+  couleur: number,
+  selectionnee: boolean,
+) {
+  if (points.length < 2) return
+  tracerPolylignePointillee(g, points, 6, 5)
+  g.stroke({ width: selectionnee ? 3 : 1.8, color: selectionnee ? COULEUR_SELECTION : couleur })
+  const fin = points[points.length - 1]
+  const avant = points[points.length - 2]
+  const angle = Math.atan2(fin.y - avant.y, fin.x - avant.x)
+  const l = 10
+  g.moveTo(fin.x, fin.y)
+  g.lineTo(fin.x - l * Math.cos(angle - 0.45), fin.y - l * Math.sin(angle - 0.45))
+  g.moveTo(fin.x, fin.y)
+  g.lineTo(fin.x - l * Math.cos(angle + 0.45), fin.y - l * Math.sin(angle + 0.45))
+  g.stroke({ width: selectionnee ? 3 : 1.8, color: selectionnee ? COULEUR_SELECTION : couleur })
+}
+
+// Badge de signalement : forme distincte (triangle), teinte bleue (spec 13.4).
+export function dessinerBadge(g: Graphics, p: Point2D) {
+  const t = 9
+  g.moveTo(p.x, p.y - t)
+  g.lineTo(p.x + t, p.y + t * 0.7)
+  g.lineTo(p.x - t, p.y + t * 0.7)
+  g.closePath()
+  g.fill(COULEUR_BADGE)
+  g.rect(p.x - 1.2, p.y - t * 0.45, 2.4, t * 0.75)
+  g.fill(0xfdfbf5)
+  g.circle(p.x, p.y + t * 0.45, 1.4)
+  g.fill(0xfdfbf5)
 }

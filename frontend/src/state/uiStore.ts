@@ -1,13 +1,17 @@
 import { create } from 'zustand'
 
-import type { PrimitiveGeometrique, TypeCatalogue } from '../api/client'
+import type { PrimitiveGeometrique } from '../api/client'
 import type { Camera } from '../canvas/projection'
 
 // État local/UI uniquement — l'état serveur reste dans React Query.
 export interface OutilArme {
-  type: TypeCatalogue
+  type: string
   primitive: PrimitiveGeometrique
 }
+
+export type SystemeUnites = 'metrique' | 'imperial'
+export type VueGeometrie = 'esquisse' | 'terrain'
+export type PanneauLateral = 'element' | 'calques' | 'signalements' | 'tableau_bord' | 'notation'
 
 interface UIState {
   camera: Camera
@@ -18,16 +22,42 @@ interface UIState {
   armerOutil: (outil: OutilArme) => void
   desarmerOutil: () => void
 
-  // Points déjà posés du tracé en cours (centre du cercle, sommets de polygone/ligne).
   traceEnCours: [number, number][]
   ajouterPointTrace: (point: [number, number]) => void
   viderTrace: () => void
 
-  selectionId: number | null
-  setSelection: (id: number | null) => void
+  // Sélection multiple (spec 12.2) : le dernier id est la sélection principale.
+  selectionIds: number[]
+  setSelection: (ids: number[]) => void
+  toggleSelection: (id: number) => void
+
+  selectionFluxId: number | null
+  setSelectionFlux: (id: number | null) => void
+
+  // Mode dédié de création de flux (spec 12.11) : source puis destination.
+  modeFlux: boolean
+  fluxSourceId: number | null
+  setModeFlux: (actif: boolean) => void
+  setFluxSource: (id: number | null) => void
+
+  // Bascule esquisse / vérifié terrain, globale au scénario (spec 12.5).
+  vueGeometrie: VueGeometrie
+  setVueGeometrie: (vue: VueGeometrie) => void
+
+  // Préférence d'unités (spec 12.9) : stockage canonique métrique, conversion à l'affichage.
+  unites: SystemeUnites
+  setUnites: (unites: SystemeUnites) => void
+
+  panneau: PanneauLateral
+  setPanneau: (panneau: PanneauLateral) => void
 }
 
 const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
+
+const unitesInitiales = (): SystemeUnites =>
+  (typeof localStorage !== 'undefined' &&
+    (localStorage.getItem('permadesign.unites') as SystemeUnites)) ||
+  'metrique'
 
 export const useUIStore = create<UIState>((set) => ({
   camera: CAMERA_INITIALE,
@@ -35,14 +65,42 @@ export const useUIStore = create<UIState>((set) => ({
   resetCamera: () => set({ camera: CAMERA_INITIALE }),
 
   outilArme: null,
-  armerOutil: (outil) => set({ outilArme: outil, traceEnCours: [], selectionId: null }),
+  armerOutil: (outil) =>
+    set({ outilArme: outil, traceEnCours: [], selectionIds: [], selectionFluxId: null, modeFlux: false }),
   desarmerOutil: () => set({ outilArme: null, traceEnCours: [] }),
 
   traceEnCours: [],
-  ajouterPointTrace: (point) =>
-    set((state) => ({ traceEnCours: [...state.traceEnCours, point] })),
+  ajouterPointTrace: (point) => set((s) => ({ traceEnCours: [...s.traceEnCours, point] })),
   viderTrace: () => set({ traceEnCours: [] }),
 
-  selectionId: null,
-  setSelection: (id) => set({ selectionId: id }),
+  selectionIds: [],
+  setSelection: (ids) => set({ selectionIds: ids, selectionFluxId: null }),
+  toggleSelection: (id) =>
+    set((s) => ({
+      selectionIds: s.selectionIds.includes(id)
+        ? s.selectionIds.filter((i) => i !== id)
+        : [...s.selectionIds, id],
+      selectionFluxId: null,
+    })),
+
+  selectionFluxId: null,
+  setSelectionFlux: (id) => set({ selectionFluxId: id, selectionIds: id !== null ? [] : [] }),
+
+  modeFlux: false,
+  fluxSourceId: null,
+  setModeFlux: (actif) =>
+    set({ modeFlux: actif, fluxSourceId: null, outilArme: null, traceEnCours: [] }),
+  setFluxSource: (id) => set({ fluxSourceId: id }),
+
+  vueGeometrie: 'esquisse',
+  setVueGeometrie: (vue) => set({ vueGeometrie: vue }),
+
+  unites: unitesInitiales(),
+  setUnites: (unites) => {
+    localStorage.setItem('permadesign.unites', unites)
+    set({ unites })
+  },
+
+  panneau: 'element',
+  setPanneau: (panneau) => set({ panneau }),
 }))

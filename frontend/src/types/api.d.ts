@@ -31,7 +31,8 @@ export interface paths {
         };
         /** Obtenir Terrain */
         get: operations["obtenir_terrain_terrains__terrain_id__get"];
-        put?: never;
+        /** Modifier Terrain */
+        put: operations["modifier_terrain_terrains__terrain_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -74,6 +75,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/dupliquer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dupliquer Scenario */
+        post: operations["dupliquer_scenario_scenarios__scenario_id__dupliquer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/elements": {
         parameters: {
             query?: never;
@@ -85,6 +103,23 @@ export interface paths {
         put?: never;
         /** Creer Element */
         post: operations["creer_element_scenarios__scenario_id__elements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/elements/regrouper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regrouper Elements */
+        post: operations["regrouper_elements_scenarios__scenario_id__elements_regrouper_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -109,6 +144,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/elements/{element_id}/captures-terrain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Captures */
+        get: operations["lister_captures_elements__element_id__captures_terrain_get"];
+        put?: never;
+        /** Ajouter Capture */
+        post: operations["ajouter_capture_elements__element_id__captures_terrain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elements/{element_id}/ecart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtenir Ecart */
+        get: operations["obtenir_ecart_elements__element_id__ecart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elements/{element_id}/rendement/estimer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estimer Rendement */
+        post: operations["estimer_rendement_elements__element_id__rendement_estimer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elements/{element_id}/rendement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique Rendement */
+        get: operations["historique_rendement_elements__element_id__rendement_get"];
+        put?: never;
+        /** Rendement Manuel */
+        post: operations["rendement_manuel_elements__element_id__rendement_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtenir Catalogue */
+        get: operations["obtenir_catalogue_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/types-flux": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Types Flux */
+        get: operations["lister_types_flux_types_flux_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referentiel/guildes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rechercher Guildes */
+        get: operations["rechercher_guildes_referentiel_guildes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/flux": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creer Flux */
+        post: operations["creer_flux_scenarios__scenario_id__flux_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/flux/{flux_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Modifier Flux */
+        put: operations["modifier_flux_flux__flux_id__put"];
+        post?: never;
+        /** Supprimer Flux */
+        delete: operations["supprimer_flux_flux__flux_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/signalements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Signalements */
+        get: operations["lister_signalements_scenarios__scenario_id__signalements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signalements/{signalement_id}/resoudre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resoudre Signalement */
+        post: operations["resoudre_signalement_signalements__signalement_id__resoudre_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/geocode": {
         parameters: {
             query?: never;
@@ -126,17 +351,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenarios/{scenario_id}/evaluation-preview": {
+    "/scenarios/{scenario_id}/indicateurs": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Apercu Evaluation */
-        get: operations["apercu_evaluation_scenarios__scenario_id__evaluation_preview_get"];
+        get?: never;
+        put?: never;
+        /** Indicateurs Legers */
+        post: operations["indicateurs_legers_scenarios__scenario_id__indicateurs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/notation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Noter Scenario */
+        post: operations["noter_scenario_scenarios__scenario_id__notation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/notations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Notations */
+        get: operations["lister_notations_scenarios__scenario_id__notations_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/points-de-controle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creer Point De Controle */
+        post: operations["creer_point_de_controle_scenarios__scenario_id__points_de_controle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/export-erp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exporter Vers Erp */
+        post: operations["exporter_vers_erp_scenarios__scenario_id__export_erp_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -147,13 +440,62 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** ElementCreate */
-        ElementCreate: {
+        /** CaptureTerrainCreate */
+        CaptureTerrainCreate: {
+            /** Geometrie */
+            geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
             /**
-             * Type Catalogue
+             * Source
+             * @default permaguild
+             */
+            source: string;
+        };
+        /** CatalogueOut */
+        CatalogueOut: {
+            /** Categories */
+            categories: components["schemas"]["CategorieMenuOut"][];
+            /** Types */
+            types: components["schemas"]["TypeCatalogueOut"][];
+        };
+        /** CategorieMenuOut */
+        CategorieMenuOut: {
+            /** Slug */
+            slug: string;
+            /** Libelle */
+            libelle: string;
+            /** Ordre */
+            ordre: number;
+        };
+        /** DupliquerRequest */
+        DupliquerRequest: {
+            /** Nom */
+            nom: string;
+        };
+        /**
+         * EcartOut
+         * @description Écart entre l'esquisse courante et la dernière capture terrain (spec 6.2).
+         */
+        EcartOut: {
+            /**
+             * Primitive
              * @enum {string}
              */
-            type_catalogue: "guilde" | "mare" | "poulailler" | "chemin";
+            primitive: "point" | "cercle" | "ellipse" | "polygone" | "ligne";
+            /** Deplacement */
+            deplacement?: number | null;
+            /** Deplacement M */
+            deplacement_m?: number | null;
+            /** Variation Aire */
+            variation_aire?: number | null;
+            /** Taux Recouvrement */
+            taux_recouvrement?: number | null;
+            /** Variation Longueur */
+            variation_longueur?: number | null;
+        };
+        /** ElementCreate */
+        ElementCreate: {
+            /** Type Catalogue */
+            type_catalogue: string;
             /**
              * Primitive Geometrique
              * @enum {string}
@@ -163,18 +505,32 @@ export interface components {
             geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
             /** Nom */
             nom?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Attributs */
+            attributs?: {
+                [key: string]: unknown;
+            };
+            /** Categorie Erp */
+            categorie_erp?: ("GLD" | "WRK" | "CMP" | "ELT" | "GNR") | null;
+            /** Parent Id */
+            parent_id?: number | null;
         };
         /** ElementOut */
         ElementOut: {
             /** Id */
             id: number;
             /** Scenario Id */
-            scenario_id: number;
+            scenario_id: number | null;
+            /** Terrain Id */
+            terrain_id: number | null;
+            /** Type Catalogue */
+            type_catalogue: string;
             /**
-             * Type Catalogue
+             * Categorie Erp
              * @enum {string}
              */
-            type_catalogue: "guilde" | "mare" | "poulailler" | "chemin";
+            categorie_erp: "GLD" | "WRK" | "CMP" | "ELT" | "GNR";
             /**
              * Primitive Geometrique
              * @enum {string}
@@ -182,8 +538,30 @@ export interface components {
             primitive_geometrique: "point" | "cercle" | "ellipse" | "polygone" | "ligne";
             /** Geometrie */
             geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
+            /** Attributs */
+            attributs: {
+                [key: string]: unknown;
+            };
             /** Nom */
             nom: string | null;
+            /** Description */
+            description: string | null;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Visible */
+            visible: boolean;
+            /** Zone Permacole Id */
+            zone_permacole_id: number | null;
+            /** Zones Fonctionnelles Ids */
+            zones_fonctionnelles_ids: number[];
+            /** Reference Externe */
+            reference_externe: string | null;
+            /** Reference Produit */
+            reference_produit: string | null;
+            /** References Competences */
+            references_competences: string[];
+            derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
+            dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
         };
         /** ElementUpdate */
         ElementUpdate: {
@@ -191,15 +569,120 @@ export interface components {
             geometrie?: (components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"]) | null;
             /** Nom */
             nom?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Attributs */
+            attributs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Categorie Erp */
+            categorie_erp?: ("GLD" | "WRK" | "CMP" | "ELT" | "GNR") | null;
+            /** Visible */
+            visible?: boolean | null;
+            /** Parent Id */
+            parent_id?: number | null;
+            /** Zone Permacole Id */
+            zone_permacole_id?: number | null;
+            /** Reference Produit */
+            reference_produit?: string | null;
+            /** References Competences */
+            references_competences?: string[] | null;
         };
-        /** EvaluationPreview */
-        EvaluationPreview: {
-            /** Financier */
-            financier: number;
-            /** Ecologique */
-            ecologique: string;
-            /** Autonomie */
-            autonomie: number;
+        /**
+         * ExportErpOut
+         * @description Résultat d'un export vers l'ERP mock : trois listes (spec 10.3).
+         */
+        ExportErpOut: {
+            /** Creations */
+            creations: number[];
+            /** Mises A Jour */
+            mises_a_jour: number[];
+            /** Archivages */
+            archivages: string[];
+            /** References Attribuees */
+            references_attribuees: {
+                [key: string]: string;
+            };
+            point_de_controle: components["schemas"]["PointDeControleOut"];
+        };
+        /** FluxCreate */
+        FluxCreate: {
+            /** Type Flux Id */
+            type_flux_id?: string | null;
+            /** Type Flux Libre */
+            type_flux_libre?: string | null;
+            /** Source Id */
+            source_id: number;
+            /** Destination Id */
+            destination_id: number;
+            /** Chemin Id */
+            chemin_id?: number | null;
+            /** Quantite Valeur */
+            quantite_valeur?: number | null;
+            /** Quantite Unite */
+            quantite_unite?: string | null;
+            /** Frequence Valeur */
+            frequence_valeur?: number | null;
+            /** Frequence Periode */
+            frequence_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Temps Travail Valeur */
+            temps_travail_valeur?: number | null;
+            /** Temps Travail Periode */
+            temps_travail_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+        };
+        /** FluxOut */
+        FluxOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Type Flux Id */
+            type_flux_id: string | null;
+            /** Type Flux Libre */
+            type_flux_libre: string | null;
+            /** Source Id */
+            source_id: number;
+            /** Destination Id */
+            destination_id: number;
+            /** Chemin Id */
+            chemin_id: number | null;
+            /** Quantite Valeur */
+            quantite_valeur: number | null;
+            /** Quantite Unite */
+            quantite_unite: string | null;
+            /** Frequence Valeur */
+            frequence_valeur: number | null;
+            /** Frequence Periode */
+            frequence_periode: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Temps Travail Valeur */
+            temps_travail_valeur: number | null;
+            /** Temps Travail Periode */
+            temps_travail_periode: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Distance */
+            distance?: number | null;
+            /** Distance M */
+            distance_m?: number | null;
+        };
+        /** FluxUpdate */
+        FluxUpdate: {
+            /** Type Flux Id */
+            type_flux_id?: string | null;
+            /** Type Flux Libre */
+            type_flux_libre?: string | null;
+            /** Chemin Id */
+            chemin_id?: number | null;
+            /** Quantite Valeur */
+            quantite_valeur?: number | null;
+            /** Quantite Unite */
+            quantite_unite?: string | null;
+            /** Frequence Valeur */
+            frequence_valeur?: number | null;
+            /** Frequence Periode */
+            frequence_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Temps Travail Valeur */
+            temps_travail_valeur?: number | null;
+            /** Temps Travail Periode */
+            temps_travail_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
         };
         /** GeometrieCercle */
         GeometrieCercle: {
@@ -248,6 +731,12 @@ export interface components {
                 number,
                 number
             ][];
+            /**
+             * Mode
+             * @default angulaire
+             * @enum {string}
+             */
+            mode: "angulaire" | "courbe";
         };
         /** GeometriePoint */
         GeometriePoint: {
@@ -279,10 +768,200 @@ export interface components {
              */
             rayon_angles: number;
         };
+        /** GeometrieSnapshotOut */
+        GeometrieSnapshotOut: {
+            /** Id */
+            id: number;
+            /**
+             * Stade
+             * @enum {string}
+             */
+            stade: "esquisse" | "verifie_terrain";
+            /** Geometrie */
+            geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
+            /** Source */
+            source: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** GuildeModeleOut */
+        GuildeModeleOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Shortname */
+            shortname: string;
+            /** Description */
+            description: string;
+            /** Guild Type */
+            guild_type: string;
+            /** Categorie */
+            categorie: string;
+            /** Zones Compatibles */
+            zones_compatibles: number[];
+            /** Plants */
+            plants: components["schemas"]["PlantInGuildOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IndicateursOut */
+        IndicateursOut: {
+            /** Sequence */
+            sequence: number;
+            /** Modele */
+            modele: string;
+            /** Version */
+            version: string;
+            /** Financier */
+            financier: number;
+            /**
+             * Ecologique
+             * @enum {string}
+             */
+            ecologique: "A" | "B" | "C" | "D" | "E" | "F" | "G";
+            /** Autonomie */
+            autonomie: number;
+            /** Temps Travail H An */
+            temps_travail_h_an: number;
+            /** Rendement Kg An */
+            rendement_kg_an: number;
+        };
+        /**
+         * IndicateursRequest
+         * @description Appel debounce : numéro de séquence côté client, modèle+version au contrat (spec 11).
+         */
+        IndicateursRequest: {
+            /** Sequence */
+            sequence: number;
+        };
+        /** NotationOut */
+        NotationOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Modele */
+            modele: string;
+            /** Version */
+            version: string;
+            /** Notes */
+            notes: {
+                [key: string]: components["schemas"]["NoteOmbelleOut"];
+            };
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** NoteOmbelleOut */
+        NoteOmbelleOut: {
+            /**
+             * Note
+             * @enum {string}
+             */
+            note: "A" | "B" | "C" | "D" | "E" | "F" | "G";
+            /** Points Positifs */
+            points_positifs: string[];
+            /** Points Negatifs */
+            points_negatifs: string[];
+        };
+        /** PlantInGuildOut */
+        PlantInGuildOut: {
+            /** Botanical Name */
+            botanical_name: string;
+            /** Common Name */
+            common_name: string;
+            /** Layer */
+            layer: string;
+            /** Use */
+            use: string;
+        };
+        /**
+         * PointDeControleOut
+         * @description Snapshot JSON canonique committé en git (spec 10.1).
+         */
+        PointDeControleOut: {
+            /** Fichier */
+            fichier: string;
+            /** Commit */
+            commit: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * RegrouperRequest
+         * @description Regroupement a posteriori d'éléments en nœud ELT (spec 8, 12.2).
+         */
+        RegrouperRequest: {
+            /** Element Ids */
+            element_ids: number[];
+            /** Nom */
+            nom?: string | null;
+        };
+        /**
+         * RendementEstimation
+         * @description Paramètres explicites d'une estimation ; le module mock déduit le reste (spec 11.4).
+         */
+        RendementEstimation: {
+            /** Pratique Culturale */
+            pratique_culturale?: string | null;
+            /** Plante Ou Guilde */
+            plante_ou_guilde?: string | null;
+            /** Surface M2 */
+            surface_m2?: number | null;
+            /** Projet Id Reference */
+            projet_id_reference?: string | null;
+        };
+        /** RendementManuel */
+        RendementManuel: {
+            /** Valeur */
+            valeur: number;
+            /**
+             * Unite
+             * @default kg/an
+             */
+            unite: string;
+        };
+        /** RendementSnapshotOut */
+        RendementSnapshotOut: {
+            /** Id */
+            id: number;
+            /** Valeur */
+            valeur: number;
+            /** Unite */
+            unite: string;
+            /**
+             * Methode
+             * @enum {string}
+             */
+            methode: "manuel" | "api";
+            /** Parametres Utilises */
+            parametres_utilises: {
+                [key: string]: unknown;
+            };
+            /** Projet Id Reference */
+            projet_id_reference: string | null;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** ResolutionRequest */
+        ResolutionRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "appliquer" | "ignorer";
         };
         /** ResultatGeocodage */
         ResultatGeocodage: {
@@ -306,8 +985,16 @@ export interface components {
             terrain_id: number;
             /** Nom */
             nom: string;
+            /** Modele Evaluation */
+            modele_evaluation: string | null;
+            /** Version Evaluation */
+            version_evaluation: string | null;
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
+            /** Flux */
+            flux: components["schemas"]["FluxOut"][];
+            /** Nb Signalements En Attente */
+            nb_signalements_en_attente: number;
         };
         /** ScenarioOut */
         ScenarioOut: {
@@ -317,6 +1004,40 @@ export interface components {
             terrain_id: number;
             /** Nom */
             nom: string;
+            /** Modele Evaluation */
+            modele_evaluation: string | null;
+            /** Version Evaluation */
+            version_evaluation: string | null;
+        };
+        /** SignalementOut */
+        SignalementOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Element Id */
+            element_id: number | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "divergence_zone" | "chevauchement_zones";
+            /** Message */
+            message: string;
+            /** Proposition */
+            proposition: {
+                [key: string]: unknown;
+            };
+            /**
+             * Statut
+             * @enum {string}
+             */
+            statut: "en_attente" | "resolu" | "ignore";
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
         };
         /** TerrainCreate */
         TerrainCreate: {
@@ -339,6 +1060,57 @@ export interface components {
             ancrage_lon: number;
             /** Taille Cellule M */
             taille_cellule_m: number;
+            /** Rotation Deg */
+            rotation_deg: number;
+        };
+        /** TerrainUpdate */
+        TerrainUpdate: {
+            /** Nom */
+            nom?: string | null;
+            /** Taille Cellule M */
+            taille_cellule_m?: number | null;
+            /** Rotation Deg */
+            rotation_deg?: number | null;
+        };
+        /** TypeCatalogueOut */
+        TypeCatalogueOut: {
+            /** Slug */
+            slug: string;
+            /** Libelle */
+            libelle: string;
+            /** Primitives */
+            primitives: string[];
+            /** Categorie Erp Defaut */
+            categorie_erp_defaut: string;
+            /** Cultivable */
+            cultivable: boolean;
+            /** Est Zone */
+            est_zone: string | null;
+            /** Schema Attributs */
+            schema_attributs: {
+                [key: string]: unknown;
+            }[];
+            /** Icone */
+            icone: {
+                [key: string]: unknown;
+            };
+            /** Pose Rectangulaire */
+            pose_rectangulaire: boolean;
+            /** Fixe Toolbar */
+            fixe_toolbar: boolean;
+            /** Masque Toolbar */
+            masque_toolbar: boolean;
+            /** Categories Menu */
+            categories_menu: string[];
+        };
+        /** TypeFluxOut */
+        TypeFluxOut: {
+            /** Slug */
+            slug: string;
+            /** Libelle */
+            libelle: string;
+            /** Unite Defaut */
+            unite_defaut: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -425,6 +1197,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerrainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_terrain_terrains__terrain_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerrainUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -543,6 +1350,41 @@ export interface operations {
             };
         };
     };
+    dupliquer_scenario_scenarios__scenario_id__dupliquer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DupliquerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     creer_element_scenarios__scenario_id__elements_post: {
         parameters: {
             query?: never;
@@ -555,6 +1397,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ElementCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regrouper_elements_scenarios__scenario_id__elements_regrouper_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegrouperRequest"];
             };
         };
         responses: {
@@ -642,6 +1519,440 @@ export interface operations {
             };
         };
     };
+    lister_captures_elements__element_id__captures_terrain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeometrieSnapshotOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ajouter_capture_elements__element_id__captures_terrain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureTerrainCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeometrieSnapshotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_ecart_elements__element_id__ecart_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EcartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimer_rendement_elements__element_id__rendement_estimer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RendementEstimation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RendementSnapshotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    historique_rendement_elements__element_id__rendement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RendementSnapshotOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rendement_manuel_elements__element_id__rendement_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RendementManuel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RendementSnapshotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_catalogue_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueOut"];
+                };
+            };
+        };
+    };
+    lister_types_flux_types_flux_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeFluxOut"][];
+                };
+            };
+        };
+    };
+    rechercher_guildes_referentiel_guildes_get: {
+        parameters: {
+            query?: {
+                zone?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildeModeleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_flux_scenarios__scenario_id__flux_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FluxCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FluxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_flux_flux__flux_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flux_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FluxUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FluxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_flux_flux__flux_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flux_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_signalements_scenarios__scenario_id__signalements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalementOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resoudre_signalement_signalements__signalement_id__resoudre_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signalement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     geocoder_geocode_get: {
         parameters: {
             query: {
@@ -673,7 +1984,73 @@ export interface operations {
             };
         };
     };
-    apercu_evaluation_scenarios__scenario_id__evaluation_preview_get: {
+    indicateurs_legers_scenarios__scenario_id__indicateurs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndicateursRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicateursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    noter_scenario_scenarios__scenario_id__notation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_notations_scenarios__scenario_id__notations_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -690,7 +2067,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EvaluationPreview"];
+                    "application/json": components["schemas"]["NotationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_point_de_controle_scenarios__scenario_id__points_de_controle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointDeControleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exporter_vers_erp_scenarios__scenario_id__export_erp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportErpOut"];
                 };
             };
             /** @description Validation Error */

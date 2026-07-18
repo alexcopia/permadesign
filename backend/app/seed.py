@@ -1,64 +1,441 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Element, Scenario, Terrain
+from .models import (
+    CategorieMenu,
+    Element,
+    Flux,
+    RendementSnapshot,
+    Scenario,
+    Terrain,
+    TypeCatalogue,
+    TypeFlux,
+)
+from .schemas.element import CaptureTerrainCreate
+from .schemas.geometrie import GeometrieCercle
+from .services import elements as elements_service
+from .services import zones as zones_service
 
-ELEMENTS_DEMO = [
-    ("guilde", "point", {"type": "point", "x": 4, "y": 3}, "Guilde pommier"),
-    (
-        "guilde",
-        "cercle",
-        {"type": "cercle", "centre_x": 10, "centre_y": 6, "rayon": 2.5},
-        "Guilde noyer",
-    ),
-    (
-        "guilde",
-        "polygone",
-        {"type": "polygone", "points": [[14, 2], [18, 3], [17, 7], [13, 6]]},
-        "Guilde haie fruitière",
-    ),
-    ("mare", "cercle", {"type": "cercle", "centre_x": 6, "centre_y": 12, "rayon": 3}, "Mare"),
-    (
-        "poulailler",
-        "polygone",
-        {
-            "type": "polygone",
-            "points": [[15, 11], [17.5, 11], [17.5, 13], [15, 13]],
-            "rayon_angles": 0,
-        },
-        "Poulailler",
-    ),
-    (
-        "chemin",
-        "ligne",
-        {"type": "ligne", "points": [[0, 8], [5, 8], [9, 10], [14, 10], [16, 11]]},
-        "Chemin principal",
-    ),
+# --- Catalogue (édité en back-office, spec 12.13) ---------------------------
+
+CATEGORIES_MENU = [
+    ("eau", "Eau", 1),
+    ("structures_legeres", "Structures légères", 2),
+    ("circulation", "Circulation", 3),
+    ("vegetal", "Végétal", 4),
+    ("elevage", "Élevage", 5),
+    ("clotures_limites", "Clôtures et limites", 6),
+    ("energie", "Énergie", 7),
+    ("zone", "Zone", 8),
+]
+
+TYPES_CATALOGUE: list[dict] = [
+    {
+        "slug": "guilde",
+        "libelle": "Guilde",
+        "primitives": ["point", "cercle", "polygone"],
+        "categorie_erp_defaut": "GLD",
+        "cultivable": True,
+        "schema_attributs": [
+            {
+                "cle": "categorie_guilde",
+                "libelle": "Catégorie de guilde",
+                "type": "liste",
+                "choix": ["etablissement", "nourriciere", "biodiversite", "paysagere"],
+            },
+            {
+                "cle": "pratique_culturale",
+                "libelle": "Pratique culturale",
+                "type": "liste",
+                "choix": ["permaculture", "maraichage_intensif", "verger", "prairie"],
+            },
+            {
+                "cle": "guilde_modele",
+                "libelle": "Guilde-modèle (référentiel)",
+                "type": "reference",
+                "referentiel": "guildes",
+            },
+        ],
+        "icone": {"couleur": "#5d8a54", "couleur_contour": "#3c5c36", "forme": "cercle"},
+        "categories_menu": ["vegetal"],
+    },
+    {
+        "slug": "mare",
+        "libelle": "Mare",
+        "primitives": ["cercle", "ellipse", "polygone"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
+            {"cle": "permanente", "libelle": "En eau toute l'année", "type": "booleen"},
+        ],
+        "icone": {"couleur": "#6e94a8", "couleur_contour": "#4a6b7d", "forme": "goutte"},
+        "categories_menu": ["eau"],
+    },
+    {
+        "slug": "recuperateur_eau",
+        "libelle": "Récupérateur d'eau",
+        "primitives": ["point"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "capacite_l", "libelle": "Capacité", "type": "nombre", "unite": "L"},
+        ],
+        "icone": {"couleur": "#7d99a6", "couleur_contour": "#4a6b7d", "forme": "carre"},
+        "categories_menu": ["eau"],
+    },
+    {
+        "slug": "serre",
+        "libelle": "Serre",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "WRK",
+        "pose_rectangulaire": True,
+        "schema_attributs": [
+            {"cle": "hauteur_m", "libelle": "Hauteur", "type": "nombre", "unite": "m"},
+            {"cle": "chauffee", "libelle": "Chauffée", "type": "booleen"},
+        ],
+        "icone": {"couleur": "#a8a08a", "couleur_contour": "#6b6457", "forme": "losange"},
+        "categories_menu": ["structures_legeres"],
+    },
+    {
+        "slug": "pergola",
+        "libelle": "Pergola",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "WRK",
+        "pose_rectangulaire": True,
+        "schema_attributs": [
+            {"cle": "hauteur_m", "libelle": "Hauteur", "type": "nombre", "unite": "m"},
+        ],
+        "icone": {"couleur": "#9a8f78", "couleur_contour": "#6b6457", "forme": "losange"},
+        "categories_menu": ["structures_legeres"],
+    },
+    {
+        "slug": "poulailler",
+        "libelle": "Poulailler",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "WRK",
+        "pose_rectangulaire": True,
+        "schema_attributs": [
+            {"cle": "nb_poules", "libelle": "Nombre de poules", "type": "nombre"},
+        ],
+        "icone": {"couleur": "#8a6a4c", "couleur_contour": "#5f4832", "forme": "carre"},
+        "categories_menu": ["structures_legeres", "elevage"],
+    },
+    {
+        "slug": "chemin",
+        "libelle": "Chemin",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {
+                "cle": "revetement",
+                "libelle": "Revêtement",
+                "type": "liste",
+                "choix": ["herbe", "paillage", "gravier", "terre battue"],
+            },
+            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
+        ],
+        "icone": {"couleur": "#8f8779", "couleur_contour": "#6b6457", "forme": "trait", "pointille": True},
+        "categories_menu": ["circulation"],
+    },
+    {
+        "slug": "zone_permacole",
+        "libelle": "Zone permacole",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "GNR",
+        "est_zone": "permacole",
+        "schema_attributs": [
+            {
+                "cle": "numero_zone",
+                "libelle": "Numéro de zone (0–6, décimales autorisées)",
+                "type": "nombre",
+                "min": 0,
+                "max": 6,
+                "decimales": 2,
+                # Pas des flèches : 0,5 sur une valeur ronde (multiple de 0,05),
+                # 0,01 sur une valeur à précision fine (spec de saisie).
+                "pas_dynamique": True,
+            },
+        ],
+        "icone": {"couleur": "#7fa878", "couleur_contour": "#3c5c36", "forme": "losange"},
+        "categories_menu": ["zone"],
+    },
+    {
+        "slug": "zone_fonctionnelle",
+        "libelle": "Zone fonctionnelle",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "GNR",
+        "est_zone": "fonctionnelle",
+        "schema_attributs": [
+            {"cle": "fonction", "libelle": "Fonction", "type": "texte"},
+        ],
+        "icone": {"couleur": "#7c8fa0", "couleur_contour": "#55677a", "forme": "losange"},
+        "categories_menu": ["zone"],
+    },
+    {
+        "slug": "element_libre",
+        "libelle": "Élément libre",
+        "primitives": ["point", "cercle", "ellipse", "polygone", "ligne"],
+        "categorie_erp_defaut": "GNR",
+        "fixe_toolbar": True,
+        "schema_attributs": [],
+        "icone": {"couleur": "#8d8577", "couleur_contour": "#6b6457", "forme": "etoile"},
+        "categories_menu": [],
+    },
+    {
+        "slug": "groupe",
+        "libelle": "Groupe (ELT)",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "ELT",
+        "masque_toolbar": True,
+        "schema_attributs": [
+            {"cle": "categorie_fonctionnelle", "libelle": "Catégorie fonctionnelle", "type": "texte"},
+            {
+                "cle": "ordre_grandeur",
+                "libelle": "Ordre de grandeur estimé",
+                "type": "texte",
+            },
+        ],
+        "icone": {"couleur": "#7a7f6a", "couleur_contour": "#565b49", "forme": "losange"},
+        "categories_menu": [],
+    },
+]
+
+TYPES_FLUX = [
+    ("paillage", "Paillage", "kg"),
+    ("compost", "Compost", "kg"),
+    ("aromates", "Aromates", "botte"),
+    ("nourriture", "Nourriture", "kg"),
+    ("transport_acces", "Transport / accès", "passage"),
 ]
 
 
+def seed_catalogue(session: Session) -> None:
+    if session.scalars(select(TypeCatalogue)).first() is not None:
+        return
+    for slug, libelle, ordre in CATEGORIES_MENU:
+        session.add(CategorieMenu(slug=slug, libelle=libelle, ordre=ordre))
+    for definition in TYPES_CATALOGUE:
+        session.add(TypeCatalogue(**definition))
+    for slug, libelle, unite in TYPES_FLUX:
+        session.add(TypeFlux(slug=slug, libelle=libelle, unite_defaut=unite))
+    session.flush()
+
+
+# --- Données de démonstration ------------------------------------------------
+
+
 def seed_si_vide(session: Session) -> None:
+    seed_catalogue(session)
     if session.scalars(select(Terrain)).first() is not None:
+        session.commit()
         return
 
-    terrain = Terrain(
-        nom="Tiers-lieu de Segré (démo)", ancrage_lat=47.6866, ancrage_lon=-0.8724
-    )
+    terrain = Terrain(nom="Tiers-lieu de Segré (démo)", ancrage_lat=47.6866, ancrage_lon=-0.8724)
     session.add(terrain)
     session.flush()
+
+    # Élément préexistant du Terrain (CMP), hérité par tous les scénarios (spec 9).
+    session.add(
+        Element(
+            terrain_id=terrain.id,
+            type_catalogue="mare",
+            categorie_erp="CMP",
+            primitive_geometrique="cercle",
+            geometrie={"type": "cercle", "centre_x": 6, "centre_y": 12, "rayon": 2.2},
+            attributs={"permanente": True},
+            nom="Mare existante",
+            description="Mare préexistante relevée à l'état des lieux.",
+        )
+    )
 
     scenario = Scenario(terrain_id=terrain.id, nom="Scénario de démonstration")
     session.add(scenario)
     session.flush()
 
-    for type_catalogue, primitive, geometrie, nom in ELEMENTS_DEMO:
-        session.add(
-            Element(
+    def ajouter(**kwargs) -> Element:
+        element = Element(scenario_id=scenario.id, **kwargs)
+        session.add(element)
+        session.flush()
+        return element
+
+    # Zones permacoles (dégradé mono-teinte au rendu, numéro toujours affiché).
+    ajouter(
+        type_catalogue="zone_permacole",
+        categorie_erp="GNR",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[0, 0], [10, 0], [10, 8], [0, 8]], "rayon_angles": 0},
+        attributs={"numero_zone": 1},
+        nom="Zone 1 — abords",
+    )
+    ajouter(
+        type_catalogue="zone_permacole",
+        categorie_erp="GNR",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[10, 0], [22, 0], [22, 14], [10, 14]], "rayon_angles": 0},
+        attributs={"numero_zone": 2},
+        nom="Zone 2 — vivaces",
+    )
+    ajouter(
+        type_catalogue="zone_permacole",
+        categorie_erp="GNR",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[0, 8], [10, 8], [10, 14], [0, 14]], "rayon_angles": 0},
+        attributs={"numero_zone": 3.5},
+        nom="Zone 3,5 — jardin-forêt",
+    )
+    ajouter(
+        type_catalogue="zone_fonctionnelle",
+        categorie_erp="GNR",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[3, 9], [9, 9], [9, 14], [3, 14]], "rayon_angles": 0},
+        attributs={"fonction": "zone humide"},
+        nom="Zone humide",
+    )
+
+    maison = ajouter(
+        type_catalogue="element_libre",
+        categorie_erp="GNR",
+        primitive_geometrique="point",
+        geometrie={"type": "point", "x": 2, "y": 2},
+        nom="Maison",
+        description="Logement principal (zone 0) — élément libre non catalogué.",
+    )
+    pommier = ajouter(
+        type_catalogue="guilde",
+        categorie_erp="GLD",
+        primitive_geometrique="cercle",
+        geometrie={"type": "cercle", "centre_x": 13, "centre_y": 5, "rayon": 2.5},
+        attributs={"categorie_guilde": "nourriciere", "pratique_culturale": "verger", "guilde_modele": 1},
+        nom="Guilde du pommier",
+    )
+    trois_soeurs = ajouter(
+        type_catalogue="guilde",
+        categorie_erp="GLD",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[5, 4], [8, 4], [8, 7], [5, 7]], "rayon_angles": 0.4},
+        attributs={"categorie_guilde": "nourriciere", "pratique_culturale": "maraichage_intensif", "guilde_modele": 6},
+        nom="Guilde des trois sœurs",
+    )
+    ajouter(
+        type_catalogue="guilde",
+        categorie_erp="GLD",
+        primitive_geometrique="point",
+        geometrie={"type": "point", "x": 4, "y": 11},
+        attributs={"categorie_guilde": "biodiversite"},
+        nom="Guilde noisetier",
+    )
+    serre = ajouter(
+        type_catalogue="serre",
+        categorie_erp="WRK",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[11, 9], [14, 9], [14, 11], [11, 11]], "rayon_angles": 0},
+        attributs={"hauteur_m": 2.4, "chauffee": False},
+        nom="Serre",
+    )
+    poulailler = ajouter(
+        type_catalogue="poulailler",
+        categorie_erp="WRK",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[17, 9], [19.5, 9], [19.5, 11], [17, 11]], "rayon_angles": 0},
+        attributs={"nb_poules": 8},
+        nom="Poulailler",
+    )
+    ajouter(
+        type_catalogue="recuperateur_eau",
+        categorie_erp="WRK",
+        primitive_geometrique="point",
+        geometrie={"type": "point", "x": 3.4, "y": 0.8},
+        attributs={"capacite_l": 1000},
+        nom="Récupérateur d'eau",
+    )
+    ajouter(
+        type_catalogue="pergola",
+        categorie_erp="WRK",
+        primitive_geometrique="polygone",
+        geometrie={"type": "polygone", "points": [[0.8, 4.2], [2.8, 4.2], [2.8, 6], [0.8, 6]], "rayon_angles": 0},
+        attributs={"hauteur_m": 2.2},
+        nom="Pergola",
+    )
+    chemin = ajouter(
+        type_catalogue="chemin",
+        categorie_erp="WRK",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[2, 2.8], [6, 5.2], [10.5, 6], [13, 5]], "mode": "courbe"},
+        attributs={"revetement": "paillage", "largeur_m": 1.2},
+        nom="Chemin de la guilde",
+    )
+
+    # Assignation initiale des zones (confinement du point de référence).
+    zones_service.verifier_toutes_appartenances(session, scenario.id)
+
+    # Nœud ELT « Potager » regroupant guilde des trois sœurs et serre (spec 8).
+    from .schemas.element import RegrouperRequest
+
+    potager = elements_service.regrouper(
+        session,
+        scenario.id,
+        RegrouperRequest(element_ids=[trois_soeurs.id, serre.id], nom="Potager"),
+    )
+    potager.attributs = {"categorie_fonctionnelle": "production vivrière", "ordre_grandeur": "~20 m²"}
+
+    # Flux (spec 7) : compost, nourriture (via le chemin), paillage.
+    session.add_all(
+        [
+            Flux(
                 scenario_id=scenario.id,
-                type_catalogue=type_catalogue,
-                primitive_geometrique=primitive,
-                geometrie=geometrie,
-                nom=nom,
-            )
+                type_flux_id="compost",
+                source_id=poulailler.id,
+                destination_id=pommier.id,
+                quantite_valeur=20,
+                quantite_unite="kg",
+                frequence_valeur=1,
+                frequence_periode="semaine",
+                temps_travail_valeur=0.5,
+                temps_travail_periode="semaine",
+            ),
+            Flux(
+                scenario_id=scenario.id,
+                type_flux_id="nourriture",
+                source_id=pommier.id,
+                destination_id=maison.id,
+                chemin_id=chemin.id,
+                quantite_valeur=2,
+                quantite_unite="kg",
+                frequence_valeur=3,
+                frequence_periode="semaine",
+                temps_travail_valeur=1,
+                temps_travail_periode="semaine",
+            ),
+            Flux(
+                scenario_id=scenario.id,
+                type_flux_libre="broyat de taille",
+                source_id=trois_soeurs.id,
+                destination_id=pommier.id,
+                frequence_valeur=2,
+                frequence_periode="saison",
+            ),
+        ]
+    )
+
+    # Capture terrain simulée (mock PermaGuild) déplaçant la guilde du pommier
+    # hors de sa zone : produit un signalement de divergence (spec 6.1, 6.3).
+    elements_service.ajouter_capture_terrain(
+        session,
+        pommier.id,
+        CaptureTerrainCreate(
+            geometrie=GeometrieCercle(type="cercle", centre_x=8.8, centre_y=5.2, rayon=2.4),
+            source="permaguild",
+        ),
+    )
+
+    # Un rendement manuel déjà enregistré (spec 6.4).
+    session.add(
+        RendementSnapshot(
+            element_id=pommier.id,
+            valeur=35,
+            unite="kg/an",
+            methode="manuel",
+            parametres_utilises={},
         )
+    )
+
     session.commit()

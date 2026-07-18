@@ -18,7 +18,7 @@ export interface Point2D {
 export const DEMI_LARGEUR_TUILE = 24
 export const DEMI_HAUTEUR_TUILE = 12
 
-export const ZOOM_MIN = 0.2
+export const ZOOM_MIN = 0.05
 export const ZOOM_MAX = 6
 
 export function mondeVersEcran(pointMonde: Point2D, camera: Camera): Point2D {

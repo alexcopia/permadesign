@@ -4,22 +4,34 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import elements, evaluation, geocode, scenarios, terrains
+from .api import (
+    catalogue,
+    elements,
+    evaluation,
+    export,
+    flux,
+    geocode,
+    scenarios,
+    signalements,
+    terrains,
+)
 from .db import SessionLocal, engine
 from .models import Base
 from .seed import seed_si_vide
 from .services.erreurs import IntrouvableError, ValidationMetierError
+from .services.snapshots import initialiser_depot
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    initialiser_depot()
     with SessionLocal() as session:
         seed_si_vide(session)
     yield
 
 
-app = FastAPI(title="PermaDesign Prototype", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="PermaDesign Prototype", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,5 +54,9 @@ async def validation_metier_handler(request: Request, exc: ValidationMetierError
 app.include_router(terrains.router)
 app.include_router(scenarios.router)
 app.include_router(elements.router)
+app.include_router(catalogue.router)
+app.include_router(flux.router)
+app.include_router(signalements.router)
 app.include_router(geocode.router)
 app.include_router(evaluation.router)
+app.include_router(export.router)

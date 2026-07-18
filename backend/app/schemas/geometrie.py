@@ -35,6 +35,9 @@ class GeometriePolygone(BaseModel):
 class GeometrieLigne(BaseModel):
     type: Literal["ligne"]
     points: Annotated[list[tuple[float, float]], Field(min_length=2)]
+    # Mode d'édition (spec 3.1) : les points restent les points de contrôle ;
+    # en mode courbe, tout calcul passe par un échantillonnage en polyligne dense.
+    mode: Literal["angulaire", "courbe"] = "angulaire"
 
 
 Geometrie = Annotated[

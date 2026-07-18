@@ -2,16 +2,31 @@ import type { components } from '../types/api'
 
 export type Terrain = components['schemas']['TerrainOut']
 export type TerrainCreate = components['schemas']['TerrainCreate']
+export type TerrainUpdate = components['schemas']['TerrainUpdate']
 export type Scenario = components['schemas']['ScenarioOut']
 export type ScenarioDetail = components['schemas']['ScenarioDetailOut']
 export type ElementScenario = components['schemas']['ElementOut']
 export type ElementCreate = components['schemas']['ElementCreate']
 export type ElementUpdate = components['schemas']['ElementUpdate']
 export type Geometrie = ElementScenario['geometrie']
-export type TypeCatalogue = ElementScenario['type_catalogue']
 export type PrimitiveGeometrique = ElementScenario['primitive_geometrique']
+export type CategorieErp = ElementScenario['categorie_erp']
+export type Catalogue = components['schemas']['CatalogueOut']
+export type TypeCatalogue = components['schemas']['TypeCatalogueOut']
+export type FluxScenario = components['schemas']['FluxOut']
+export type FluxCreate = components['schemas']['FluxCreate']
+export type FluxUpdate = components['schemas']['FluxUpdate']
+export type TypeFlux = components['schemas']['TypeFluxOut']
+export type SignalementScenario = components['schemas']['SignalementOut']
+export type Indicateurs = components['schemas']['IndicateursOut']
+export type Notation = components['schemas']['NotationOut']
+export type GuildeModele = components['schemas']['GuildeModeleOut']
+export type RendementSnapshot = components['schemas']['RendementSnapshotOut']
+export type CaptureTerrain = components['schemas']['GeometrieSnapshotOut']
+export type Ecart = components['schemas']['EcartOut']
+export type ExportErp = components['schemas']['ExportErpOut']
+export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
-export type EvaluationPreview = components['schemas']['EvaluationPreview']
 
 const BASE = '/api'
 
@@ -22,43 +37,81 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!response.ok) {
     const corps = await response.json().catch(() => null)
-    throw new Error(corps?.detail ?? `Erreur API ${response.status}`)
+    const detail = corps?.detail
+    throw new Error(
+      typeof detail === 'string' ? detail : (JSON.stringify(detail) ?? `Erreur API ${response.status}`),
+    )
   }
   if (response.status === 204) return undefined as T
   return response.json()
 }
 
+const post = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corps) })
+const put = (corps: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(corps) })
+
 export const api = {
   listerTerrains: () => request<Terrain[]>('/terrains'),
-  creerTerrain: (data: TerrainCreate) =>
-    request<Terrain>('/terrains', { method: 'POST', body: JSON.stringify(data) }),
+  creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
+  modifierTerrain: (terrainId: number, data: TerrainUpdate) =>
+    request<Terrain>(`/terrains/${terrainId}`, put(data)),
 
-  listerScenarios: (terrainId: number) =>
-    request<Scenario[]>(`/terrains/${terrainId}/scenarios`),
+  listerScenarios: (terrainId: number) => request<Scenario[]>(`/terrains/${terrainId}/scenarios`),
   creerScenario: (terrainId: number, nom: string) =>
-    request<Scenario>(`/terrains/${terrainId}/scenarios`, {
-      method: 'POST',
-      body: JSON.stringify({ nom }),
-    }),
-  obtenirScenario: (scenarioId: number) =>
-    request<ScenarioDetail>(`/scenarios/${scenarioId}`),
+    request<Scenario>(`/terrains/${terrainId}/scenarios`, post({ nom })),
+  obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),
+  dupliquerScenario: (scenarioId: number, nom: string) =>
+    request<Scenario>(`/scenarios/${scenarioId}/dupliquer`, post({ nom })),
+
+  obtenirCatalogue: () => request<Catalogue>('/catalogue'),
+  listerTypesFlux: () => request<TypeFlux[]>('/types-flux'),
+  rechercherGuildes: (zone: number | null) =>
+    request<GuildeModele[]>(`/referentiel/guildes${zone != null ? `?zone=${zone}` : ''}`),
 
   creerElement: (scenarioId: number, data: ElementCreate) =>
-    request<ElementScenario>(`/scenarios/${scenarioId}/elements`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+    request<ElementScenario>(`/scenarios/${scenarioId}/elements`, post(data)),
   modifierElement: (elementId: number, data: ElementUpdate) =>
-    request<ElementScenario>(`/elements/${elementId}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
+    request<ElementScenario>(`/elements/${elementId}`, put(data)),
   supprimerElement: (elementId: number) =>
     request<void>(`/elements/${elementId}`, { method: 'DELETE' }),
+  regrouperElements: (scenarioId: number, elementIds: number[], nom: string) =>
+    request<ElementScenario>(
+      `/scenarios/${scenarioId}/elements/regrouper`,
+      post({ element_ids: elementIds, nom }),
+    ),
+  ajouterCapture: (elementId: number, geometrie: Geometrie) =>
+    request<CaptureTerrain>(`/elements/${elementId}/captures-terrain`, post({ geometrie })),
+  obtenirEcart: (elementId: number) => request<Ecart>(`/elements/${elementId}/ecart`),
 
-  geocoder: (q: string) =>
-    request<ResultatGeocodage[]>(`/geocode?q=${encodeURIComponent(q)}`),
-  apercuEvaluation: (scenarioId: number) =>
-    request<EvaluationPreview>(`/scenarios/${scenarioId}/evaluation-preview`),
+  estimerRendement: (elementId: number, params: Record<string, unknown>) =>
+    request<RendementSnapshot>(`/elements/${elementId}/rendement/estimer`, post(params)),
+  rendementManuel: (elementId: number, valeur: number, unite = 'kg/an') =>
+    request<RendementSnapshot>(`/elements/${elementId}/rendement`, post({ valeur, unite })),
+  historiqueRendement: (elementId: number) =>
+    request<RendementSnapshot[]>(`/elements/${elementId}/rendement`),
+
+  creerFlux: (scenarioId: number, data: FluxCreate) =>
+    request<FluxScenario>(`/scenarios/${scenarioId}/flux`, post(data)),
+  modifierFlux: (fluxId: number, data: FluxUpdate) =>
+    request<FluxScenario>(`/flux/${fluxId}`, put(data)),
+  supprimerFlux: (fluxId: number) => request<void>(`/flux/${fluxId}`, { method: 'DELETE' }),
+
+  listerSignalements: (scenarioId: number) =>
+    request<SignalementScenario[]>(`/scenarios/${scenarioId}/signalements`),
+  resoudreSignalement: (signalementId: number, action: 'appliquer' | 'ignorer') =>
+    request<SignalementScenario>(`/signalements/${signalementId}/resoudre`, post({ action })),
+
+  indicateurs: (scenarioId: number, sequence: number) =>
+    request<Indicateurs>(`/scenarios/${scenarioId}/indicateurs`, post({ sequence })),
+  noterScenario: (scenarioId: number) =>
+    request<Notation>(`/scenarios/${scenarioId}/notation`, { method: 'POST' }),
+  listerNotations: (scenarioId: number) =>
+    request<Notation[]>(`/scenarios/${scenarioId}/notations`),
+
+  creerPointDeControle: (scenarioId: number) =>
+    request<PointDeControle>(`/scenarios/${scenarioId}/points-de-controle`, { method: 'POST' }),
+  exporterVersErp: (scenarioId: number) =>
+    request<ExportErp>(`/scenarios/${scenarioId}/export-erp`, { method: 'POST' }),
+
+  geocoder: (q: string) => request<ResultatGeocodage[]>(`/geocode?q=${encodeURIComponent(q)}`),
 }
