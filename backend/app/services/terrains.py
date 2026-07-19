@@ -1,3 +1,5 @@
+import math
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -5,9 +7,43 @@ from ..models import Terrain
 from ..schemas.terrain import TerrainCreate, TerrainUpdate
 from .erreurs import IntrouvableError
 
+TAILLE_CELLULE_DEFAUT = 0.4
+M_PAR_DEG_LAT = 110540.0  # mètres par degré de latitude (approx.)
+
+
+def gps_vers_grille(
+    contour_gps: list[tuple[float, float]], taille_cellule_m: float
+) -> tuple[float, float, list[list[float]]]:
+    """Convertit un polygone GPS en contour de grille (spec 3.2).
+
+    Projection locale équirectangulaire autour du centroïde (ancrage) : est ->
+    +x, nord -> -y. Le contour est ainsi centré sur l'ancrage (grille (0,0)).
+    Retourne (ancrage_lat, ancrage_lon, contour en cellules de grille).
+    """
+    lats = [p[0] for p in contour_gps]
+    lons = [p[1] for p in contour_gps]
+    lat0 = sum(lats) / len(lats)
+    lon0 = sum(lons) / len(lons)
+    m_par_deg_lon = 111320.0 * math.cos(math.radians(lat0))
+    contour = []
+    for lat, lon in contour_gps:
+        est_m = (lon - lon0) * m_par_deg_lon
+        nord_m = (lat - lat0) * M_PAR_DEG_LAT
+        contour.append([round(est_m / taille_cellule_m, 2), round(-nord_m / taille_cellule_m, 2)])
+    return lat0, lon0, contour
+
 
 def creer_terrain(session: Session, data: TerrainCreate) -> Terrain:
-    terrain = Terrain(nom=data.nom, ancrage_lat=data.ancrage_lat, ancrage_lon=data.ancrage_lon)
+    contour = None
+    if data.contour_gps:
+        ancrage_lat, ancrage_lon, contour = gps_vers_grille(
+            data.contour_gps, TAILLE_CELLULE_DEFAUT
+        )
+    else:
+        ancrage_lat, ancrage_lon = data.ancrage_lat, data.ancrage_lon
+    terrain = Terrain(
+        nom=data.nom, ancrage_lat=ancrage_lat, ancrage_lon=ancrage_lon, contour=contour
+    )
     session.add(terrain)
     session.flush()
     return terrain

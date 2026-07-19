@@ -3470,23 +3470,59 @@
             "title": "Nom"
           },
           "ancrage_lat": {
-            "type": "number",
-            "maximum": 90.0,
-            "minimum": -90.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ancrage Lat"
           },
           "ancrage_lon": {
-            "type": "number",
-            "maximum": 180.0,
-            "minimum": -180.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ancrage Lon"
+          },
+          "contour_gps": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contour Gps"
           }
         },
         "type": "object",
         "required": [
-          "nom",
-          "ancrage_lat",
-          "ancrage_lon"
+          "nom"
         ],
         "title": "TerrainCreate"
       },
@@ -3515,6 +3551,30 @@
           "rotation_deg": {
             "type": "number",
             "title": "Rotation Deg"
+          },
+          "contour": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contour"
           }
         },
         "type": "object",
@@ -3524,7 +3584,8 @@
           "ancrage_lat",
           "ancrage_lon",
           "taille_cellule_m",
-          "rotation_deg"
+          "rotation_deg",
+          "contour"
         ],
         "title": "TerrainOut"
       },

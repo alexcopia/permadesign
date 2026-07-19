@@ -1044,9 +1044,14 @@ export interface components {
             /** Nom */
             nom: string;
             /** Ancrage Lat */
-            ancrage_lat: number;
+            ancrage_lat?: number | null;
             /** Ancrage Lon */
-            ancrage_lon: number;
+            ancrage_lon?: number | null;
+            /** Contour Gps */
+            contour_gps?: [
+                number,
+                number
+            ][] | null;
         };
         /** TerrainOut */
         TerrainOut: {
@@ -1062,6 +1067,11 @@ export interface components {
             taille_cellule_m: number;
             /** Rotation Deg */
             rotation_deg: number;
+            /** Contour */
+            contour: [
+                number,
+                number
+            ][] | null;
         };
         /** TerrainUpdate */
         TerrainUpdate: {

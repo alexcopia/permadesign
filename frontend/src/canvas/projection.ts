@@ -55,6 +55,34 @@ export function zoomerVersPoint(camera: Camera, pointEcran: Point2D, facteur: nu
   }
 }
 
+// Direction à l'écran (vecteur, translation ignorée) d'un vecteur du monde,
+// selon la caméra. Sert à orienter la boussole : l'angle du résultat donne la
+// direction du nord projetée dans la vue isométrique (et sa rotation).
+export function directionEcran(vecteurMonde: Point2D, camera: Camera): Point2D {
+  const origine = mondeVersEcran({ x: 0, y: 0 }, camera)
+  const extremite = mondeVersEcran(vecteurMonde, camera)
+  return { x: extremite.x - origine.x, y: extremite.y - origine.y }
+}
+
+// Caméra (rotation nulle) qui cadre l'ensemble des points du monde dans une
+// zone de `largeur`×`hauteur` pixels, avec une marge.
+export function cadrer(pointsMonde: Point2D[], largeur: number, hauteur: number): Camera {
+  const base: Camera = { panX: 0, panY: 0, zoom: 1, rotation: 0 }
+  const ecran = pointsMonde.map((p) => mondeVersEcran(p, base))
+  const xs = ecran.map((p) => p.x)
+  const ys = ecran.map((p) => p.y)
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const bw = Math.max(1, maxX - minX)
+  const bh = Math.max(1, maxY - minY)
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, 0.85 * Math.min(largeur / bw, hauteur / bh)))
+  const cx = (minX + maxX) / 2
+  const cy = (minY + maxY) / 2
+  return { zoom, rotation: 0, panX: largeur / 2 - cx * zoom, panY: hauteur / 2 - cy * zoom }
+}
+
 // Rotation qui garde fixe le point du monde situé sous le pivot écran.
 export function tournerAutourPoint(
   camera: Camera,

@@ -229,7 +229,14 @@ def seed_si_vide(session: Session) -> None:
         session.commit()
         return
 
-    terrain = Terrain(nom="Tiers-lieu de Segré (démo)", ancrage_lat=47.6866, ancrage_lon=-0.8724)
+    terrain = Terrain(
+        nom="Tiers-lieu de Segré (démo)",
+        ancrage_lat=47.6866,
+        ancrage_lon=-0.8724,
+        # Parcelle non carrée (contour en cellules de grille) enveloppant les
+        # éléments de démonstration.
+        contour=[[-3, -3], [26, -2], [28, 11], [16, 24], [-4, 19]],
+    )
     session.add(terrain)
     session.flush()
 

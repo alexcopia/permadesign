@@ -680,3 +680,54 @@ h3 {
   display: flex;
   gap: 0.4rem;
 }
+
+.mode-terrain {
+  margin-bottom: 0.6rem;
+}
+
+.mode-terrain button {
+  flex: 1;
+}
+
+.parcelle-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+/* Échelle du canvas : carré de référence (taille d'une cellule) + label. */
+.echelle-carre {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.echelle-carre svg {
+  display: block;
+  overflow: visible;
+}
+
+.echelle-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #3a372f;
+  text-shadow: 0 0 3px #f6f3ec, 0 0 3px #f6f3ec, 0 0 3px #f6f3ec;
+}
+
+/* Boussole du canvas : direction du nord (HUD haut-droite). */
+.boussole-nord {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  pointer-events: none;
+}
+
+.boussole-nord svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(58, 55, 47, 0.25));
+}

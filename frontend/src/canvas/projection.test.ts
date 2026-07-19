@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  cadrer,
   type Camera,
+  DEMI_HAUTEUR_TUILE,
+  DEMI_LARGEUR_TUILE,
+  directionEcran,
   ecranVersMonde,
   mondeVersEcran,
   tournerAutourPoint,
@@ -65,5 +69,46 @@ describe('projection isométrique', () => {
     const loin = mondeVersEcran({ x: mondeAvant.x + 5, y: mondeAvant.y }, CAMERA_NON_TRIVIALE)
     const loinApres = mondeVersEcran({ x: mondeAvant.x + 5, y: mondeAvant.y }, apresRotation)
     expect(Math.hypot(loinApres.x - loin.x, loinApres.y - loin.y)).toBeGreaterThan(1)
+  })
+
+  it('cadre une emprise au centre du viewport sans la déborder', () => {
+    const largeur = 800
+    const hauteur = 600
+    const parcelle = [
+      { x: -3, y: -3 },
+      { x: 26, y: -2 },
+      { x: 28, y: 11 },
+      { x: 16, y: 24 },
+      { x: -4, y: 19 },
+    ]
+    const cam = cadrer(parcelle, largeur, hauteur)
+    const ecran = parcelle.map((p) => mondeVersEcran(p, cam))
+    // Tous les sommets restent dans le viewport.
+    for (const p of ecran) {
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(largeur)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(hauteur)
+    }
+    // Le centre de l'emprise projetée tombe au centre du viewport.
+    const xs = ecran.map((p) => p.x)
+    const ys = ecran.map((p) => p.y)
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(largeur / 2, 6)
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(hauteur / 2, 6)
+  })
+
+  it('la direction du nord à l’écran est cohérente et suit rotation/zoom', () => {
+    const nord = { x: 0, y: -1 } // convention : nord = -y en coordonnées du monde
+    const angle = (cam: Camera) => {
+      const d = directionEcran(nord, cam)
+      return Math.atan2(d.y, d.x)
+    }
+    const a0 = angle(CAMERA_REPOS)
+    // Vue au repos : (0,-1) projeté en iso donne (DEMI_LARGEUR, -DEMI_HAUTEUR).
+    expect(a0).toBeCloseTo(Math.atan2(-DEMI_HAUTEUR_TUILE, DEMI_LARGEUR_TUILE), 6)
+    // Indépendant du zoom (même angle).
+    expect(angle({ ...CAMERA_REPOS, zoom: 3 })).toBeCloseTo(a0, 6)
+    // La rotation de la vue change la direction affichée du nord.
+    expect(Math.abs(angle({ ...CAMERA_REPOS, rotation: 0.5 }) - a0)).toBeGreaterThan(0.1)
   })
 })

@@ -36,7 +36,6 @@ export function ScenarioPage() {
   const setSelection = useUIStore((s) => s.setSelection)
   const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
-  const resetCamera = useUIStore((s) => s.resetCamera)
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const panneau = useUIStore((s) => s.panneau)
   const setPanneau = useUIStore((s) => s.setPanneau)
@@ -49,12 +48,12 @@ export function ScenarioPage() {
   const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
 
   useEffect(() => {
+    // Le cadrage caméra sur l'emprise du terrain est géré par IsoCanvas.
     setSelection([])
     setSelectionFlux(null)
     desarmerOutil()
-    resetCamera()
     setModeFlux(false)
-  }, [id, setSelection, setSelectionFlux, desarmerOutil, resetCamera, setModeFlux])
+  }, [id, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
   // La sélection d'un élément ou d'un flux ramène le panneau adapté.
   useEffect(() => {

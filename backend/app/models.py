@@ -22,6 +22,9 @@ class Terrain(Base):
     taille_cellule_m: Mapped[float] = mapped_column(Float, default=0.4)
     # Rotation grille -> nord géographique, en degrés (transformation grille/GPS).
     rotation_deg: Mapped[float] = mapped_column(Float, default=0.0)
+    # Contour de la parcelle en coordonnées de grille (list de [x, y]), issu du
+    # polygone tracé sur la carte. Null = terrain sans emprise (grille carrée).
+    contour: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
     scenarios: Mapped[list["Scenario"]] = relationship(
         back_populates="terrain", cascade="all, delete-orphan"

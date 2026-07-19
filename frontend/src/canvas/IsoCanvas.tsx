@@ -53,6 +53,7 @@ import {
 import { COULEUR_FLUX, COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, couleurZonePermacole, iconeDuType } from './iconRegistry'
 import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import {
+  cadrer,
   type Camera,
   ecranVersMonde,
   mondeVersEcran,
@@ -61,6 +62,8 @@ import {
   zoomerVersPoint,
 } from './projection'
 import { accrocher } from './snapping'
+import { BoussoleNord } from './BoussoleNord'
+import { EchelleCarre } from './EchelleCarre'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 
 extend({ Container, Graphics, Text })
@@ -118,12 +121,28 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const setFluxSource = useUIStore((s) => s.setFluxSource)
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
+  const unites = useUIStore((s) => s.unites)
 
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
   const supprimerElement = useSupprimerElement(scenario.id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
+
+  // Emprise du terrain : contour de parcelle (coordonnées de grille) ou, à
+  // défaut, un carré fixe. Sert au dessin du sol/grille et au cadrage caméra.
+  const contourGrille =
+    terrain?.contour && terrain.contour.length >= 3
+      ? (terrain.contour as [number, number][])
+      : null
+  const emprise = contourGrille
+    ? {
+        minX: Math.min(...contourGrille.map((p) => p[0])),
+        maxX: Math.max(...contourGrille.map((p) => p[0])),
+        minY: Math.min(...contourGrille.map((p) => p[1])),
+        maxY: Math.max(...contourGrille.map((p) => p[1])),
+      }
+    : { minX: 0, maxX: TAILLE_GRILLE, minY: 0, maxY: TAILLE_GRILLE }
 
   const [curseurMonde, setCurseurMonde] = useState<Point2D | null>(null)
   const [rectangleSelection, setRectangleSelection] = useState<{ a: Point2D; b: Point2D } | null>(null)
@@ -139,6 +158,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     Boolean(typesParSlug.get(e.type_catalogue)?.cultivable)
 
   const palier = palierPourZoom(camera.zoom)
+  // Pas de la grille visible, en cellules par rectangle dessiné (0 = pas de
+  // grille au palier le plus éloigné). Partagé par le rendu et l'échelle.
+  const pasGrille = palier === 1 ? 1 : palier === 2 ? 2 : palier === 3 ? 6 : 0
   const vueTerrain = vueGeometrie === 'terrain'
   // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur l'esquisse).
   const peutEditer = editionPossible(palier) && !vueTerrain
@@ -622,29 +644,79 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     (g: Graphics) => {
       g.clear()
       const coin = (x: number, y: number) => mondeVersEcran({ x, y }, camera)
-      const c = [coin(0, 0), coin(TAILLE_GRILLE, 0), coin(TAILLE_GRILLE, TAILLE_GRILLE), coin(0, TAILLE_GRILLE)]
-      g.moveTo(c[0].x, c[0].y)
-      for (const p of c.slice(1)) g.lineTo(p.x, p.y)
+      const { minX, maxX, minY, maxY } = emprise
+
+      // Sol : polygone de la parcelle, ou rectangle d'emprise par défaut.
+      const solMonde = contourGrille ?? [
+        [minX, minY],
+        [maxX, minY],
+        [maxX, maxY],
+        [minX, maxY],
+      ]
+      const solEcran = solMonde.map(([x, y]) => coin(x, y))
+      g.moveTo(solEcran[0].x, solEcran[0].y)
+      for (const p of solEcran.slice(1)) g.lineTo(p.x, p.y)
       g.closePath()
       g.fill(COULEUR_SOL)
-      // Grille visuelle dégradée au dézoom (distincte de la grille d'accrochage).
-      const pas = palier === 1 ? 1 : palier === 2 ? 2 : palier === 3 ? 6 : 0
+
+      // Grille visuelle sur l'emprise, densité dégradée au dézoom (distincte de
+      // la grille d'accrochage). Bornée pour éviter un excès de lignes.
+      const pas = pasGrille
       if (pas > 0) {
-        for (let i = 0; i <= TAILLE_GRILLE; i += pas) {
-          const a = coin(i, 0)
-          const b = coin(i, TAILLE_GRILLE)
-          g.moveTo(a.x, a.y)
-          g.lineTo(b.x, b.y)
-          const d1 = coin(0, i)
-          const d2 = coin(TAILLE_GRILLE, i)
-          g.moveTo(d1.x, d1.y)
-          g.lineTo(d2.x, d2.y)
+        const x0 = Math.ceil(minX)
+        const x1 = Math.floor(maxX)
+        const y0 = Math.ceil(minY)
+        const y1 = Math.floor(maxY)
+        if ((x1 - x0) / pas <= 400 && (y1 - y0) / pas <= 400) {
+          for (let i = x0; i <= x1; i += pas) {
+            const a = coin(i, minY)
+            const b = coin(i, maxY)
+            g.moveTo(a.x, a.y)
+            g.lineTo(b.x, b.y)
+          }
+          for (let j = y0; j <= y1; j += pas) {
+            const a = coin(minX, j)
+            const b = coin(maxX, j)
+            g.moveTo(a.x, a.y)
+            g.lineTo(b.x, b.y)
+          }
+          g.stroke({ width: 1, color: COULEUR_GRILLE })
         }
-        g.stroke({ width: 1, color: COULEUR_GRILLE })
+      }
+
+      // Contour de la parcelle en trait marqué.
+      if (contourGrille) {
+        g.moveTo(solEcran[0].x, solEcran[0].y)
+        for (const p of solEcran.slice(1)) g.lineTo(p.x, p.y)
+        g.closePath()
+        g.stroke({ width: 2, color: couleurZonePermacole(6) })
       }
     },
-    [camera, palier],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [camera, palier, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY],
   )
+
+  // Cadre la caméra sur l'emprise du terrain, une fois par scénario (et à
+  // nouveau quand le contour devient disponible).
+  const cleCadrageRef = useRef<string>('')
+  useEffect(() => {
+    const wrapper = wrapperRef.current
+    if (!wrapper) return
+    const cle = `${scenario.id}:${contourGrille ? 'parcelle' : 'defaut'}`
+    if (cleCadrageRef.current === cle) return
+    const largeur = wrapper.clientWidth
+    const hauteur = wrapper.clientHeight
+    if (!largeur || !hauteur) return
+    const pts = (contourGrille ?? [
+      [emprise.minX, emprise.minY],
+      [emprise.maxX, emprise.minY],
+      [emprise.maxX, emprise.maxY],
+      [emprise.minX, emprise.maxY],
+    ]).map(([x, y]) => ({ x, y }))
+    setCamera(cadrer(pts, largeur, hauteur))
+    cleCadrageRef.current = cle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
 
   const drawZones = useCallback(
     (g: Graphics) => {
@@ -967,6 +1039,15 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             : 'Cliquez l’élément destination'}
         </div>
       )}
+      {pasGrille > 0 && (
+        <EchelleCarre
+          zoom={camera.zoom}
+          pas={pasGrille}
+          tailleCelluleM={tailleCelluleM}
+          unites={unites}
+        />
+      )}
+      <BoussoleNord camera={camera} rotationTerrainDeg={terrain?.rotation_deg ?? 0} />
     </div>
   )
 }

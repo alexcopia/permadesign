@@ -1,10 +1,19 @@
 import 'leaflet/dist/leaflet.css'
 
 import { useEffect, useState } from 'react'
-import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import {
+  CircleMarker,
+  MapContainer,
+  Polygon,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
 
-import { api, type ResultatGeocodage } from '../api/client'
+import { api, type ResultatGeocodage, type TerrainCreate } from '../api/client'
 import { useCreerTerrain } from '../api/hooks'
+
+type Mode = 'point' | 'parcelle'
 
 interface PositionCible {
   lat: number
@@ -31,8 +40,11 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
   const creerTerrain = useCreerTerrain()
 
   const [nom, setNom] = useState('')
+  const [mode, setMode] = useState<Mode>('parcelle')
   const [latStr, setLatStr] = useState('')
   const [lonStr, setLonStr] = useState('')
+  // Sommets de la parcelle en GPS [lat, lon].
+  const [sommets, setSommets] = useState<[number, number][]>([])
   const [cible, setCible] = useState<PositionCible | null>(null)
   const [recherche, setRecherche] = useState('')
   const [resultats, setResultats] = useState<ResultatGeocodage[] | null>(null)
@@ -41,14 +53,23 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
 
   const lat = Number.parseFloat(latStr)
   const lon = Number.parseFloat(lonStr)
-  const positionValide =
+  const pointValide =
     Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+  const parcelleValide = sommets.length >= 3
 
-  const definirPosition = (nouvelleLat: number, nouvelleLon: number, recentrer: boolean) => {
+  const definirPoint = (nouvelleLat: number, nouvelleLon: number, recentrer: boolean) => {
     setLatStr(nouvelleLat.toFixed(6))
     setLonStr(nouvelleLon.toFixed(6))
     if (recentrer) {
       setCible((c) => ({ lat: nouvelleLat, lon: nouvelleLon, cle: (c?.cle ?? 0) + 1 }))
+    }
+  }
+
+  const clicCarte = (clicLat: number, clicLon: number) => {
+    if (mode === 'point') {
+      definirPoint(clicLat, clicLon, false)
+    } else {
+      setSommets((s) => [...s, [clicLat, clicLon]])
     }
   }
 
@@ -66,15 +87,21 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
   }
 
   const creer = () => {
-    if (!nom.trim() || !positionValide) return
-    creerTerrain.mutate(
-      { nom: nom.trim(), ancrage_lat: lat, ancrage_lon: lon },
-      {
-        onSuccess: onClose,
-        onError: (e) => setErreur(e instanceof Error ? e.message : 'Erreur de création'),
-      },
-    )
+    if (!nom.trim()) return
+    const data: TerrainCreate =
+      mode === 'parcelle'
+        ? { nom: nom.trim(), contour_gps: sommets }
+        : { nom: nom.trim(), ancrage_lat: lat, ancrage_lon: lon }
+    creerTerrain.mutate(data, {
+      onSuccess: onClose,
+      onError: (e) => setErreur(e instanceof Error ? e.message : 'Erreur de création'),
+    })
   }
+
+  const peutCreer =
+    Boolean(nom.trim()) &&
+    (mode === 'parcelle' ? parcelleValide : pointValide) &&
+    !creerTerrain.isPending
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -85,6 +112,23 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
           Nom du terrain
           <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Mon terrain" />
         </label>
+
+        <div className="bascule mode-terrain">
+          <button
+            type="button"
+            className={mode === 'parcelle' ? 'actif' : ''}
+            onClick={() => setMode('parcelle')}
+          >
+            Tracer la parcelle
+          </button>
+          <button
+            type="button"
+            className={mode === 'point' ? 'actif' : ''}
+            onClick={() => setMode('point')}
+          >
+            Point d'ancrage
+          </button>
+        </div>
 
         <div className="geocode-row">
           <input
@@ -110,7 +154,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => {
-                    definirPosition(r.lat, r.lon, true)
+                    definirPoint(r.lat, r.lon, true)
                     setResultats(null)
                   }}
                 >
@@ -121,42 +165,85 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
           </ul>
         )}
 
+        <p className="hint">
+          {mode === 'parcelle'
+            ? `Cliquez sur la carte pour poser les sommets de la parcelle (${sommets.length} posé${
+                sommets.length > 1 ? 's' : ''
+              }, 3 minimum). La grille du terrain épousera cette forme.`
+            : 'Cliquez sur la carte, saisissez des coordonnées, ou recherchez un lieu.'}
+        </p>
+
         <MapContainer center={[46.6, 2.4]} zoom={5} className="map-picker">
           <TileLayer
             attribution='&copy; les contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <ClicCarte onClic={(clicLat, clicLon) => definirPosition(clicLat, clicLon, false)} />
+          <ClicCarte onClic={clicCarte} />
           <RecentrerCarte cible={cible} />
-          {positionValide && (
+          {mode === 'point' && pointValide && (
             <CircleMarker
               center={[lat, lon]}
               radius={8}
               pathOptions={{ color: '#3c5c36', fillColor: '#5d8a54', fillOpacity: 0.9 }}
             />
           )}
+          {mode === 'parcelle' && sommets.length > 0 && (
+            <>
+              <Polygon
+                positions={sommets}
+                pathOptions={{ color: '#3c5c36', fillColor: '#5d8a54', fillOpacity: 0.35 }}
+              />
+              {sommets.map((s, i) => (
+                <CircleMarker
+                  key={i}
+                  center={s}
+                  radius={5}
+                  pathOptions={{ color: '#3c5c36', fillColor: '#fdfbf5', fillOpacity: 1 }}
+                />
+              ))}
+            </>
+          )}
         </MapContainer>
 
-        <div className="coord-row">
-          <label>
-            Latitude
-            <input
-              value={latStr}
-              onChange={(e) => setLatStr(e.target.value)}
-              onBlur={() => positionValide && definirPosition(lat, lon, true)}
-              placeholder="47.6866"
-            />
-          </label>
-          <label>
-            Longitude
-            <input
-              value={lonStr}
-              onChange={(e) => setLonStr(e.target.value)}
-              onBlur={() => positionValide && definirPosition(lat, lon, true)}
-              placeholder="-0.8724"
-            />
-          </label>
-        </div>
+        {mode === 'parcelle' ? (
+          <div className="parcelle-actions">
+            <button
+              type="button"
+              onClick={() => setSommets((s) => s.slice(0, -1))}
+              disabled={sommets.length === 0}
+            >
+              Annuler le dernier point
+            </button>
+            <button
+              type="button"
+              onClick={() => setSommets([])}
+              disabled={sommets.length === 0}
+            >
+              Effacer le tracé
+            </button>
+          </div>
+        ) : (
+          <div className="coord-row">
+            <label>
+              Latitude
+              <input
+                value={latStr}
+                onChange={(e) => setLatStr(e.target.value)}
+                onBlur={() => pointValide && definirPoint(lat, lon, true)}
+                placeholder="47.6866"
+              />
+            </label>
+            <label>
+              Longitude
+              <input
+                value={lonStr}
+                onChange={(e) => setLonStr(e.target.value)}
+                onBlur={() => pointValide && definirPoint(lat, lon, true)}
+                placeholder="-0.8724"
+              />
+            </label>
+          </div>
+        )}
 
         {erreur && <p className="erreur">{erreur}</p>}
 
@@ -164,12 +251,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose}>
             Annuler
           </button>
-          <button
-            type="button"
-            className="primaire"
-            onClick={creer}
-            disabled={!nom.trim() || !positionValide || creerTerrain.isPending}
-          >
+          <button type="button" className="primaire" onClick={creer} disabled={!peutCreer}>
             Créer le terrain
           </button>
         </div>
