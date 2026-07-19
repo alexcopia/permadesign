@@ -61,6 +61,7 @@ import {
   zoomerVersPoint,
 } from './projection'
 import { accrocher } from './snapping'
+import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 
 extend({ Container, Graphics, Text })
 
@@ -232,12 +233,47 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     useUIStore.getState().desarmerOutil()
   }, [creerElement])
 
+  // Copie la sélection courante dans le presse-papier (snapshots de propriétés).
+  const copierSelection = useCallback(() => {
+    const ids = useUIStore.getState().selectionIds
+    const aCopier = scenario.elements.filter((e) => ids.includes(e.id))
+    if (aCopier.length > 0) useUIStore.getState().copier(aCopier)
+  }, [scenario.elements])
+
+  // Colle le presse-papier : un nouvel élément indépendant par copie, décalé
+  // progressivement à chaque collage pour ne pas empiler les copies.
+  const collerPressePapier = useCallback(async () => {
+    const { pressePapier, nbCollages } = useUIStore.getState()
+    if (pressePapier.length === 0) return
+    const decalage = DECALAGE_COPIE * (nbCollages + 1)
+    const nouveauxIds: number[] = []
+    for (const src of pressePapier) {
+      const cree = await creerElement.mutateAsync(proprietesCopie(src, decalage, decalage))
+      nouveauxIds.push(cree.id)
+    }
+    useUIStore.getState().enregistrerCollage()
+    setSelection(nouveauxIds)
+  }, [creerElement, setSelection])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       altRef.current = e.altKey
       setMajEnfoncee(e.shiftKey)
       const cible = document.activeElement
       if (cible instanceof HTMLInputElement || cible instanceof HTMLTextAreaElement) return
+      if (e.ctrlKey || e.metaKey) {
+        const touche = e.key.toLowerCase()
+        if (touche === 'c') {
+          copierSelection()
+          e.preventDefault()
+          return
+        }
+        if (touche === 'v') {
+          if (peutEditer) collerPressePapier()
+          e.preventDefault()
+          return
+        }
+      }
       if (e.key === 'Enter') terminerTrace()
       if (e.key === 'Escape') {
         desarmerOutil()
@@ -260,7 +296,17 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [terminerTrace, desarmerOutil, setSelection, setSelectionFlux, setModeFlux, supprimerElement, peutEditer])
+  }, [
+    terminerTrace,
+    desarmerOutil,
+    setSelection,
+    setSelectionFlux,
+    setModeFlux,
+    supprimerElement,
+    peutEditer,
+    copierSelection,
+    collerPressePapier,
+  ])
 
   const poserClic = (mondeBrut: Point2D, terminer = false) => {
     if (!outilArme) return

@@ -9,6 +9,7 @@ import {
   type ScenarioDetail,
 } from '../api/client'
 import {
+  useCreerElement,
   useGuildesModeles,
   useModifierElement,
   useSupprimerElement,
@@ -16,9 +17,18 @@ import {
 } from '../api/hooks'
 import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
 import { useUIStore } from '../state/uiStore'
+import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 const CATEGORIES_ERP: CategorieErp[] = ['GLD', 'WRK', 'CMP', 'ELT', 'GNR']
+
+const LIBELLES_ERP: Record<CategorieErp, string> = {
+  GNR: 'Générique (GNR)',
+  GLD: 'Guilde (GLD)',
+  WRK: 'Bâti (WRK)',
+  CMP: 'Préexistant (CMP)',
+  ELT: 'Composite (ELT)',
+}
 
 interface ChampAttribut {
   cle: string
@@ -148,7 +158,16 @@ function DetailElement({
   const unites = useUIStore((s) => s.unites)
   const modifier = useModifierElement(scenario.id)
   const supprimer = useSupprimerElement(scenario.id)
+  const creer = useCreerElement(scenario.id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
+
+  const dupliquer = async () => {
+    // Copie indépendante et immédiate, décalée et sélectionnée.
+    const cree = await creer.mutateAsync(
+      proprietesCopie(element, DECALAGE_COPIE, DECALAGE_COPIE),
+    )
+    setSelection([cree.id])
+  }
   const queryClient = useQueryClient()
 
   const type = catalogue.types.find((t) => t.slug === element.type_catalogue)
@@ -344,8 +363,8 @@ function DetailElement({
         >
           {CATEGORIES_ERP.map((c) => (
             <option key={c} value={c}>
-              {c}
-              {c === type?.categorie_erp_defaut ? ' (défaut)' : ''}
+              {LIBELLES_ERP[c]}
+              {c === type?.categorie_erp_defaut ? ' — défaut' : ''}
             </option>
           ))}
         </select>
@@ -409,6 +428,13 @@ function DetailElement({
         Simuler une capture terrain (mock PermaGuild)
       </button>
 
+      <h3>Actions</h3>
+      <button type="button" onClick={dupliquer} disabled={creer.isPending}>
+        Dupliquer
+      </button>
+      <p className="hint">
+        Ou Ctrl+C / Ctrl+V pour copier-coller la sélection (copies indépendantes).
+      </p>
       <button
         type="button"
         className="danger"

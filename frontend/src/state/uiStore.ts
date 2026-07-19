@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import type { PrimitiveGeometrique } from '../api/client'
+import type { ElementScenario, PrimitiveGeometrique } from '../api/client'
 import type { Camera } from '../canvas/projection'
 
 // État local/UI uniquement — l'état serveur reste dans React Query.
@@ -30,6 +30,13 @@ interface UIState {
   selectionIds: number[]
   setSelection: (ids: number[]) => void
   toggleSelection: (id: number) => void
+
+  // Presse-papier d'éléments : snapshots de propriétés, sans lien vers l'original.
+  // Chaque collage crée un nouvel objet indépendant, décalé progressivement.
+  pressePapier: ElementScenario[]
+  nbCollages: number
+  copier: (elements: ElementScenario[]) => void
+  enregistrerCollage: () => void
 
   selectionFluxId: number | null
   setSelectionFlux: (id: number | null) => void
@@ -85,6 +92,11 @@ export const useUIStore = create<UIState>((set) => ({
 
   selectionFluxId: null,
   setSelectionFlux: (id) => set({ selectionFluxId: id, selectionIds: id !== null ? [] : [] }),
+
+  pressePapier: [],
+  nbCollages: 0,
+  copier: (elements) => set({ pressePapier: elements, nbCollages: 0 }),
+  enregistrerCollage: () => set((s) => ({ nbCollages: s.nbCollages + 1 })),
 
   modeFlux: false,
   fluxSourceId: null,
