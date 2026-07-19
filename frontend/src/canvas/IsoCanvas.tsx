@@ -65,6 +65,7 @@ import { accrocher } from './snapping'
 import { BoussoleNord } from './BoussoleNord'
 import { EchelleCarre } from './EchelleCarre'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
+import { formatterGps, grilleVersGps } from '../utils/geo'
 
 extend({ Container, Graphics, Text })
 
@@ -149,6 +150,15 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(null)
   const [majEnfoncee, setMajEnfoncee] = useState(false)
   const altRef = useRef(false)
+  // Coordonnées GPS du dernier clic (HUD) et repère « + » posé en terrain vide.
+  const [coordsGps, setCoordsGps] = useState<{ lat: number; lon: number } | null>(null)
+  const [marqueurMonde, setMarqueurMonde] = useState<Point2D | null>(null)
+
+  // Réinitialise le HUD/repère au changement de scénario.
+  useEffect(() => {
+    setCoordsGps(null)
+    setMarqueurMonde(null)
+  }, [scenario.id])
 
   // --- Préparation des données -------------------------------------------
 
@@ -429,6 +439,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
 
+    // Coordonnées GPS approximatives du point cliqué (HUD), à chaque clic.
+    if (terrain) setCoordsGps(grilleVersGps(monde, terrain))
+
     if (e.shiftKey) {
       interactionRef.current = { mode: 'rotation', ecranDepart: ecran, cameraDepart: camera }
       return
@@ -484,9 +497,11 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       }
     }
 
-    // 2. Éléments (avant), puis flux, puis zones (dessous).
+    // 2. Éléments (avant), puis flux, puis zones (dessous). Un clic qui
+    // sélectionne quelque chose retire le repère « + ».
     const cible = elementSousCurseur(elementsTries, monde, ecran, camera)
     if (cible) {
+      setMarqueurMonde(null)
       if (ctrl) {
         toggleSelection(cible.id)
         return
@@ -505,12 +520,14 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
 
     const fluxTouche = fluxSousCurseur(tracesFlux, ecran)
     if (fluxTouche) {
+      setMarqueurMonde(null)
       setSelectionFlux(fluxTouche.id)
       return
     }
 
     const zoneTouchee = elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
     if (zoneTouchee) {
+      setMarqueurMonde(null)
       if (ctrl) {
         toggleSelection(zoneTouchee.id)
         return
@@ -527,7 +544,8 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       return
     }
 
-    // 3. Fond : rectangle de sélection (Ctrl) ou pan.
+    // 3. Fond : rectangle de sélection (Ctrl) ou pan. Aucun élément sélectionné :
+    // on matérialise l'emplacement cliqué par un repère « + » discret.
     setSelection([])
     setSelectionFlux(null)
     if (ctrl) {
@@ -535,6 +553,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       setRectangleSelection({ a: ecran, b: ecran })
       return
     }
+    setMarqueurMonde(monde)
     interactionRef.current = { mode: 'pan', ecranDepart: ecran, cameraDepart: camera }
   }
 
@@ -925,6 +944,22 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     [rectangleSelection],
   )
 
+  // Repère « + » discret sur le point cliqué en terrain vide (suit pan/zoom).
+  const drawMarqueur = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (!marqueurMonde) return
+      const p = mondeVersEcran(marqueurMonde, camera)
+      const r = 7
+      g.moveTo(p.x - r, p.y)
+      g.lineTo(p.x + r, p.y)
+      g.moveTo(p.x, p.y - r)
+      g.lineTo(p.x, p.y + r)
+      g.stroke({ width: 1.5, color: COULEUR_SELECTION, alpha: 0.7 })
+    },
+    [marqueurMonde, camera],
+  )
+
   // Étiquette de mesure temps réel (pose et édition par poignée).
   let etiquetteMesure: { texte: string; x: number; y: number } | null = null
   if (outilArme && curseurMonde) {
@@ -1015,6 +1050,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           <pixiGraphics draw={drawPoignees} eventMode="none" />
           <pixiGraphics draw={drawApercu} eventMode="none" />
           <pixiGraphics draw={drawRectangle} eventMode="none" />
+          <pixiGraphics draw={drawMarqueur} eventMode="none" />
           {etiquetteMesure &&
             createElement('pixiText', {
               text: etiquetteMesure.texte,
@@ -1048,6 +1084,11 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         />
       )}
       <BoussoleNord camera={camera} rotationTerrainDeg={terrain?.rotation_deg ?? 0} />
+      {coordsGps && (
+        <div className="coords-gps" title="Coordonnées GPS approximatives du dernier clic">
+          <span className="coords-gps-icone">⌖</span> {formatterGps(coordsGps)}
+        </div>
+      )}
     </div>
   )
 }
