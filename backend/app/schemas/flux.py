@@ -43,6 +43,7 @@ class FluxUpdate(BaseModel):
     frequence_periode: Periode | None = None
     temps_travail_valeur: float | None = None
     temps_travail_periode: Periode | None = None
+    visible: bool | None = None
 
 
 class FluxOut(BaseModel):
@@ -61,6 +62,7 @@ class FluxOut(BaseModel):
     frequence_periode: Periode | None
     temps_travail_valeur: float | None
     temps_travail_periode: Periode | None
+    visible: bool
     # Toujours calculée, jamais saisie (spec 7.1) — unités de grille.
     distance: float | None = None
     distance_m: float | None = None

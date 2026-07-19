@@ -7,7 +7,14 @@ import {
   Rectangle,
   Text,
 } from 'pixi.js'
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  createElement,
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type {
   Catalogue,
@@ -17,7 +24,14 @@ import type {
   SignalementScenario,
   TypeCatalogue,
 } from '../api/client'
-import { useCreerElement, useModifierElement, useSupprimerElement, useTerrain } from '../api/hooks'
+import {
+  useAjouterElementPerspective,
+  useCreerElement,
+  useModifierElement,
+  useRetirerElementPerspective,
+  useSupprimerElement,
+  useTerrain,
+} from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 import { trierParProfondeur } from './depthSort'
 import {
@@ -49,6 +63,7 @@ import {
   type Poignee,
   poigneesPour,
   poigneeSousCurseur,
+  pointDansPolygone,
 } from './hitTest'
 import { COULEUR_FLUX, COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, couleurZonePermacole, iconeDuType } from './iconRegistry'
 import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
@@ -64,6 +79,7 @@ import {
 import { accrocher } from './snapping'
 import { BoussoleNord } from './BoussoleNord'
 import { EchelleCarre } from './EchelleCarre'
+import { MenuElement } from './MenuElement'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { formatterGps, grilleVersGps } from '../utils/geo'
 
@@ -127,6 +143,8 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
   const supprimerElement = useSupprimerElement(scenario.id)
+  const ajouterElementPerspective = useAjouterElementPerspective(scenario.id)
+  const retirerElementPerspective = useRetirerElementPerspective(scenario.id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
 
@@ -153,6 +171,12 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // Coordonnées GPS du dernier clic (HUD) et repère « + » posé en terrain vide.
   const [coordsGps, setCoordsGps] = useState<{ lat: number; lon: number } | null>(null)
   const [marqueurMonde, setMarqueurMonde] = useState<Point2D | null>(null)
+  // Menu contextuel (clic droit dans l'emprise), positionné dans le wrapper.
+  // elementId null = clic sur terrain vide (coller uniquement).
+  const [menu, setMenu] = useState<
+    { x: number; y: number; monde: Point2D; elementId: number | null } | null
+  >(null)
+  const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
 
   // Réinitialise le HUD/repère au changement de scénario.
   useEffect(() => {
@@ -219,7 +243,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // Tracés des flux : le long du chemin rattaché, sinon entre points de référence.
   const tracesFlux =
     palier <= 2
-      ? scenario.flux.map((flux) => {
+      ? scenario.flux
+          .filter((flux) => flux.visible)
+          .map((flux) => {
           const source = elementsParId.get(flux.source_id)
           const destination = elementsParId.get(flux.destination_id)
           const chemin = flux.chemin_id != null ? elementsParId.get(flux.chemin_id) : null
@@ -436,8 +462,11 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // --- Interactions pointeur ----------------------------------------------
 
   const onPointerDown = (e: FederatedPointerEvent) => {
+    // Le clic droit est réservé au menu contextuel (géré par onContextMenu).
+    if (e.button === 2) return
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
+    setMenu(null)
 
     // Coordonnées GPS approximatives du point cliqué (HUD), à chaque clic.
     if (terrain) setCoordsGps(grilleVersGps(monde, terrain))
@@ -655,6 +684,51 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const onWheel = (e: FederatedWheelEvent) => {
     const facteur = e.deltaY < 0 ? 1.15 : 1 / 1.15
     setCamera(zoomerVersPoint(camera, { x: e.global.x, y: e.global.y }, facteur))
+  }
+
+  // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
+  // rectangle par défaut) ?
+  const dansEmprise = (p: Point2D): boolean => {
+    if (contourGrille) return pointDansPolygone(p, contourGrille)
+    const { minX, maxX, minY, maxY } = emprise
+    return p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY
+  }
+
+  // Clic droit dans l'emprise : menu contextuel. Sur un élément : copier /
+  // perspectives ; sur terrain vide : coller à l'endroit cliqué.
+  const onContextMenu = (e: ReactMouseEvent) => {
+    e.preventDefault()
+    const wrapper = wrapperRef.current
+    if (!wrapper) return
+    const rect = wrapper.getBoundingClientRect()
+    const ecran = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+    const monde = ecranVersMonde(ecran, camera)
+    if (!dansEmprise(monde)) {
+      setMenu(null)
+      return
+    }
+    const cible =
+      elementSousCurseur(elementsTries, monde, ecran, camera) ??
+      elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
+    if (cible) setSelection([cible.id])
+    setMenu({ x: ecran.x, y: ecran.y, monde, elementId: cible ? cible.id : null })
+  }
+
+  // Colle le presse-papier centré sur `monde` (menu contextuel).
+  const collerA = async (monde: Point2D) => {
+    const presse = useUIStore.getState().pressePapier
+    if (presse.length === 0) return
+    const refs = presse.map((e) => pointReference(e.geometrie))
+    const cx = refs.reduce((s, p) => s + p.x, 0) / refs.length
+    const cy = refs.reduce((s, p) => s + p.y, 0) / refs.length
+    const dx = arrondir(monde.x - cx)
+    const dy = arrondir(monde.y - cy)
+    const nouveauxIds: number[] = []
+    for (const src of presse) {
+      const cree = await creerElement.mutateAsync(proprietesCopie(src, dx, dy))
+      nouveauxIds.push(cree.id)
+    }
+    setSelection(nouveauxIds)
   }
 
   // --- Couches de dessin ---------------------------------------------------
@@ -1001,6 +1075,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       ref={wrapperRef}
       className={`canvas-wrapper${majEnfoncee ? ' rotation-vue' : ''}`}
       style={majEnfoncee ? undefined : { cursor: curseur }}
+      onContextMenu={onContextMenu}
     >
       <Application resizeTo={wrapperRef} background={COULEUR_FOND} antialias>
         <pixiContainer
@@ -1088,6 +1163,29 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         <div className="coords-gps" title="Coordonnées GPS approximatives du dernier clic">
           <span className="coords-gps-icone">⌖</span> {formatterGps(coordsGps)}
         </div>
+      )}
+      {menu && (
+        <MenuElement
+          x={menu.x}
+          y={menu.y}
+          elementId={menu.elementId}
+          perspectives={scenario.perspectives}
+          pressePapierVide={pressePapierVide}
+          onCopier={() => {
+            const el = scenario.elements.find((e) => e.id === menu.elementId)
+            if (el) useUIStore.getState().copier([el])
+          }}
+          onColler={() => collerA(menu.monde)}
+          onAjouter={(perspectiveId) =>
+            menu.elementId != null &&
+            ajouterElementPerspective.mutate({ perspectiveId, elementId: menu.elementId })
+          }
+          onRetirer={(perspectiveId) =>
+            menu.elementId != null &&
+            retirerElementPerspective.mutate({ perspectiveId, elementId: menu.elementId })
+          }
+          onFermer={() => setMenu(null)}
+        />
       )}
     </div>
   )

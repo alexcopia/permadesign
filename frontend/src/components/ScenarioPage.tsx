@@ -17,7 +17,7 @@ import { Toolbar } from './Toolbar'
 
 const ONGLETS: { cle: PanneauLateral; libelle: string }[] = [
   { cle: 'element', libelle: 'Élément' },
-  { cle: 'calques', libelle: 'Calques' },
+  { cle: 'calques', libelle: 'Perspectives' },
   { cle: 'signalements', libelle: 'Signal.' },
   { cle: 'tableau_bord', libelle: 'Indicateurs' },
   { cle: 'notation', libelle: 'Notation' },
@@ -55,10 +55,13 @@ export function ScenarioPage() {
     setModeFlux(false)
   }, [id, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
-  // La sélection d'un élément ou d'un flux ramène le panneau adapté.
+  // Une sélection sur le canvas ramène le panneau Élément — sauf si l'on gère
+  // les calques, où l'on sélectionne tout en restant dans la perspective.
   useEffect(() => {
-    if (selectionFluxId !== null || selectionIds.length > 0) setPanneau('element')
-  }, [selectionFluxId, selectionIds, setPanneau])
+    if ((selectionFluxId !== null || selectionIds.length > 0) && panneau !== 'calques') {
+      setPanneau('element')
+    }
+  }, [selectionFluxId, selectionIds, panneau, setPanneau])
 
   if (isLoading || !catalogue) return <p className="page-message">Chargement…</p>
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>

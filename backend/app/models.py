@@ -58,6 +58,9 @@ class Scenario(Base):
     notations: Mapped[list["Notation"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    perspectives: Mapped[list["Perspective"]] = relationship(
+        back_populates="scenario", cascade="all, delete-orphan"
+    )
 
 
 class CategorieMenu(Base):
@@ -190,6 +193,7 @@ class Flux(Base):
     frequence_periode: Mapped[str | None] = mapped_column(String, nullable=True)
     temps_travail_valeur: Mapped[float | None] = mapped_column(Float, nullable=True)  # heures/période
     temps_travail_periode: Mapped[str | None] = mapped_column(String, nullable=True)
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)
 
     scenario: Mapped[Scenario] = relationship(back_populates="flux")
 
@@ -209,6 +213,20 @@ class Signalement(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     scenario: Mapped[Scenario] = relationship(back_populates="signalements")
+
+
+class Perspective(Base):
+    """Perspective personnalisée : groupe nommé d'éléments défini par l'utilisateur
+    (les perspectives par défaut, elles, sont calculées côté client)."""
+
+    __tablename__ = "perspectives"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id"))
+    nom: Mapped[str] = mapped_column(String)
+    element_ids: Mapped[list] = mapped_column(JSON, default=list)
+
+    scenario: Mapped[Scenario] = relationship(back_populates="perspectives")
 
 
 class Notation(Base):

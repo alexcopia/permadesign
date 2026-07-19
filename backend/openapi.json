@@ -1062,6 +1062,237 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/perspectives": {
+      "post": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Creer Perspective",
+        "operationId": "creer_perspective_scenarios__scenario_id__perspectives_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerspectiveCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerspectiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Lister Perspectives",
+        "operationId": "lister_perspectives_scenarios__scenario_id__perspectives_get",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PerspectiveOut"
+                  },
+                  "title": "Response Lister Perspectives Scenarios  Scenario Id  Perspectives Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/perspectives/{perspective_id}": {
+      "delete": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Supprimer Perspective",
+        "operationId": "supprimer_perspective_perspectives__perspective_id__delete",
+        "parameters": [
+          {
+            "name": "perspective_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perspective Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/perspectives/{perspective_id}/elements/{element_id}": {
+      "post": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Ajouter Element",
+        "operationId": "ajouter_element_perspectives__perspective_id__elements__element_id__post",
+        "parameters": [
+          {
+            "name": "perspective_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perspective Id"
+            }
+          },
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerspectiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Retirer Element",
+        "operationId": "retirer_element_perspectives__perspective_id__elements__element_id__delete",
+        "parameters": [
+          {
+            "name": "perspective_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perspective Id"
+            }
+          },
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerspectiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/signalements": {
       "get": {
         "tags": [
@@ -2403,6 +2634,10 @@
             ],
             "title": "Temps Travail Periode"
           },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible"
+          },
           "distance": {
             "anyOf": [
               {
@@ -2440,7 +2675,8 @@
           "frequence_valeur",
           "frequence_periode",
           "temps_travail_valeur",
-          "temps_travail_periode"
+          "temps_travail_periode",
+          "visible"
         ],
         "title": "FluxOut"
       },
@@ -2558,6 +2794,17 @@
               }
             ],
             "title": "Temps Travail Periode"
+          },
+          "visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible"
           }
         },
         "type": "object",
@@ -3021,6 +3268,51 @@
         ],
         "title": "NoteOmbelleOut"
       },
+      "PerspectiveCreate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "PerspectiveCreate"
+      },
+      "PerspectiveOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "element_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Element Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "nom",
+          "element_ids"
+        ],
+        "title": "PerspectiveOut"
+      },
       "PlantInGuildOut": {
         "properties": {
           "botanical_name": {
@@ -3331,6 +3623,13 @@
             "type": "array",
             "title": "Flux"
           },
+          "perspectives": {
+            "items": {
+              "$ref": "#/components/schemas/PerspectiveOut"
+            },
+            "type": "array",
+            "title": "Perspectives"
+          },
           "nb_signalements_en_attente": {
             "type": "integer",
             "title": "Nb Signalements En Attente"
@@ -3345,6 +3644,7 @@
           "version_evaluation",
           "elements",
           "flux",
+          "perspectives",
           "nb_signalements_en_attente"
         ],
         "title": "ScenarioDetailOut"

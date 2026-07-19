@@ -1,9 +1,35 @@
-import type { Catalogue, ElementScenario, ScenarioDetail } from '../api/client'
-import { useModifierElement, useRegrouperElements } from '../api/hooks'
+import { type ReactNode, useState } from 'react'
+
+import type {
+  Catalogue,
+  ElementScenario,
+  FluxScenario,
+  Perspective,
+  ScenarioDetail,
+} from '../api/client'
+import {
+  useCreerPerspective,
+  useModifierElement,
+  useModifierFlux,
+  useRegrouperElements,
+  useSupprimerPerspective,
+  useTypesFlux,
+} from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 
-// Panneau de calques (spec 12.3) : arborescence reflétant la hiérarchie ELT,
-// visibilité par nœud, sans cascade automatique vers les enfants.
+// Panneau de perspectives (accordéons verticaux). 4 perspectives par défaut,
+// calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
+// zones (sous-perspectives permacoles/fonctionnelles), flux. Plus des
+// perspectives personnalisées (groupes nommés d'éléments) créées/supprimées ici
+// et alimentées par le menu contextuel du canvas.
+
+// ● tout visible · ○ tout caché · ◐ mixte · null si vide.
+function oeilGroupe(visibles: boolean[]): string | null {
+  if (visibles.length === 0) return null
+  if (visibles.every(Boolean)) return '●'
+  if (visibles.some(Boolean)) return '◐'
+  return '○'
+}
 
 export function LayersPanel({
   scenario,
@@ -14,54 +40,164 @@ export function LayersPanel({
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
+  const selectionFluxId = useUIStore((s) => s.selectionFluxId)
+  const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
   const modifier = useModifierElement(scenario.id)
+  const modifierFlux = useModifierFlux(scenario.id)
   const regrouper = useRegrouperElements(scenario.id)
+  const creerPerspective = useCreerPerspective(scenario.id)
+  const supprimerPerspective = useSupprimerPerspective(scenario.id)
+  const { data: typesFlux } = useTypesFlux()
+
+  // On suit les accordéons *fermés* : ainsi toute perspective (dont les
+  // nouvelles) est ouverte par défaut.
+  const [fermes, setFermes] = useState<Set<string>>(new Set())
+  const estOuvert = (cle: string) => !fermes.has(cle)
+  const basculerOuvert = (cle: string) =>
+    setFermes((s) => {
+      const n = new Set(s)
+      n.has(cle) ? n.delete(cle) : n.add(cle)
+      return n
+    })
+  const [nouveauNom, setNouveauNom] = useState('')
+  // Perspective en attente de confirmation de suppression (popup).
+  const [aSupprimer, setASupprimer] = useState<Perspective | null>(null)
 
   const typesParSlug = new Map(catalogue.types.map((t) => [t.slug, t]))
-  const enfantsPar = new Map<number | null, ElementScenario[]>()
-  for (const element of scenario.elements) {
-    const cle = element.parent_id ?? null
-    enfantsPar.set(cle, [...(enfantsPar.get(cle) ?? []), element])
+  const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
+  const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone
+  const libelleType = (e: ElementScenario) =>
+    e.nom || typesParSlug.get(e.type_catalogue)?.libelle || e.type_catalogue
+  const libelleFlux = (f: FluxScenario) =>
+    f.type_flux_libre ||
+    typesFlux?.find((t) => t.slug === f.type_flux_id)?.libelle ||
+    f.type_flux_id ||
+    'flux'
+  const nomElement = (id: number) => {
+    const e = elementsParId.get(id)
+    return e?.nom || typesParSlug.get(e?.type_catalogue ?? '')?.libelle || `#${id}`
   }
 
-  const rendreNoeud = (element: ElementScenario, profondeur: number) => {
-    const enfants = enfantsPar.get(element.id) ?? []
-    const type = typesParSlug.get(element.type_catalogue)
-    return (
-      <li key={element.id}>
-        <div
-          className={`calque-ligne${selectionIds.includes(element.id) ? ' actif' : ''}`}
-          style={{ paddingLeft: `${profondeur * 14}px` }}
+  const guildes = scenario.elements.filter((e) => !estZone(e) && e.categorie_erp === 'GLD')
+  const infrastructures = scenario.elements.filter(
+    (e) => !estZone(e) && e.categorie_erp !== 'GLD',
+  )
+  const zonesPermacoles = scenario.elements.filter((e) => estZone(e) === 'permacole')
+  const zonesFonctionnelles = scenario.elements.filter((e) => estZone(e) === 'fonctionnelle')
+  const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
+
+  const basculerEls = (els: ElementScenario[]) => {
+    const cible = !els.every((e) => e.visible)
+    for (const e of els) {
+      if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
+    }
+  }
+  const basculerFlux = (fs: FluxScenario[]) => {
+    const cible = !fs.every((f) => f.visible)
+    for (const f of fs) {
+      if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
+    }
+  }
+
+  const rangElement = (e: ElementScenario) => (
+    <div key={e.id} className={`calque-ligne${selectionIds.includes(e.id) ? ' actif' : ''}`}>
+      <button
+        type="button"
+        className="calque-oeil"
+        title={e.visible ? 'Masquer' : 'Afficher'}
+        onClick={() => modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })}
+      >
+        {e.visible ? '●' : '○'}
+      </button>
+      <button type="button" className="calque-nom" onClick={() => setSelection([e.id])}>
+        {libelleType(e)}
+        {e.categorie_erp === 'ELT' && ' (ELT)'}
+        {e.terrain_id != null && ' (préexistant)'}
+      </button>
+    </div>
+  )
+
+  const rangFlux = (f: FluxScenario) => (
+    <div key={`f${f.id}`} className={`calque-ligne${selectionFluxId === f.id ? ' actif' : ''}`}>
+      <button
+        type="button"
+        className="calque-oeil"
+        title={f.visible ? 'Masquer' : 'Afficher'}
+        onClick={() => modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })}
+      >
+        {f.visible ? '●' : '○'}
+      </button>
+      <button type="button" className="calque-nom" onClick={() => setSelectionFlux(f.id)}>
+        {libelleFlux(f)} : {nomElement(f.source_id)} → {nomElement(f.destination_id)}
+      </button>
+    </div>
+  )
+
+  const enTete = (
+    cle: string,
+    titre: string,
+    compte: number,
+    oeil: string | null,
+    onOeil: () => void,
+    options: { niveau?: number; onSupprimer?: () => void } = {},
+  ) => (
+    <div className={`perspective-entete niveau-${options.niveau ?? 0}`}>
+      <button type="button" className="perspective-titre" onClick={() => basculerOuvert(cle)}>
+        <span className="chevron">{estOuvert(cle) ? '▾' : '▸'}</span>
+        {titre}
+        <span className="compte">{compte}</span>
+      </button>
+      {options.onSupprimer && (
+        <button
+          type="button"
+          className="calque-suppr"
+          title="Supprimer la perspective"
+          onClick={options.onSupprimer}
         >
-          <button
-            type="button"
-            className="calque-oeil"
-            title={element.visible ? 'Masquer' : 'Afficher'}
-            onClick={() =>
-              modifier.mutate({ elementId: element.id, data: { visible: !element.visible } })
-            }
-          >
-            {element.visible ? '●' : '○'}
-          </button>
-          <button type="button" className="calque-nom" onClick={() => setSelection([element.id])}>
-            {element.nom || type?.libelle || element.type_catalogue}
-            {element.categorie_erp === 'ELT' && ' (ELT)'}
-            {element.terrain_id != null && ' (préexistant)'}
-          </button>
-        </div>
-        {enfants.length > 0 && (
-          <ul className="calques-liste">{enfants.map((e) => rendreNoeud(e, profondeur + 1))}</ul>
+          ×
+        </button>
+      )}
+      {oeil !== null && (
+        <button
+          type="button"
+          className="calque-oeil"
+          title="Afficher / masquer la perspective"
+          onClick={onOeil}
+        >
+          {oeil}
+        </button>
+      )}
+    </div>
+  )
+
+  const corps = (cle: string, contenu: ReactNode, vide: string) =>
+    estOuvert(cle) ? (
+      <div className="perspective-corps">{contenu || <p className="placeholder">{vide}</p>}</div>
+    ) : null
+
+  const rendrePerspectivePerso = (p: Perspective) => {
+    const cle = `custom-${p.id}`
+    const membres = p.element_ids
+      .map((id) => elementsParId.get(id))
+      .filter((e): e is ElementScenario => e != null)
+    return (
+      <div className="perspective" key={cle}>
+        {enTete(cle, p.nom, membres.length, oeilGroupe(membres.map((e) => e.visible)), () =>
+          basculerEls(membres), {
+          onSupprimer: () => setASupprimer(p),
+        })}
+        {corps(
+          cle,
+          membres.map(rangElement),
+          'Vide — ajoutez des éléments via un clic droit sur le canvas.',
         )}
-      </li>
+      </div>
     )
   }
 
-  const racines = (enfantsPar.get(null) ?? []).filter((e) => !typesParSlug.get(e.type_catalogue)?.est_zone)
-  const zones = (enfantsPar.get(null) ?? []).filter((e) => typesParSlug.get(e.type_catalogue)?.est_zone)
-
   return (
-    <div>
-      <h2>Calques</h2>
+    <div className="calques">
+      <h2>Perspectives</h2>
       {selectionIds.length >= 2 && (
         <button
           type="button"
@@ -71,10 +207,113 @@ export function LayersPanel({
           Regrouper en ELT ({selectionIds.length})
         </button>
       )}
-      <h3>Éléments</h3>
-      <ul className="calques-liste">{racines.map((e) => rendreNoeud(e, 0))}</ul>
-      <h3>Zones</h3>
-      <ul className="calques-liste">{zones.map((e) => rendreNoeud(e, 0))}</ul>
+
+      <h3>Par défaut</h3>
+      <div className="perspective">
+        {enTete('guildes', 'Guildes', guildes.length, oeilGroupe(guildes.map((e) => e.visible)), () =>
+          basculerEls(guildes),
+        )}
+        {corps('guildes', guildes.map(rangElement), 'Aucune guilde.')}
+      </div>
+      <div className="perspective">
+        {enTete(
+          'infrastructures',
+          'Infrastructures',
+          infrastructures.length,
+          oeilGroupe(infrastructures.map((e) => e.visible)),
+          () => basculerEls(infrastructures),
+        )}
+        {corps('infrastructures', infrastructures.map(rangElement), 'Aucune infrastructure.')}
+      </div>
+      <div className="perspective">
+        {enTete('zones', 'Zones', toutesZones.length, oeilGroupe(toutesZones.map((e) => e.visible)), () =>
+          basculerEls(toutesZones),
+        )}
+        {estOuvert('zones') && (
+          <div className="perspective-corps">
+            <div className="perspective sous">
+              {enTete(
+                'zones-perma',
+                'Permacoles',
+                zonesPermacoles.length,
+                oeilGroupe(zonesPermacoles.map((e) => e.visible)),
+                () => basculerEls(zonesPermacoles),
+                { niveau: 1 },
+              )}
+              {corps('zones-perma', zonesPermacoles.map(rangElement), 'Aucune zone permacole.')}
+            </div>
+            <div className="perspective sous">
+              {enTete(
+                'zones-fonc',
+                'Fonctionnelles',
+                zonesFonctionnelles.length,
+                oeilGroupe(zonesFonctionnelles.map((e) => e.visible)),
+                () => basculerEls(zonesFonctionnelles),
+                { niveau: 1 },
+              )}
+              {corps('zones-fonc', zonesFonctionnelles.map(rangElement), 'Aucune zone fonctionnelle.')}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="perspective">
+        {enTete('flux', 'Flux', scenario.flux.length, oeilGroupe(scenario.flux.map((f) => f.visible)), () =>
+          basculerFlux(scenario.flux),
+        )}
+        {corps('flux', scenario.flux.map(rangFlux), 'Aucun flux.')}
+      </div>
+
+      <h3>Personnalisées</h3>
+      {scenario.perspectives.map(rendrePerspectivePerso)}
+      {scenario.perspectives.length === 0 && (
+        <p className="placeholder">Aucune perspective personnalisée.</p>
+      )}
+      <form
+        className="perspective-creer"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const nom = nouveauNom.trim()
+          if (nom) creerPerspective.mutate(nom, { onSuccess: () => setNouveauNom('') })
+        }}
+      >
+        <input
+          value={nouveauNom}
+          onChange={(e) => setNouveauNom(e.target.value)}
+          placeholder="Nouvelle perspective…"
+        />
+        <button type="submit" disabled={!nouveauNom.trim() || creerPerspective.isPending}>
+          Créer
+        </button>
+      </form>
+
+      {aSupprimer && (
+        <div className="modal-backdrop" onClick={() => setASupprimer(null)}>
+          <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
+            <h2>Supprimer la perspective</h2>
+            <p>
+              Supprimer la perspective « <strong>{aSupprimer.nom}</strong> » ? Les éléments qu'elle
+              regroupe ne sont pas supprimés, seul le regroupement l'est.
+            </p>
+            <div className="modal-actions">
+              <button type="button" onClick={() => setASupprimer(null)}>
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="danger"
+                disabled={supprimerPerspective.isPending}
+                onClick={() =>
+                  supprimerPerspective.mutate(aSupprimer.id, {
+                    onSuccess: () => setASupprimer(null),
+                  })
+                }
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Element, Scenario, Signalement
+from ..models import Element, Perspective, Scenario, Signalement
 from ..schemas.scenario import ScenarioCreate
 from .erreurs import IntrouvableError
 from .terrains import obtenir_terrain
@@ -116,5 +116,17 @@ def dupliquer_scenario(session: Session, scenario_id: int, nom: str) -> Scenario
                     temps_travail_periode=flux.temps_travail_periode,
                 )
             )
+
+    # Copie des perspectives personnalisées (ids d'éléments remappés vers les clones).
+    for perspective in original.perspectives:
+        session.add(
+            Perspective(
+                scenario_id=copie.id,
+                nom=perspective.nom,
+                element_ids=[
+                    correspondance[i] for i in (perspective.element_ids or []) if i in correspondance
+                ],
+            )
+        )
     session.flush()
     return copie

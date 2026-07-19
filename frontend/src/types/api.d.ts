@@ -300,6 +300,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/perspectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Perspectives */
+        get: operations["lister_perspectives_scenarios__scenario_id__perspectives_get"];
+        put?: never;
+        /** Creer Perspective */
+        post: operations["creer_perspective_scenarios__scenario_id__perspectives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perspectives/{perspective_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer Perspective */
+        delete: operations["supprimer_perspective_perspectives__perspective_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perspectives/{perspective_id}/elements/{element_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajouter Element */
+        post: operations["ajouter_element_perspectives__perspective_id__elements__element_id__post"];
+        /** Retirer Element */
+        delete: operations["retirer_element_perspectives__perspective_id__elements__element_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/signalements": {
         parameters: {
             query?: never;
@@ -658,6 +711,8 @@ export interface components {
             temps_travail_valeur: number | null;
             /** Temps Travail Periode */
             temps_travail_periode: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Visible */
+            visible: boolean;
             /** Distance */
             distance?: number | null;
             /** Distance M */
@@ -683,6 +738,8 @@ export interface components {
             temps_travail_valeur?: number | null;
             /** Temps Travail Periode */
             temps_travail_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Visible */
+            visible?: boolean | null;
         };
         /** GeometrieCercle */
         GeometrieCercle: {
@@ -873,6 +930,22 @@ export interface components {
             /** Points Negatifs */
             points_negatifs: string[];
         };
+        /** PerspectiveCreate */
+        PerspectiveCreate: {
+            /** Nom */
+            nom: string;
+        };
+        /** PerspectiveOut */
+        PerspectiveOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Nom */
+            nom: string;
+            /** Element Ids */
+            element_ids: number[];
+        };
         /** PlantInGuildOut */
         PlantInGuildOut: {
             /** Botanical Name */
@@ -993,6 +1066,8 @@ export interface components {
             elements: components["schemas"]["ElementOut"][];
             /** Flux */
             flux: components["schemas"]["FluxOut"][];
+            /** Perspectives */
+            perspectives: components["schemas"]["PerspectiveOut"][];
             /** Nb Signalements En Attente */
             nb_signalements_en_attente: number;
         };
@@ -1885,6 +1960,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_perspectives_scenarios__scenario_id__perspectives_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_perspective_scenarios__scenario_id__perspectives_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerspectiveCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_perspective_perspectives__perspective_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perspective_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ajouter_element_perspectives__perspective_id__elements__element_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perspective_id: number;
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retirer_element_perspectives__perspective_id__elements__element_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perspective_id: number;
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"];
+                };
             };
             /** @description Validation Error */
             422: {

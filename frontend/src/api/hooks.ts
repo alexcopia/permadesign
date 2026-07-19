@@ -178,6 +178,40 @@ export function useSupprimerFlux(scenarioId: number) {
   })
 }
 
+export function useCreerPerspective(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: (nom: string) => api.creerPerspective(scenarioId, nom),
+    onSuccess: invalider,
+  })
+}
+
+export function useSupprimerPerspective(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: (perspectiveId: number) => api.supprimerPerspective(perspectiveId),
+    onSuccess: invalider,
+  })
+}
+
+export function useAjouterElementPerspective(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ perspectiveId, elementId }: { perspectiveId: number; elementId: number }) =>
+      api.ajouterElementPerspective(perspectiveId, elementId),
+    onSuccess: invalider,
+  })
+}
+
+export function useRetirerElementPerspective(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ perspectiveId, elementId }: { perspectiveId: number; elementId: number }) =>
+      api.retirerElementPerspective(perspectiveId, elementId),
+    onSuccess: invalider,
+  })
+}
+
 export function useResoudreSignalement(scenarioId: number) {
   const queryClient = useQueryClient()
   return useMutation({

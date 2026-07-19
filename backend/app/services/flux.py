@@ -48,6 +48,7 @@ def serialiser(session: Session, flux: Flux, taille_cellule_m: float) -> dict:
         "frequence_periode": flux.frequence_periode,
         "temps_travail_valeur": flux.temps_travail_valeur,
         "temps_travail_periode": flux.temps_travail_periode,
+        "visible": flux.visible,
         "distance": distance,
         "distance_m": distance * taille_cellule_m if distance is not None else None,
     }

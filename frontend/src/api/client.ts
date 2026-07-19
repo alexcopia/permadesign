@@ -13,6 +13,7 @@ export type PrimitiveGeometrique = ElementScenario['primitive_geometrique']
 export type CategorieErp = ElementScenario['categorie_erp']
 export type Catalogue = components['schemas']['CatalogueOut']
 export type TypeCatalogue = components['schemas']['TypeCatalogueOut']
+export type Perspective = components['schemas']['PerspectiveOut']
 export type FluxScenario = components['schemas']['FluxOut']
 export type FluxCreate = components['schemas']['FluxCreate']
 export type FluxUpdate = components['schemas']['FluxUpdate']
@@ -89,6 +90,17 @@ export const api = {
     request<RendementSnapshot>(`/elements/${elementId}/rendement`, post({ valeur, unite })),
   historiqueRendement: (elementId: number) =>
     request<RendementSnapshot[]>(`/elements/${elementId}/rendement`),
+
+  creerPerspective: (scenarioId: number, nom: string) =>
+    request<Perspective>(`/scenarios/${scenarioId}/perspectives`, post({ nom })),
+  supprimerPerspective: (perspectiveId: number) =>
+    request<void>(`/perspectives/${perspectiveId}`, { method: 'DELETE' }),
+  ajouterElementPerspective: (perspectiveId: number, elementId: number) =>
+    request<Perspective>(`/perspectives/${perspectiveId}/elements/${elementId}`, { method: 'POST' }),
+  retirerElementPerspective: (perspectiveId: number, elementId: number) =>
+    request<Perspective>(`/perspectives/${perspectiveId}/elements/${elementId}`, {
+      method: 'DELETE',
+    }),
 
   creerFlux: (scenarioId: number, data: FluxCreate) =>
     request<FluxScenario>(`/scenarios/${scenarioId}/flux`, post(data)),

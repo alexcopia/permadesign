@@ -4,7 +4,7 @@ import { type Camera, mondeVersEcran, type Point2D } from './projection'
 
 const SEUIL_ECRAN_PX = 12
 
-function pointDansPolygone(p: Point2D, points: [number, number][]): boolean {
+export function pointDansPolygone(p: Point2D, points: [number, number][]): boolean {
   let dedans = false
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     const [xi, yi] = points[i]

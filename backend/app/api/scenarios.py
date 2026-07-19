@@ -5,6 +5,7 @@ from ..db import get_session
 from ..schemas.scenario import DupliquerRequest, ScenarioCreate, ScenarioDetailOut, ScenarioOut
 from ..services import elements as elements_service
 from ..services import flux as flux_service
+from ..services import perspectives as perspectives_service
 from ..services import scenarios as service
 
 router = APIRouter(tags=["scenarios"])
@@ -34,6 +35,9 @@ def obtenir_scenario(scenario_id: int, session: Session = Depends(get_session)):
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],
         "flux": [flux_service.serialiser(session, f, taille) for f in scenario.flux],
+        "perspectives": [
+            perspectives_service.serialiser(session, p) for p in scenario.perspectives
+        ],
         "nb_signalements_en_attente": service.nb_signalements_en_attente(session, scenario_id),
     }
 
