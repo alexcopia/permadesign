@@ -38,6 +38,7 @@ def obtenir_scenario(scenario_id: int, session: Session = Depends(get_session)):
         "perspectives": [
             perspectives_service.serialiser(session, p) for p in scenario.perspectives
         ],
+        "annotations": scenario.annotations,
         "nb_signalements_en_attente": service.nb_signalements_en_attente(session, scenario_id),
     }
 

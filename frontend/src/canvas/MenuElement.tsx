@@ -13,6 +13,10 @@ export function MenuElement({
   pressePapierVide,
   onCopier,
   onColler,
+  onAnnoter,
+  aAnnotation,
+  annotationAffichee,
+  onBasculerAnnotation,
   onAjouter,
   onRetirer,
   onFermer,
@@ -24,6 +28,10 @@ export function MenuElement({
   pressePapierVide: boolean
   onCopier: () => void
   onColler: () => void
+  onAnnoter: () => void
+  aAnnotation: boolean
+  annotationAffichee: boolean
+  onBasculerAnnotation: () => void
   onAjouter: (perspectiveId: number) => void
   onRetirer: (perspectiveId: number) => void
   onFermer: () => void
@@ -82,6 +90,30 @@ export function MenuElement({
       {elementId != null && (
         <>
           <div className="menu-separateur" />
+          <button
+            type="button"
+            className="menu-action"
+            onMouseEnter={() => setSous(null)}
+            onClick={() => {
+              onAnnoter()
+              onFermer()
+            }}
+          >
+            Annoter
+          </button>
+          {aAnnotation && (
+            <button
+              type="button"
+              className="menu-action"
+              onMouseEnter={() => setSous(null)}
+              onClick={() => {
+                onBasculerAnnotation()
+                onFermer()
+              }}
+            >
+              {annotationAffichee ? "Cacher l'annotation" : "Afficher l'annotation"}
+            </button>
+          )}
           <div className="menu-item" onMouseEnter={() => setSous('ajouter')}>
             <span>Ajouter à la perspective</span>
             <span className="menu-fleche">▸</span>

@@ -943,3 +943,125 @@ h3 {
 .menu-action:disabled:hover {
   background: none;
 }
+
+/* Couche d'annotations (overlay HTML au-dessus du canvas). */
+.annotations-couche {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.annotations-traits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.annotation-boite {
+  position: absolute;
+  pointer-events: auto;
+  min-width: 120px;
+  max-width: 260px;
+  background: rgba(253, 251, 245, 0.96);
+  border: 1px solid var(--bordure);
+  border-left: 3px solid #8a6a4c;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(58, 55, 47, 0.18);
+  font-size: 0.8rem;
+}
+
+.annotation-barre {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.15rem 0.25rem;
+  border-bottom: 1px solid var(--bordure);
+  cursor: move;
+}
+
+.annotation-poignee {
+  color: var(--encre-douce);
+  margin-right: auto;
+  letter-spacing: -2px;
+}
+
+.annotation-barre button {
+  border: none;
+  background: none;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--encre-douce);
+}
+
+.annotation-barre button:hover {
+  color: var(--encre);
+  background: var(--fond-panneau);
+  border-radius: 4px;
+}
+
+.annotation-md {
+  padding: 0.35rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.annotation-md > :first-child {
+  margin-top: 0;
+}
+
+.annotation-md > :last-child {
+  margin-bottom: 0;
+}
+
+.annotation-md h1,
+.annotation-md h2,
+.annotation-md h3 {
+  font-size: 0.9rem;
+  margin: 0.3rem 0;
+}
+
+.annotation-md p {
+  margin: 0.3rem 0;
+}
+
+.annotation-md ul,
+.annotation-md ol {
+  margin: 0.3rem 0;
+  padding-left: 1.1rem;
+}
+
+.annotation-md code {
+  background: var(--fond-panneau);
+  padding: 0 0.2rem;
+  border-radius: 3px;
+}
+
+.annotation-md a {
+  color: var(--vert-fonce);
+}
+
+.annotation-edit {
+  width: 240px;
+  height: 90px;
+  border: none;
+  border-radius: 0 0 6px 6px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  resize: both;
+}
+
+.annotation-corbeille:hover {
+  color: var(--accent) !important;
+}
+
+.annotation-cacher {
+  display: inline-flex;
+  align-items: center;
+}
+
+.annotation-barre button svg {
+  display: block;
+}

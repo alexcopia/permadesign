@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   api,
+  type AnnotationUpdate,
   type ElementCreate,
   type ElementUpdate,
   type FluxCreate,
@@ -208,6 +209,32 @@ export function useRetirerElementPerspective(scenarioId: number) {
   return useMutation({
     mutationFn: ({ perspectiveId, elementId }: { perspectiveId: number; elementId: number }) =>
       api.retirerElementPerspective(perspectiveId, elementId),
+    onSuccess: invalider,
+  })
+}
+
+export function useCreerAnnotation(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ elementId, texte }: { elementId: number; texte?: string }) =>
+      api.creerAnnotation(scenarioId, elementId, texte),
+    onSuccess: invalider,
+  })
+}
+
+export function useModifierAnnotation(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ annotationId, data }: { annotationId: number; data: AnnotationUpdate }) =>
+      api.modifierAnnotation(annotationId, data),
+    onSuccess: invalider,
+  })
+}
+
+export function useSupprimerAnnotation(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: (annotationId: number) => api.supprimerAnnotation(annotationId),
     onSuccess: invalider,
   })
 }

@@ -14,6 +14,8 @@ export type CategorieErp = ElementScenario['categorie_erp']
 export type Catalogue = components['schemas']['CatalogueOut']
 export type TypeCatalogue = components['schemas']['TypeCatalogueOut']
 export type Perspective = components['schemas']['PerspectiveOut']
+export type Annotation = components['schemas']['AnnotationOut']
+export type AnnotationUpdate = components['schemas']['AnnotationUpdate']
 export type FluxScenario = components['schemas']['FluxOut']
 export type FluxCreate = components['schemas']['FluxCreate']
 export type FluxUpdate = components['schemas']['FluxUpdate']
@@ -101,6 +103,13 @@ export const api = {
     request<Perspective>(`/perspectives/${perspectiveId}/elements/${elementId}`, {
       method: 'DELETE',
     }),
+
+  creerAnnotation: (scenarioId: number, elementId: number, texte?: string) =>
+    request<Annotation>(`/scenarios/${scenarioId}/annotations`, post({ element_id: elementId, ...(texte != null ? { texte } : {}) })),
+  modifierAnnotation: (annotationId: number, data: AnnotationUpdate) =>
+    request<Annotation>(`/annotations/${annotationId}`, put(data)),
+  supprimerAnnotation: (annotationId: number) =>
+    request<void>(`/annotations/${annotationId}`, { method: 'DELETE' }),
 
   creerFlux: (scenarioId: number, data: FluxCreate) =>
     request<FluxScenario>(`/scenarios/${scenarioId}/flux`, post(data)),

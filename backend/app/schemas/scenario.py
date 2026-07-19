@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from .annotation import AnnotationOut
 from .element import ElementOut
 from .flux import FluxOut
 from .perspective import PerspectiveOut
@@ -24,6 +25,7 @@ class ScenarioDetailOut(ScenarioOut):
     elements: list[ElementOut]
     flux: list[FluxOut]
     perspectives: list[PerspectiveOut]
+    annotations: list[AnnotationOut]
     nb_signalements_en_attente: int
 
 

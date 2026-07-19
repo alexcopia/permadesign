@@ -1293,6 +1293,143 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/annotations": {
+      "post": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Creer Annotation",
+        "operationId": "creer_annotation_scenarios__scenario_id__annotations_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/annotations/{annotation_id}": {
+      "put": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Modifier Annotation",
+        "operationId": "modifier_annotation_annotations__annotation_id__put",
+        "parameters": [
+          {
+            "name": "annotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Annotation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Supprimer Annotation",
+        "operationId": "supprimer_annotation_annotations__annotation_id__delete",
+        "parameters": [
+          {
+            "name": "annotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Annotation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/signalements": {
       "get": {
         "tags": [
@@ -1665,6 +1802,117 @@
   },
   "components": {
     "schemas": {
+      "AnnotationCreate": {
+        "properties": {
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          },
+          "texte": {
+            "type": "string",
+            "title": "Texte",
+            "default": "Nouvelle annotation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_id"
+        ],
+        "title": "AnnotationCreate"
+      },
+      "AnnotationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          },
+          "texte": {
+            "type": "string",
+            "title": "Texte"
+          },
+          "offset_x": {
+            "type": "number",
+            "title": "Offset X"
+          },
+          "offset_y": {
+            "type": "number",
+            "title": "Offset Y"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "element_id",
+          "texte",
+          "offset_x",
+          "offset_y",
+          "visible"
+        ],
+        "title": "AnnotationOut"
+      },
+      "AnnotationUpdate": {
+        "properties": {
+          "texte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texte"
+          },
+          "offset_x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset X"
+          },
+          "offset_y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset Y"
+          },
+          "visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible"
+          }
+        },
+        "type": "object",
+        "title": "AnnotationUpdate"
+      },
       "CaptureTerrainCreate": {
         "properties": {
           "geometrie": {
@@ -3630,6 +3878,13 @@
             "type": "array",
             "title": "Perspectives"
           },
+          "annotations": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationOut"
+            },
+            "type": "array",
+            "title": "Annotations"
+          },
           "nb_signalements_en_attente": {
             "type": "integer",
             "title": "Nb Signalements En Attente"
@@ -3645,6 +3900,7 @@
           "elements",
           "flux",
           "perspectives",
+          "annotations",
           "nb_signalements_en_attente"
         ],
         "title": "ScenarioDetailOut"

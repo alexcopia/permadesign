@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react'
 
 import type {
+  Annotation,
   Catalogue,
   ElementScenario,
   FluxScenario,
@@ -9,6 +10,7 @@ import type {
 } from '../api/client'
 import {
   useCreerPerspective,
+  useModifierAnnotation,
   useModifierElement,
   useModifierFlux,
   useRegrouperElements,
@@ -47,6 +49,7 @@ export function LayersPanel({
   const regrouper = useRegrouperElements(scenario.id)
   const creerPerspective = useCreerPerspective(scenario.id)
   const supprimerPerspective = useSupprimerPerspective(scenario.id)
+  const modifierAnnotation = useModifierAnnotation(scenario.id)
   const { data: typesFlux } = useTypesFlux()
 
   // On suit les accordéons *fermés* : ainsi toute perspective (dont les
@@ -98,6 +101,23 @@ export function LayersPanel({
       if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
     }
   }
+  const basculerAnnotations = (as: Annotation[]) => {
+    const cible = !as.every((a) => a.visible)
+    for (const a of as) {
+      if (a.visible !== cible)
+        modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
+    }
+  }
+
+  const apercuAnnotation = (a: Annotation) => {
+    const ligne =
+      a.texte
+        .replace(/[#>*`_[\]()-]/g, ' ')
+        .split('\n')
+        .map((s) => s.trim())
+        .find(Boolean) ?? ''
+    return ligne.length > 34 ? `${ligne.slice(0, 34)}…` : ligne || '(vide)'
+  }
 
   const rangElement = (e: ElementScenario) => (
     <div key={e.id} className={`calque-ligne${selectionIds.includes(e.id) ? ' actif' : ''}`}>
@@ -129,6 +149,29 @@ export function LayersPanel({
       </button>
       <button type="button" className="calque-nom" onClick={() => setSelectionFlux(f.id)}>
         {libelleFlux(f)} : {nomElement(f.source_id)} → {nomElement(f.destination_id)}
+      </button>
+    </div>
+  )
+
+  const rangAnnotation = (a: Annotation) => (
+    <div key={`a${a.id}`} className="calque-ligne">
+      <button
+        type="button"
+        className="calque-oeil"
+        title={a.visible ? 'Masquer' : 'Afficher'}
+        onClick={() =>
+          modifierAnnotation.mutate({ annotationId: a.id, data: { visible: !a.visible } })
+        }
+      >
+        {a.visible ? '●' : '○'}
+      </button>
+      <button
+        type="button"
+        className="calque-nom"
+        onClick={() => setSelection([a.element_id])}
+        title={`Annotation sur ${nomElement(a.element_id)}`}
+      >
+        {apercuAnnotation(a)}
       </button>
     </div>
   )
@@ -261,6 +304,20 @@ export function LayersPanel({
           basculerFlux(scenario.flux),
         )}
         {corps('flux', scenario.flux.map(rangFlux), 'Aucun flux.')}
+      </div>
+      <div className="perspective">
+        {enTete(
+          'annotations',
+          'Annotations',
+          scenario.annotations.length,
+          oeilGroupe(scenario.annotations.map((a) => a.visible)),
+          () => basculerAnnotations(scenario.annotations),
+        )}
+        {corps(
+          'annotations',
+          scenario.annotations.map(rangAnnotation),
+          'Aucune annotation — clic droit sur un élément puis « Annoter ».',
+        )}
       </div>
 
       <h3>Personnalisées</h3>

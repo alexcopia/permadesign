@@ -353,6 +353,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creer Annotation */
+        post: operations["creer_annotation_scenarios__scenario_id__annotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annotations/{annotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Modifier Annotation */
+        put: operations["modifier_annotation_annotations__annotation_id__put"];
+        post?: never;
+        /** Supprimer Annotation */
+        delete: operations["supprimer_annotation_annotations__annotation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/signalements": {
         parameters: {
             query?: never;
@@ -493,6 +528,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnnotationCreate */
+        AnnotationCreate: {
+            /** Element Id */
+            element_id: number;
+            /**
+             * Texte
+             * @default Nouvelle annotation
+             */
+            texte: string;
+        };
+        /** AnnotationOut */
+        AnnotationOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Element Id */
+            element_id: number;
+            /** Texte */
+            texte: string;
+            /** Offset X */
+            offset_x: number;
+            /** Offset Y */
+            offset_y: number;
+            /** Visible */
+            visible: boolean;
+        };
+        /** AnnotationUpdate */
+        AnnotationUpdate: {
+            /** Texte */
+            texte?: string | null;
+            /** Offset X */
+            offset_x?: number | null;
+            /** Offset Y */
+            offset_y?: number | null;
+            /** Visible */
+            visible?: boolean | null;
+        };
         /** CaptureTerrainCreate */
         CaptureTerrainCreate: {
             /** Geometrie */
@@ -1068,6 +1141,8 @@ export interface components {
             flux: components["schemas"]["FluxOut"][];
             /** Perspectives */
             perspectives: components["schemas"]["PerspectiveOut"][];
+            /** Annotations */
+            annotations: components["schemas"]["AnnotationOut"][];
             /** Nb Signalements En Attente */
             nb_signalements_en_attente: number;
         };
@@ -2119,6 +2194,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PerspectiveOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_annotation_scenarios__scenario_id__annotations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_annotation_annotations__annotation_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annotation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_annotation_annotations__annotation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                annotation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

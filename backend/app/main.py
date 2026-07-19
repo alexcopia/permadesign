@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api import (
+    annotations,
     catalogue,
     elements,
     evaluation,
@@ -58,6 +59,7 @@ app.include_router(elements.router)
 app.include_router(catalogue.router)
 app.include_router(flux.router)
 app.include_router(perspectives.router)
+app.include_router(annotations.router)
 app.include_router(signalements.router)
 app.include_router(geocode.router)
 app.include_router(evaluation.router)

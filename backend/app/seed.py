@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import (
+    Annotation,
     CategorieMenu,
     Element,
     Flux,
@@ -442,6 +443,22 @@ def seed_si_vide(session: Session) -> None:
             unite="kg/an",
             methode="manuel",
             parametres_utilises={},
+        )
+    )
+
+    # Annotation de démonstration (markdown) ancrée à la guilde du pommier.
+    session.add(
+        Annotation(
+            scenario_id=scenario.id,
+            element_id=pommier.id,
+            texte=(
+                "### Guilde du pommier\n\n"
+                "- Porte-greffe **MM106**\n"
+                "- Compagnes : consoude, capucine\n"
+                "- Récolte : *septembre*"
+            ),
+            offset_x=4,
+            offset_y=-3.5,
         )
     )
 

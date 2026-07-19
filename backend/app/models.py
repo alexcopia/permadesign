@@ -61,6 +61,9 @@ class Scenario(Base):
     perspectives: Mapped[list["Perspective"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    annotations: Mapped[list["Annotation"]] = relationship(
+        back_populates="scenario", cascade="all, delete-orphan"
+    )
 
 
 class CategorieMenu(Base):
@@ -227,6 +230,24 @@ class Perspective(Base):
     element_ids: Mapped[list] = mapped_column(JSON, default=list)
 
     scenario: Mapped[Scenario] = relationship(back_populates="perspectives")
+
+
+class Annotation(Base):
+    """Note de texte (markdown) ancrée à un élément du design. La boîte de texte
+    est positionnée par un décalage en coordonnées de grille depuis le point de
+    référence de l'élément ; elle est rendue face à l'écran, jamais déformée."""
+
+    __tablename__ = "annotations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id"))
+    element_id: Mapped[int] = mapped_column(ForeignKey("elements.id"))
+    texte: Mapped[str] = mapped_column(String, default="")
+    offset_x: Mapped[float] = mapped_column(Float, default=2.0)
+    offset_y: Mapped[float] = mapped_column(Float, default=-2.0)
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    scenario: Mapped[Scenario] = relationship(back_populates="annotations")
 
 
 class Notation(Base):

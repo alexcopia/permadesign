@@ -26,9 +26,12 @@ import type {
 } from '../api/client'
 import {
   useAjouterElementPerspective,
+  useCreerAnnotation,
   useCreerElement,
+  useModifierAnnotation,
   useModifierElement,
   useRetirerElementPerspective,
+  useSupprimerAnnotation,
   useSupprimerElement,
   useTerrain,
 } from '../api/hooks'
@@ -78,6 +81,7 @@ import {
 } from './projection'
 import { accrocher } from './snapping'
 import { BoussoleNord } from './BoussoleNord'
+import { AnnotationsCouche } from './AnnotationsCouche'
 import { EchelleCarre } from './EchelleCarre'
 import { MenuElement } from './MenuElement'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
@@ -145,6 +149,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const supprimerElement = useSupprimerElement(scenario.id)
   const ajouterElementPerspective = useAjouterElementPerspective(scenario.id)
   const retirerElementPerspective = useRetirerElementPerspective(scenario.id)
+  const creerAnnotation = useCreerAnnotation(scenario.id)
+  const modifierAnnotation = useModifierAnnotation(scenario.id)
+  const supprimerAnnotation = useSupprimerAnnotation(scenario.id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
 
@@ -1051,6 +1058,12 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     }
   }
 
+  // Annotations de l'élément visé par le menu contextuel (bascule affichage).
+  const annotationsMenu =
+    menu?.elementId != null
+      ? scenario.annotations.filter((a) => a.element_id === menu.elementId)
+      : []
+
   // Numéro de zone toujours affiché en texte, jamais porté par la seule couleur (spec 13.4).
   const etiquettesZones = zones.map((zone) => {
     const p = mondeVersEcran(pointReference(geometrieAffichee(zone).geometrie), camera)
@@ -1150,6 +1163,13 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             : 'Cliquez l’élément destination'}
         </div>
       )}
+      <AnnotationsCouche
+        annotations={scenario.annotations}
+        elementsParId={elementsParId}
+        camera={camera}
+        onModifier={(annotationId, data) => modifierAnnotation.mutate({ annotationId, data })}
+        onSupprimer={(annotationId) => supprimerAnnotation.mutate(annotationId)}
+      />
       {pasGrille > 0 && (
         <EchelleCarre
           zoom={camera.zoom}
@@ -1176,6 +1196,18 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             if (el) useUIStore.getState().copier([el])
           }}
           onColler={() => collerA(menu.monde)}
+          onAnnoter={() => {
+            if (menu.elementId != null) creerAnnotation.mutate({ elementId: menu.elementId })
+          }}
+          aAnnotation={annotationsMenu.length > 0}
+          annotationAffichee={annotationsMenu.some((a) => a.visible)}
+          onBasculerAnnotation={() => {
+            const cible = !annotationsMenu.some((a) => a.visible)
+            for (const a of annotationsMenu) {
+              if (a.visible !== cible)
+                modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
+            }
+          }}
           onAjouter={(perspectiveId) =>
             menu.elementId != null &&
             ajouterElementPerspective.mutate({ perspectiveId, elementId: menu.elementId })

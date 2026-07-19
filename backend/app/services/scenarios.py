@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Element, Perspective, Scenario, Signalement
+from ..models import Annotation, Element, Perspective, Scenario, Signalement
 from ..schemas.scenario import ScenarioCreate
 from .erreurs import IntrouvableError
 from .terrains import obtenir_terrain
@@ -126,6 +126,19 @@ def dupliquer_scenario(session: Session, scenario_id: int, nom: str) -> Scenario
                 element_ids=[
                     correspondance[i] for i in (perspective.element_ids or []) if i in correspondance
                 ],
+            )
+        )
+
+    # Copie des annotations (element_id remappé ; conservé tel quel pour un CMP partagé).
+    for annotation in original.annotations:
+        session.add(
+            Annotation(
+                scenario_id=copie.id,
+                element_id=correspondance.get(annotation.element_id, annotation.element_id),
+                texte=annotation.texte,
+                offset_x=annotation.offset_x,
+                offset_y=annotation.offset_y,
+                visible=annotation.visible,
             )
         )
     session.flush()
