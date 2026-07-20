@@ -51,12 +51,20 @@ import { trierParProfondeur } from './depthSort'
 import {
   dessinerBadge,
   dessinerFleche,
+  dessinerFlecheSolide,
   dessinerZone,
   projeterCercle,
   projeterEllipse,
   tracerPolyligne,
 } from './dessin'
 import { ElementSprite } from './ElementSprite'
+import {
+  type ContourNiveau,
+  lireNombre,
+  PENTE_DEFAUT,
+  TYPE_PENTE_DEFAUT,
+  vecteursPente,
+} from './topo'
 import {
   ajouterSommet,
   arrondir,
@@ -119,6 +127,44 @@ const STYLE_ZONE = {
   stroke: { color: 0xf6f3ec, width: 3 },
 }
 
+// Étiquette d'altitude d'une ligne de niveau (teinte ocre du type).
+const STYLE_ALTITUDE = {
+  fontFamily: 'system-ui, sans-serif',
+  fontSize: 12,
+  fontWeight: '600',
+  fill: 0x7a6440,
+  stroke: { color: 0xf6f3ec, width: 3 },
+}
+
+const COULEUR_VECTEUR_PENTE = 0x4a6b7d
+const RAYON_ANGLES_ZONE_PENTUE = 1.0
+
+// Injecte les valeurs par défaut des types topo à la pose : les zones pentues et
+// flèches de pente doivent toujours porter une pente (indication obligatoire) et
+// la zone pentue est arrondie par défaut.
+function appliquerDefautsTopo(data: ElementCreate): ElementCreate {
+  if (data.type_catalogue === 'zone_pentue') {
+    const geometrie =
+      data.geometrie.type === 'polygone' && !((data.geometrie.rayon_angles ?? 0) > 0)
+        ? { ...data.geometrie, rayon_angles: RAYON_ANGLES_ZONE_PENTUE }
+        : data.geometrie
+    return {
+      ...data,
+      geometrie,
+      attributs: {
+        pente_pct: PENTE_DEFAUT,
+        type_pente: TYPE_PENTE_DEFAUT,
+        orientation_deg: 0,
+        ...(data.attributs ?? {}),
+      },
+    }
+  }
+  if (data.type_catalogue === 'fleche_pente') {
+    return { ...data, attributs: { pente_pct: PENTE_DEFAUT, ...(data.attributs ?? {}) } }
+  }
+  return data
+}
+
 type Interaction =
   | { mode: 'pan'; ecranDepart: Point2D; cameraDepart: Camera }
   | { mode: 'rotation'; ecranDepart: Point2D; cameraDepart: Camera }
@@ -154,6 +200,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const unites = useUIStore((s) => s.unites)
+  const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
 
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
@@ -171,7 +218,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // refaire = restauration avec le même id).
   const creerAvecHistorique = useCallback(
     async (data: ElementCreate, label: string): Promise<ElementScenario> => {
-      const cree = await creerElement.mutateAsync(data)
+      const cree = await creerElement.mutateAsync(appliquerDefautsTopo(data))
       enregistrerHistorique({
         label,
         annuler: async () => {
@@ -1031,6 +1078,37 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     [scenario.elements, camera, selectionIds, geoTemporaire, vueGeometrie],
   )
 
+  // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
+  // niveau (opt-in). Ne fait rien tant que le calque est masqué.
+  const drawVecteursPente = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (!afficherVecteursPente) return
+      const contours: ContourNiveau[] = scenario.elements
+        .filter(
+          (e) =>
+            e.type_catalogue === 'ligne_niveau' &&
+            e.visible &&
+            geometrieAffichee(e).geometrie.type === 'ligne',
+        )
+        .map((e) => ({
+          points: pointsAffichage(geometrieAffichee(e).geometrie),
+          altitude: lireNombre(e.attributs, 'altitude', NaN),
+        }))
+      for (const v of vecteursPente(contours, tailleCelluleM)) {
+        dessinerFlecheSolide(
+          g,
+          [mondeVersEcran(v.a, camera), mondeVersEcran(v.b, camera)],
+          COULEUR_VECTEUR_PENTE,
+          v.epaisseur,
+          false,
+        )
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [afficherVecteursPente, scenario.elements, camera, tailleCelluleM, vueGeometrie, geoTemporaire],
+  )
+
   const drawFlux = useCallback(
     (g: Graphics) => {
       g.clear()
@@ -1274,6 +1352,16 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     return { id: zone.id, texte, x: p.x, y: p.y, fonctionnelle }
   })
 
+  // Étiquette d'altitude au milieu de chaque ligne de niveau visible.
+  const etiquettesAltitude = scenario.elements
+    .filter((e) => e.type_catalogue === 'ligne_niveau' && e.visible)
+    .map((e) => {
+      const p = mondeVersEcran(pointReference(geometrieAffichee(e).geometrie), camera)
+      const alt = lireNombre(e.attributs, 'altitude', NaN)
+      return { id: e.id, texte: Number.isFinite(alt) ? `${alt} m` : '', x: p.x, y: p.y }
+    })
+    .filter((e) => e.texte)
+
   const curseur = majEnfoncee
     ? undefined
     : outilArme || modeFlux
@@ -1307,6 +1395,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         >
           <pixiGraphics draw={drawGrille} eventMode="none" />
           <pixiGraphics draw={drawZones} eventMode="none" />
+          <pixiGraphics draw={drawVecteursPente} eventMode="none" />
           {etiquettesZones.map((e) =>
             createElement('pixiText', {
               key: `zone-${e.id}`,
@@ -1338,6 +1427,17 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             )
           })}
           <pixiGraphics draw={drawFlux} eventMode="none" />
+          {etiquettesAltitude.map((e) =>
+            createElement('pixiText', {
+              key: `alt-${e.id}`,
+              text: e.texte,
+              x: e.x,
+              y: e.y,
+              anchor: 0.5,
+              style: STYLE_ALTITUDE,
+              eventMode: 'none',
+            }),
+          )}
           <pixiGraphics draw={drawBadges} eventMode="none" />
           <pixiGraphics draw={drawPoignees} eventMode="none" />
           <pixiGraphics draw={drawApercu} eventMode="none" />

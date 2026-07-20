@@ -57,6 +57,11 @@ interface UIState {
 
   panneau: PanneauLateral
   setPanneau: (panneau: PanneauLateral) => void
+
+  // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
+  // niveau (opt-in, masqué par défaut).
+  afficherVecteursPente: boolean
+  setAfficherVecteursPente: (actif: boolean) => void
 }
 
 const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
@@ -115,4 +120,7 @@ export const useUIStore = create<UIState>((set) => ({
 
   panneau: 'element',
   setPanneau: (panneau) => set({ panneau }),
+
+  afficherVecteursPente: false,
+  setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),
 }))

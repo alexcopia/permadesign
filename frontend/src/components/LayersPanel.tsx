@@ -21,11 +21,17 @@ import {
 import { commandeCreation, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 
-// Panneau de perspectives (accordéons verticaux). 4 perspectives par défaut,
+// Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
 // calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
-// zones (sous-perspectives permacoles/fonctionnelles), flux. Plus des
-// perspectives personnalisées (groupes nommés d'éléments) créées/supprimées ici
-// et alimentées par le menu contextuel du canvas.
+// zones (sous-perspectives permacoles/fonctionnelles), flux, annotations,
+// topologie (relief et eau) — un élément peut relever de plusieurs vues à la
+// fois. Plus des perspectives personnalisées
+// (groupes nommés d'éléments) créées/supprimées ici et alimentées par le menu
+// contextuel du canvas.
+
+// Sous-catégories de la perspective Topologie : relief (forme du terrain) vs
+// hydrographie (eau). Tout type topo hors relief est rangé en hydrographie.
+const TYPES_RELIEF = new Set(['ligne_niveau', 'zone_pentue', 'fleche_pente'])
 
 // ● tout visible · ○ tout caché · ◐ mixte · null si vide.
 function oeilGroupe(visibles: boolean[]): string | null {
@@ -53,6 +59,8 @@ export function LayersPanel({
   const supprimerPerspective = useSupprimerPerspective(scenario.id)
   const modifierAnnotation = useModifierAnnotation(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
+  const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
+  const setAfficherVecteursPente = useUIStore((s) => s.setAfficherVecteursPente)
   const { data: typesFlux } = useTypesFlux()
 
   // On suit les accordéons *fermés* : ainsi toute perspective (dont les
@@ -84,10 +92,28 @@ export function LayersPanel({
     return e?.nom || typesParSlug.get(e?.type_catalogue ?? '')?.libelle || `#${id}`
   }
 
-  const guildes = scenario.elements.filter((e) => !estZone(e) && e.categorie_erp === 'GLD')
-  const infrastructures = scenario.elements.filter(
-    (e) => !estZone(e) && e.categorie_erp !== 'GLD',
+  // Types rattachés à la catégorie « topologie » du catalogue (relief / eau).
+  const slugsTopo = new Set(
+    catalogue.types.filter((t) => t.categories_menu.includes('topologie')).map((t) => t.slug),
   )
+  const estTopo = (e: ElementScenario) => slugsTopo.has(e.type_catalogue)
+  // Exclusivement topologique = descripteur naturel du relief/eau (source,
+  // ruisseau, courbe de niveau, cuvette, pente) : présent dans Topologie mais
+  // PAS dans Infrastructures. Les ouvrages hydrauliques (baissière, fossé, noue,
+  // canal — catégorie WRK), eux, apparaissent dans les deux vues, et une source
+  // aménagée (objet composite ELT) relève d'Infrastructures.
+  const estTopoExclusif = (e: ElementScenario) => estTopo(e) && e.categorie_erp !== 'WRK'
+
+  const guildes = scenario.elements.filter((e) => !estZone(e) && e.categorie_erp === 'GLD')
+  // Les perspectives sont des vues qui se recouvrent : un même élément peut
+  // apparaître dans plusieurs à la fois (ex. une baissière est à la fois une
+  // infrastructure et un élément de topologie).
+  const infrastructures = scenario.elements.filter(
+    (e) => !estZone(e) && e.categorie_erp !== 'GLD' && !estTopoExclusif(e),
+  )
+  const topologie = scenario.elements.filter(estTopo)
+  const relief = topologie.filter((e) => TYPES_RELIEF.has(e.type_catalogue))
+  const hydrographie = topologie.filter((e) => !TYPES_RELIEF.has(e.type_catalogue))
   const zonesPermacoles = scenario.elements.filter((e) => estZone(e) === 'permacole')
   const zonesFonctionnelles = scenario.elements.filter((e) => estZone(e) === 'fonctionnelle')
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
@@ -320,6 +346,50 @@ export function LayersPanel({
           'annotations',
           scenario.annotations.map(rangAnnotation),
           'Aucune annotation — clic droit sur un élément puis « Annoter ».',
+        )}
+      </div>
+
+      <div className="perspective">
+        {enTete(
+          'topologie',
+          'Topologie',
+          topologie.length,
+          oeilGroupe(topologie.map((e) => e.visible)),
+          () => basculerEls(topologie),
+        )}
+        {estOuvert('topologie') && (
+          <div className="perspective-corps">
+            <div className="perspective sous">
+              {enTete(
+                'topo-relief',
+                'Relief',
+                relief.length,
+                oeilGroupe(relief.map((e) => e.visible)),
+                () => basculerEls(relief),
+                { niveau: 1 },
+              )}
+              {corps('topo-relief', relief.map(rangElement), 'Aucun élément de relief.')}
+            </div>
+            <div className="perspective sous">
+              {enTete(
+                'topo-hydro',
+                'Hydrographie',
+                hydrographie.length,
+                oeilGroupe(hydrographie.map((e) => e.visible)),
+                () => basculerEls(hydrographie),
+                { niveau: 1 },
+              )}
+              {corps('topo-hydro', hydrographie.map(rangElement), 'Aucun élément hydrographique.')}
+            </div>
+            <label className="calque-option">
+              <input
+                type="checkbox"
+                checked={afficherVecteursPente}
+                onChange={(e) => setAfficherVecteursPente(e.target.checked)}
+              />
+              Vecteurs de pente (générés depuis les courbes de niveau)
+            </label>
+          </div>
         )}
       </div>
 

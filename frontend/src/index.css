@@ -834,6 +834,25 @@ h3 {
   padding: 0.15rem 0.3rem 0.3rem;
 }
 
+/* Option de calque (case à cocher) dans une perspective, ex. vecteurs de pente. */
+.calque-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.35rem 0.3rem 0.15rem;
+  font-size: 0.82rem;
+  color: var(--encre-douce);
+  cursor: pointer;
+}
+
+.calque-option input {
+  /* Annule le width:100% global des champs texte : une case à cocher garde sa
+     taille naturelle, sinon elle s'étire et repousse le libellé. */
+  width: auto;
+  flex: none;
+  margin-top: 0.15rem;
+}
+
 /* Bouton de suppression d'une perspective personnalisée. */
 .calque-suppr {
   border: none;

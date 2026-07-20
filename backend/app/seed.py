@@ -28,6 +28,7 @@ CATEGORIES_MENU = [
     ("clotures_limites", "Clôtures et limites", 6),
     ("energie", "Énergie", 7),
     ("zone", "Zone", 8),
+    ("topologie", "Topologie", 9),
 ]
 
 TYPES_CATALOGUE: list[dict] = [
@@ -171,6 +172,133 @@ TYPES_CATALOGUE: list[dict] = [
         "icone": {"couleur": "#7c8fa0", "couleur_contour": "#55677a", "forme": "losange"},
         "categories_menu": ["zone"],
     },
+    # --- Topologie (relief et gestion de l'eau) ----------------------------
+    {
+        "slug": "fosse",
+        "libelle": "Fossé",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
+            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
+        ],
+        "icone": {"couleur": "#8a6a4c", "couleur_contour": "#5f4832", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        "slug": "noue",
+        "libelle": "Noue",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
+            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
+        ],
+        "icone": {"couleur": "#6e94a8", "couleur_contour": "#4a6b7d", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        "slug": "baissiere",
+        "libelle": "Baissière (swale)",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
+            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
+            {"cle": "sur_courbe_niveau", "libelle": "Sur courbe de niveau", "type": "booleen"},
+        ],
+        "icone": {"couleur": "#5f8aa0", "couleur_contour": "#3f6070", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        # Source naturelle : descripteur exclusivement topologique (GNR). Une
+        # source aménagée (tubée + bassin) se modélise en objet composite (ELT).
+        "slug": "source",
+        "libelle": "Source",
+        "primitives": ["point"],
+        "categorie_erp_defaut": "GNR",
+        "schema_attributs": [
+            {"cle": "debit_l_min", "libelle": "Débit", "type": "nombre", "unite": "L/min"},
+            {"cle": "permanente", "libelle": "Permanente", "type": "booleen"},
+        ],
+        "icone": {"couleur": "#4a8ba8", "couleur_contour": "#2f5f78", "forme": "goutte"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        # Ruisseau : cours d'eau naturel, exclusivement topologique (GNR).
+        "slug": "ruisseau",
+        "libelle": "Ruisseau",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "GNR",
+        "schema_attributs": [
+            {"cle": "debit_l_min", "libelle": "Débit", "type": "nombre", "unite": "L/min"},
+            {"cle": "permanent", "libelle": "Permanent", "type": "booleen"},
+        ],
+        "icone": {"couleur": "#4a8ba8", "couleur_contour": "#2f5f78", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        "slug": "canal",
+        "libelle": "Canal",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
+            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
+            {"cle": "pente_pct", "libelle": "Pente", "type": "nombre", "unite": "%"},
+        ],
+        "icone": {"couleur": "#5b8296", "couleur_contour": "#3f6070", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        "slug": "ligne_niveau",
+        "libelle": "Ligne de niveau",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "GNR",
+        "schema_attributs": [
+            {"cle": "altitude", "libelle": "Altitude", "type": "nombre", "unite": "m", "decimales": 1},
+        ],
+        "icone": {"couleur": "#a58a5f", "couleur_contour": "#7a6440", "forme": "trait"},
+        "categories_menu": ["topologie"],
+    },
+    {
+        # Zone pentue (cuvette / colline / versant) : descripteur de relief,
+        # exclusivement topologique (GNR).
+        "slug": "zone_pentue",
+        "libelle": "Zone pentue",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "GNR",
+        "schema_attributs": [
+            {"cle": "pente_pct", "libelle": "Pente", "type": "nombre", "unite": "%", "min": 0, "max": 100},
+            {
+                "cle": "type_pente",
+                "libelle": "Type de pente",
+                "type": "liste",
+                "choix": ["cuvette", "colline", "directionnelle"],
+            },
+            {
+                "cle": "orientation_deg",
+                "libelle": "Orientation (si directionnelle)",
+                "type": "nombre",
+                "unite": "°",
+                "min": 0,
+                "max": 360,
+            },
+        ],
+        "icone": {"couleur": "#c2a878", "couleur_contour": "#8a7550", "forme": "losange"},
+        "categories_menu": ["topologie"],
+    },
+    {
+        "slug": "fleche_pente",
+        "libelle": "Flèche de pente",
+        "primitives": ["ligne"],
+        "categorie_erp_defaut": "GNR",
+        "schema_attributs": [
+            {"cle": "pente_pct", "libelle": "Pente", "type": "nombre", "unite": "%", "min": 0, "max": 100},
+        ],
+        "icone": {"couleur": "#6b5f4a", "couleur_contour": "#4a4235", "forme": "trait"},
+        "categories_menu": ["topologie"],
+    },
     {
         "slug": "element_libre",
         "libelle": "Élément libre",
@@ -210,14 +338,21 @@ TYPES_FLUX = [
 
 
 def seed_catalogue(session: Session) -> None:
-    if session.scalars(select(TypeCatalogue)).first() is not None:
-        return
+    # Upsert idempotent : on ajoute les catégories/types/flux manquants sans
+    # toucher aux données existantes, pour que de nouveaux types (ex. Topologie)
+    # apparaissent au redémarrage d'une base déjà peuplée.
+    cat_existantes = {c.slug for c in session.scalars(select(CategorieMenu)).all()}
     for slug, libelle, ordre in CATEGORIES_MENU:
-        session.add(CategorieMenu(slug=slug, libelle=libelle, ordre=ordre))
+        if slug not in cat_existantes:
+            session.add(CategorieMenu(slug=slug, libelle=libelle, ordre=ordre))
+    types_existants = {t.slug for t in session.scalars(select(TypeCatalogue)).all()}
     for definition in TYPES_CATALOGUE:
-        session.add(TypeCatalogue(**definition))
+        if definition["slug"] not in types_existants:
+            session.add(TypeCatalogue(**definition))
+    flux_existants = {f.slug for f in session.scalars(select(TypeFlux)).all()}
     for slug, libelle, unite in TYPES_FLUX:
-        session.add(TypeFlux(slug=slug, libelle=libelle, unite_defaut=unite))
+        if slug not in flux_existants:
+            session.add(TypeFlux(slug=slug, libelle=libelle, unite_defaut=unite))
     session.flush()
 
 
@@ -370,6 +505,70 @@ def seed_si_vide(session: Session) -> None:
         geometrie={"type": "ligne", "points": [[2, 2.8], [6, 5.2], [10.5, 6], [13, 5]], "mode": "courbe"},
         attributs={"revetement": "paillage", "largeur_m": 1.2},
         nom="Chemin de la guilde",
+    )
+
+    # Topologie de démonstration : deux courbes de niveau (le calque « vecteurs
+    # de pente » en dérive des flèches), une baissière, une zone pentue en
+    # cuvette et une flèche de pente.
+    ajouter(
+        type_catalogue="ligne_niveau",
+        categorie_erp="GNR",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[16, 1], [20, 2], [24, 4]], "mode": "courbe"},
+        attributs={"altitude": 118.0},
+        nom="Courbe 118 m",
+    )
+    ajouter(
+        type_catalogue="ligne_niveau",
+        categorie_erp="GNR",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[15, 4.5], [19, 5.5], [23, 7.5]], "mode": "courbe"},
+        attributs={"altitude": 116.0},
+        nom="Courbe 116 m",
+    )
+    ajouter(
+        type_catalogue="baissiere",
+        categorie_erp="WRK",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[15.5, 3], [19.5, 4], [23.5, 6]], "mode": "courbe"},
+        attributs={"profondeur_m": 0.4, "largeur_m": 0.6, "sur_courbe_niveau": True},
+        nom="Baissière du versant",
+    )
+    ajouter(
+        type_catalogue="zone_pentue",
+        categorie_erp="GNR",
+        primitive_geometrique="polygone",
+        geometrie={
+            "type": "polygone",
+            "points": [[17, 12], [23, 12], [24, 17], [18, 18]],
+            "rayon_angles": 1.2,
+        },
+        attributs={"pente_pct": 8, "type_pente": "cuvette", "orientation_deg": 0},
+        nom="Cuvette est",
+    )
+    ajouter(
+        type_catalogue="fleche_pente",
+        categorie_erp="GNR",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[24, 1], [26, 8]], "mode": "angulaire"},
+        attributs={"pente_pct": 15},
+        nom="Pente nord-est",
+    )
+    ajouter(
+        type_catalogue="source",
+        categorie_erp="GNR",
+        primitive_geometrique="point",
+        geometrie={"type": "point", "x": 25.5, "y": 2},
+        attributs={"debit_l_min": 3, "permanente": True},
+        nom="Source du talus",
+    )
+    ajouter(
+        type_catalogue="ruisseau",
+        categorie_erp="GNR",
+        primitive_geometrique="ligne",
+        geometrie={"type": "ligne", "points": [[25.5, 2], [24, 6], [21.5, 10], [18.5, 14]], "mode": "courbe"},
+        attributs={"debit_l_min": 3, "permanent": False},
+        nom="Ruisseau du talus",
     )
 
     # Assignation initiale des zones (confinement du point de référence).

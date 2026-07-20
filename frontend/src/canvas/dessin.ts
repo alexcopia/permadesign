@@ -245,6 +245,31 @@ export function dessinerFleche(
   g.stroke({ width: selectionnee ? 3 : 1.8, color: selectionnee ? COULEUR_SELECTION : couleur })
 }
 
+// Flèche pleine (non tiretée) à épaisseur paramétrée : flèches de pente et
+// vecteurs de pente. L'épaisseur encode l'intensité (gradient / pente).
+export function dessinerFlecheSolide(
+  g: Graphics,
+  points: Point2D[],
+  couleur: number,
+  epaisseur: number,
+  selectionnee: boolean,
+) {
+  if (points.length < 2) return
+  const w = selectionnee ? epaisseur + 1.5 : epaisseur
+  const col = selectionnee ? COULEUR_SELECTION : couleur
+  tracerPolyligne(g, points)
+  g.stroke({ width: w, color: col })
+  const fin = points[points.length - 1]
+  const avant = points[points.length - 2]
+  const angle = Math.atan2(fin.y - avant.y, fin.x - avant.x)
+  const l = Math.max(8, w * 2.2)
+  g.moveTo(fin.x, fin.y)
+  g.lineTo(fin.x - l * Math.cos(angle - 0.42), fin.y - l * Math.sin(angle - 0.42))
+  g.moveTo(fin.x, fin.y)
+  g.lineTo(fin.x - l * Math.cos(angle + 0.42), fin.y - l * Math.sin(angle + 0.42))
+  g.stroke({ width: w, color: col })
+}
+
 // Badge de signalement : forme distincte (triangle), teinte bleue (spec 13.4).
 export function dessinerBadge(g: Graphics, p: Point2D) {
   const t = 9
