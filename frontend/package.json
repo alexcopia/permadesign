@@ -14,6 +14,7 @@
   "dependencies": {
     "@pixi/react": "^8.0.5",
     "@tanstack/react-query": "^5.101.2",
+    "html2canvas": "^1.4.1",
     "leaflet": "^1.9.4",
     "marked": "^18.0.6",
     "pixi.js": "^8.19.0",

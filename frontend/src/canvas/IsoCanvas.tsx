@@ -1,4 +1,5 @@
 import { Application, extend } from '@pixi/react'
+import html2canvas from 'html2canvas'
 import {
   Container,
   type FederatedPointerEvent,
@@ -249,6 +250,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // Coordonnées GPS du dernier clic (HUD) et repère « + » posé en terrain vide.
   const [coordsGps, setCoordsGps] = useState<{ lat: number; lon: number } | null>(null)
   const [marqueurMonde, setMarqueurMonde] = useState<Point2D | null>(null)
+  // Masque les surcouches d'édition (repère, poignées, aperçu, rectangle) le
+  // temps d'une capture d'image, pour qu'elles n'apparaissent pas dans le PNG.
+  const [enCapture, setEnCapture] = useState(false)
   // Menu contextuel (clic droit dans l'emprise), positionné dans le wrapper.
   // elementId/fluxId null = clic sur terrain vide (coller uniquement).
   const [menu, setMenu] = useState<
@@ -830,6 +834,43 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     setCamera(zoomerVersPoint(camera, { x: e.global.x, y: e.global.y }, facteur))
   }
 
+  // Télécharge le rendu du canvas en PNG : le WebGL (grille, zones, éléments,
+  // flux) plus les surcouches HTML/SVG (annotations, échelle, boussole),
+  // rasterisées via html2canvas. On exclut le bouton, les bandeaux d'aide et le
+  // relevé GPS, qui sont des contrôles/messages transitoires.
+  const telechargerImage = async () => {
+    const wrapper = wrapperRef.current
+    if (!wrapper) return
+    // Masque les surcouches d'édition et laisse Pixi redessiner (deux frames)
+    // avant de lire le tampon WebGL.
+    setEnCapture(true)
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+    try {
+      const rendu = await html2canvas(wrapper, {
+        backgroundColor: `#${COULEUR_FOND.toString(16).padStart(6, '0')}`,
+        scale: window.devicePixelRatio || 1,
+        logging: false,
+        ignoreElements: (el) =>
+          el.classList?.contains('canvas-telecharger') ||
+          el.classList?.contains('canvas-bandeau') ||
+          el.classList?.contains('coords-gps'),
+      })
+      rendu.toBlob((blob) => {
+        if (!blob) return
+        const url = URL.createObjectURL(blob)
+        const lien = document.createElement('a')
+        lien.href = url
+        lien.download = `${(scenario.nom || 'scenario').replace(/[^\w-]+/g, '_')}.png`
+        lien.click()
+        URL.revokeObjectURL(url)
+      }, 'image/png')
+    } finally {
+      setEnCapture(false)
+    }
+  }
+
   // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
   // rectangle par défaut) ?
   const dansEmprise = (p: Point2D): boolean => {
@@ -1019,7 +1060,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const drawPoignees = useCallback(
     (g: Graphics) => {
       g.clear()
-      if (!selectionPrincipale || !peutEditer) return
+      if (!selectionPrincipale || !peutEditer || enCapture) return
       const geometrie =
         geoTemporaire?.id === selectionPrincipale.id
           ? geoTemporaire.geometrie
@@ -1032,7 +1073,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectionPrincipale, geoTemporaire, camera, peutEditer],
+    [selectionPrincipale, geoTemporaire, camera, peutEditer, enCapture],
   )
 
   const geometrieEnCoursDePose = (): Geometrie | null => {
@@ -1095,6 +1136,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const drawApercu = useCallback(
     (g: Graphics) => {
       g.clear()
+      if (enCapture) return
       // Lien source -> curseur en mode flux.
       if (modeFlux && fluxSourceId !== null && curseurMonde) {
         const source = elementsParId.get(fluxSourceId)
@@ -1167,26 +1209,26 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [outilArme, curseurMonde, traceEnCours, camera, modeFlux, fluxSourceId],
+    [outilArme, curseurMonde, traceEnCours, camera, modeFlux, fluxSourceId, enCapture],
   )
 
   const drawRectangle = useCallback(
     (g: Graphics) => {
       g.clear()
-      if (!rectangleSelection) return
+      if (!rectangleSelection || enCapture) return
       const { a, b } = rectangleSelection
       g.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
       g.fill({ color: COULEUR_SELECTION, alpha: 0.08 })
       g.stroke({ width: 1, color: COULEUR_SELECTION })
     },
-    [rectangleSelection],
+    [rectangleSelection, enCapture],
   )
 
   // Repère « + » discret sur le point cliqué en terrain vide (suit pan/zoom).
   const drawMarqueur = useCallback(
     (g: Graphics) => {
       g.clear()
-      if (!marqueurMonde) return
+      if (!marqueurMonde || enCapture) return
       const p = mondeVersEcran(marqueurMonde, camera)
       const r = 7
       g.moveTo(p.x - r, p.y)
@@ -1195,7 +1237,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       g.lineTo(p.x, p.y + r)
       g.stroke({ width: 1.5, color: COULEUR_SELECTION, alpha: 0.7 })
     },
-    [marqueurMonde, camera],
+    [marqueurMonde, camera, enCapture],
   )
 
   // Étiquette de mesure temps réel (pose et édition par poignée).
@@ -1247,7 +1289,12 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       style={majEnfoncee ? undefined : { cursor: curseur }}
       onContextMenu={onContextMenu}
     >
-      <Application resizeTo={wrapperRef} background={COULEUR_FOND} antialias>
+      <Application
+        resizeTo={wrapperRef}
+        background={COULEUR_FOND}
+        antialias
+        preserveDrawingBuffer
+      >
         <pixiContainer
           eventMode="static"
           hitArea={HIT_AREA}
@@ -1306,6 +1353,14 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             })}
         </pixiContainer>
       </Application>
+      <button
+        type="button"
+        className="canvas-telecharger"
+        onClick={() => void telechargerImage()}
+        title="Télécharger le canvas en image (PNG)"
+      >
+        ⤓ Image
+      </button>
       {!peutEditer && (
         <div className="canvas-bandeau">
           {vueTerrain
