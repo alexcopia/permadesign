@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.flux import FluxCreate, FluxOut, FluxUpdate
+from ..schemas.flux import FluxCreate, FluxOut, FluxRestore, FluxUpdate
 from ..services import flux as service
 from ..services.scenarios import obtenir_scenario
 
@@ -17,6 +17,11 @@ def _serialiser(session: Session, flux) -> dict:
 @router.post("/scenarios/{scenario_id}/flux", response_model=FluxOut, status_code=201)
 def creer_flux(scenario_id: int, data: FluxCreate, session: Session = Depends(get_session)):
     return _serialiser(session, service.creer_flux(session, scenario_id, data))
+
+
+@router.post("/scenarios/{scenario_id}/flux/restore", response_model=FluxOut, status_code=201)
+def restaurer_flux(scenario_id: int, data: FluxRestore, session: Session = Depends(get_session)):
+    return _serialiser(session, service.restaurer_flux(session, scenario_id, data))
 
 
 @router.put("/flux/{flux_id}", response_model=FluxOut)

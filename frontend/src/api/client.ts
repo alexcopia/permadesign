@@ -77,6 +77,9 @@ export const api = {
     request<ElementScenario>(`/elements/${elementId}`, put(data)),
   supprimerElement: (elementId: number) =>
     request<void>(`/elements/${elementId}`, { method: 'DELETE' }),
+  // Réinsère un élément avec son id d'origine (annulation d'une suppression).
+  restaurerElement: (scenarioId: number, element: ElementScenario) =>
+    request<ElementScenario>(`/scenarios/${scenarioId}/elements/restore`, post(element)),
   regrouperElements: (scenarioId: number, elementIds: number[], nom: string) =>
     request<ElementScenario>(
       `/scenarios/${scenarioId}/elements/regrouper`,
@@ -97,6 +100,8 @@ export const api = {
     request<Perspective>(`/scenarios/${scenarioId}/perspectives`, post({ nom })),
   supprimerPerspective: (perspectiveId: number) =>
     request<void>(`/perspectives/${perspectiveId}`, { method: 'DELETE' }),
+  restaurerPerspective: (scenarioId: number, perspective: Perspective) =>
+    request<Perspective>(`/scenarios/${scenarioId}/perspectives/restore`, post(perspective)),
   ajouterElementPerspective: (perspectiveId: number, elementId: number) =>
     request<Perspective>(`/perspectives/${perspectiveId}/elements/${elementId}`, { method: 'POST' }),
   retirerElementPerspective: (perspectiveId: number, elementId: number) =>
@@ -110,12 +115,16 @@ export const api = {
     request<Annotation>(`/annotations/${annotationId}`, put(data)),
   supprimerAnnotation: (annotationId: number) =>
     request<void>(`/annotations/${annotationId}`, { method: 'DELETE' }),
+  restaurerAnnotation: (scenarioId: number, annotation: Annotation) =>
+    request<Annotation>(`/scenarios/${scenarioId}/annotations/restore`, post(annotation)),
 
   creerFlux: (scenarioId: number, data: FluxCreate) =>
     request<FluxScenario>(`/scenarios/${scenarioId}/flux`, post(data)),
   modifierFlux: (fluxId: number, data: FluxUpdate) =>
     request<FluxScenario>(`/flux/${fluxId}`, put(data)),
   supprimerFlux: (fluxId: number) => request<void>(`/flux/${fluxId}`, { method: 'DELETE' }),
+  restaurerFlux: (scenarioId: number, flux: FluxScenario) =>
+    request<FluxScenario>(`/scenarios/${scenarioId}/flux/restore`, post(flux)),
 
   listerSignalements: (scenarioId: number) =>
     request<SignalementScenario[]>(`/scenarios/${scenarioId}/signalements`),

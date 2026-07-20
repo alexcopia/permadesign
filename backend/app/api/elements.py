@@ -9,6 +9,7 @@ from ..schemas.element import (
     EcartOut,
     ElementCreate,
     ElementOut,
+    ElementRestore,
     ElementUpdate,
     GeometrieSnapshotOut,
     RegrouperRequest,
@@ -32,6 +33,13 @@ def regrouper_elements(
     scenario_id: int, data: RegrouperRequest, session: Session = Depends(get_session)
 ):
     return service.serialiser(service.regrouper(session, scenario_id, data))
+
+
+@router.post("/scenarios/{scenario_id}/elements/restore", response_model=ElementOut, status_code=201)
+def restaurer_element(
+    scenario_id: int, data: ElementRestore, session: Session = Depends(get_session)
+):
+    return service.serialiser(service.restaurer_element(session, scenario_id, data))
 
 
 @router.put("/elements/{element_id}", response_model=ElementOut)

@@ -3,7 +3,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Element, GeometrieSnapshot
-from ..schemas.element import CaptureTerrainCreate, ElementCreate, ElementUpdate, RegrouperRequest
+from ..schemas.element import (
+    CaptureTerrainCreate,
+    ElementCreate,
+    ElementRestore,
+    ElementUpdate,
+    RegrouperRequest,
+)
 from ..schemas.geometrie import Geometrie
 from . import catalogue as catalogue_service
 from . import zones as zones_service
@@ -74,6 +80,32 @@ def creer_element(session: Session, scenario_id: int, data: ElementCreate) -> El
             zones_service.detecter_chevauchements(session, scenario_id, element)
     else:
         zones_service.verifier_appartenance(session, element)
+    session.flush()
+    return element
+
+
+def restaurer_element(session: Session, scenario_id: int, data: ElementRestore) -> Element:
+    """Réinsère un élément supprimé avec son id d'origine (annulation)."""
+    obtenir_scenario(session, scenario_id)
+    element = Element(
+        id=data.id,
+        scenario_id=scenario_id,
+        type_catalogue=data.type_catalogue,
+        categorie_erp=data.categorie_erp,
+        primitive_geometrique=data.primitive_geometrique,
+        geometrie=data.geometrie.model_dump(),
+        attributs=data.attributs,
+        nom=data.nom,
+        description=data.description,
+        parent_id=data.parent_id,
+        visible=data.visible,
+        zone_permacole_id=data.zone_permacole_id,
+        zones_fonctionnelles_ids=data.zones_fonctionnelles_ids,
+        reference_externe=data.reference_externe,
+        reference_produit=data.reference_produit,
+        references_competences=data.references_competences,
+    )
+    session.add(element)
     session.flush()
     return element
 

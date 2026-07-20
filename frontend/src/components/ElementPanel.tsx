@@ -5,6 +5,7 @@ import {
   type Catalogue,
   type CategorieErp,
   type ElementScenario,
+  type ElementUpdate,
   type Geometrie,
   type ScenarioDetail,
 } from '../api/client'
@@ -16,6 +17,12 @@ import {
   useTerrain,
 } from '../api/hooks'
 import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
+import {
+  commandeCreation,
+  commandeModif,
+  commandeSuppression,
+  useHistoriqueStore,
+} from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -159,14 +166,26 @@ function DetailElement({
   const modifier = useModifierElement(scenario.id)
   const supprimer = useSupprimerElement(scenario.id)
   const creer = useCreerElement(scenario.id)
+  const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: terrain } = useTerrain(scenario.terrain_id)
+
+  // Applique une modification et l'enregistre pour l'annulation.
+  const modifierHist = (avant: ElementUpdate, apres: ElementUpdate, label: string) => {
+    modifier.mutate({ elementId: element.id, data: apres })
+    enregistrer(commandeModif(label, (d) => api.modifierElement(element.id, d), avant, apres))
+  }
 
   const dupliquer = async () => {
     // Copie indépendante et immédiate, décalée et sélectionnée.
-    const cree = await creer.mutateAsync(
-      proprietesCopie(element, DECALAGE_COPIE, DECALAGE_COPIE),
-    )
+    const cree = await creer.mutateAsync(proprietesCopie(element, DECALAGE_COPIE, DECALAGE_COPIE))
     setSelection([cree.id])
+    enregistrer(
+      commandeCreation(
+        'Duplication',
+        () => api.supprimerElement(cree.id),
+        () => api.restaurerElement(scenario.id, cree),
+      ),
+    )
   }
   const queryClient = useQueryClient()
 
@@ -200,8 +219,9 @@ function DetailElement({
   const tailleCellule = terrain?.taille_cellule_m ?? 0.4
 
   const enregistrerAttributs = (nouveaux: Record<string, unknown>) => {
+    const avant = attributs
     setAttributs(nouveaux)
-    modifier.mutate({ elementId: element.id, data: { attributs: nouveaux } })
+    modifierHist({ attributs: avant }, { attributs: nouveaux }, 'Modification d’attribut')
   }
 
   const simulerCapture = async () => {
@@ -334,7 +354,7 @@ function DetailElement({
           onChange={(e) => setNom(e.target.value)}
           onBlur={() =>
             nom !== (element.nom ?? '') &&
-            modifier.mutate({ elementId: element.id, data: { nom } })
+            modifierHist({ nom: element.nom ?? '' }, { nom }, 'Renommage')
           }
         />
       </label>
@@ -346,7 +366,11 @@ function DetailElement({
           onChange={(e) => setDescription(e.target.value)}
           onBlur={() =>
             description !== (element.description ?? '') &&
-            modifier.mutate({ elementId: element.id, data: { description } })
+            modifierHist(
+              { description: element.description ?? '' },
+              { description },
+              'Description',
+            )
           }
         />
       </label>
@@ -355,10 +379,11 @@ function DetailElement({
         <select
           value={element.categorie_erp}
           onChange={(e) =>
-            modifier.mutate({
-              elementId: element.id,
-              data: { categorie_erp: e.target.value as CategorieErp },
-            })
+            modifierHist(
+              { categorie_erp: element.categorie_erp },
+              { categorie_erp: e.target.value as CategorieErp },
+              'Catégorie ERP',
+            )
           }
         >
           {CATEGORIES_ERP.map((c) => (
@@ -386,15 +411,16 @@ function DetailElement({
             type="checkbox"
             checked={element.geometrie.mode === 'courbe'}
             onChange={(e) =>
-              modifier.mutate({
-                elementId: element.id,
-                data: {
+              modifierHist(
+                { geometrie: element.geometrie },
+                {
                   geometrie: {
                     ...element.geometrie,
                     mode: e.target.checked ? 'courbe' : 'angulaire',
                   } as Geometrie,
                 },
-              })
+                'Mode de ligne',
+              )
             }
           />{' '}
           Ligne en mode courbe
@@ -441,6 +467,13 @@ function DetailElement({
         onClick={() => {
           supprimer.mutate(element.id)
           setSelection([])
+          enregistrer(
+            commandeSuppression(
+              'Suppression',
+              () => api.restaurerElement(scenario.id, element),
+              () => api.supprimerElement(element.id),
+            ),
+          )
         }}
       >
         Supprimer
@@ -457,16 +490,24 @@ function ArrondiAngles({
   element: ElementScenario
 }) {
   const modifier = useModifierElement(scenario.id)
+  const enregistrerHist = useHistoriqueStore((s) => s.enregistrer)
   const valeurServeur =
     element.geometrie.type === 'polygone' ? (element.geometrie.rayon_angles ?? 0) : 0
   const [valeur, setValeur] = useState(valeurServeur)
   useEffect(() => setValeur(valeurServeur), [element.id, valeurServeur])
   const enregistrer = () => {
     if (element.geometrie.type !== 'polygone' || valeur === valeurServeur) return
-    modifier.mutate({
-      elementId: element.id,
-      data: { geometrie: { ...element.geometrie, rayon_angles: valeur } },
-    })
+    const avant = element.geometrie
+    const apres = { ...element.geometrie, rayon_angles: valeur }
+    modifier.mutate({ elementId: element.id, data: { geometrie: apres } })
+    enregistrerHist(
+      commandeModif(
+        'Arrondi des angles',
+        (g: Geometrie) => api.modifierElement(element.id, { geometrie: g }),
+        avant,
+        apres,
+      ),
+    )
   }
   return (
     <label>

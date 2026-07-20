@@ -1,5 +1,6 @@
-import type { FluxScenario, ScenarioDetail } from '../api/client'
+import { api, type FluxScenario, type FluxUpdate, type ScenarioDetail } from '../api/client'
 import { useModifierFlux, useSupprimerFlux, useTypesFlux } from '../api/hooks'
+import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { formatterLongueurM } from '../utils/unites'
 
@@ -8,9 +9,35 @@ const PERIODES = ['jour', 'semaine', 'mois', 'saison', 'an'] as const
 export function FluxPanel({ scenario, flux }: { scenario: ScenarioDetail; flux: FluxScenario }) {
   const unites = useUIStore((s) => s.unites)
   const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
-  const modifier = useModifierFlux(scenario.id)
-  const supprimer = useSupprimerFlux(scenario.id)
+  const modifierBrut = useModifierFlux(scenario.id)
+  const supprimerBrut = useSupprimerFlux(scenario.id)
+  const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: typesFlux } = useTypesFlux()
+
+  // Enveloppes qui enregistrent l'action pour l'annulation (avant/après déduits
+  // du flux courant pour la modification ; restauration pour la suppression).
+  const modifier = {
+    mutate: ({ fluxId, data }: { fluxId: number; data: FluxUpdate }) => {
+      const avant: FluxUpdate = {}
+      for (const cle of Object.keys(data) as (keyof FluxUpdate)[]) {
+        ;(avant as Record<string, unknown>)[cle] = (flux as Record<string, unknown>)[cle]
+      }
+      modifierBrut.mutate({ fluxId, data })
+      enregistrer(commandeModif('Flux', (d) => api.modifierFlux(fluxId, d), avant, data))
+    },
+  }
+  const supprimer = {
+    mutate: (fluxId: number) => {
+      supprimerBrut.mutate(fluxId)
+      enregistrer(
+        commandeSuppression(
+          'Suppression de flux',
+          () => api.restaurerFlux(scenario.id, flux),
+          () => api.supprimerFlux(fluxId),
+        ),
+      )
+    },
+  }
 
   const nomElement = (id: number) => {
     const e = scenario.elements.find((el) => el.id === id)

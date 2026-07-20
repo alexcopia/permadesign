@@ -21,6 +21,27 @@ class ElementCreate(BaseModel):
     parent_id: int | None = None
 
 
+class ElementRestore(BaseModel):
+    """Réinsertion d'un élément avec son id d'origine (annulation d'une
+    suppression) : préserve les références flux/annotations/perspectives."""
+
+    id: int
+    type_catalogue: str
+    categorie_erp: CategorieErp
+    primitive_geometrique: PrimitiveGeometrique
+    geometrie: Geometrie
+    attributs: dict = Field(default_factory=dict)
+    nom: str | None = None
+    description: str | None = None
+    parent_id: int | None = None
+    visible: bool = True
+    zone_permacole_id: int | None = None
+    zones_fonctionnelles_ids: list[int] = Field(default_factory=list)
+    reference_externe: str | None = None
+    reference_produit: str | None = None
+    references_competences: list[str] = Field(default_factory=list)
+
+
 class ElementUpdate(BaseModel):
     geometrie: Geometrie | None = None
     nom: str | None = None

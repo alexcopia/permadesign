@@ -21,6 +21,8 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
   const armerOutil = useUIStore((s) => s.armerOutil)
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
+  const modeFlux = useUIStore((s) => s.modeFlux)
+  const setModeFlux = useUIStore((s) => s.setModeFlux)
   const [recherche, setRecherche] = useState('')
   const [categorie, setCategorie] = useState<string | null>(null)
   const [choixPrimitivePour, setChoixPrimitivePour] = useState<string | null>(null)
@@ -118,6 +120,19 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
           {rendreEntree(elementLibre)}
         </div>
       )}
+
+      {/* Création de flux (clic source puis destination). */}
+      <div className="toolbar-flux">
+        <button
+          type="button"
+          className={modeFlux ? 'actif' : ''}
+          disabled={!peutEditer}
+          onClick={() => setModeFlux(!modeFlux)}
+          title="Créer un flux : cliquez la source puis la destination"
+        >
+          + Flux
+        </button>
+      </div>
 
       {outilArme && typeArme && (
         <div className="aide-pose">

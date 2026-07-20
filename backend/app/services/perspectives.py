@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Element, Perspective
-from ..schemas.perspective import PerspectiveCreate
+from ..schemas.perspective import PerspectiveCreate, PerspectiveRestore
 from .erreurs import IntrouvableError, ValidationMetierError
 from .scenarios import obtenir_scenario
 
@@ -34,6 +34,17 @@ def creer(session: Session, scenario_id: int, data: PerspectiveCreate) -> Perspe
 def supprimer(session: Session, perspective_id: int) -> None:
     session.delete(obtenir(session, perspective_id))
     session.flush()
+
+
+def restaurer(session: Session, scenario_id: int, data: PerspectiveRestore) -> Perspective:
+    """Réinsère une perspective supprimée avec son id d'origine (annulation)."""
+    obtenir_scenario(session, scenario_id)
+    perspective = Perspective(
+        id=data.id, scenario_id=scenario_id, nom=data.nom, element_ids=data.element_ids
+    )
+    session.add(perspective)
+    session.flush()
+    return perspective
 
 
 def _valider_element(session: Session, perspective: Perspective, element_id: int) -> None:

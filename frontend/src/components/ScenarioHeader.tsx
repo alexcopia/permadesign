@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { api, type ScenarioDetail } from '../api/client'
 import { useDupliquerScenario, useScenarios } from '../api/hooks'
+import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -20,13 +21,12 @@ export function ScenarioHeader({
   const queryClient = useQueryClient()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
   const dupliquer = useDupliquerScenario(scenario.id)
+  const { annuler, refaire, peutAnnuler, peutRefaire } = useHistorique(scenario.id)
 
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const setVueGeometrie = useUIStore((s) => s.setVueGeometrie)
   const unites = useUIStore((s) => s.unites)
   const setUnites = useUIStore((s) => s.setUnites)
-  const modeFlux = useUIStore((s) => s.modeFlux)
-  const setModeFlux = useUIStore((s) => s.setModeFlux)
   const setPanneau = useUIStore((s) => s.setPanneau)
 
   const [message, setMessage] = useState<string | null>(null)
@@ -64,6 +64,15 @@ export function ScenarioHeader({
 
       <span className="separateur" />
 
+      <button type="button" title="Annuler (Ctrl+Z)" disabled={!peutAnnuler} onClick={() => void annuler()}>
+        ↶
+      </button>
+      <button type="button" title="Rétablir (Ctrl+Y)" disabled={!peutRefaire} onClick={() => void refaire()}>
+        ↷
+      </button>
+
+      <span className="separateur" />
+
       <div className="bascule">
         <button
           type="button"
@@ -80,15 +89,6 @@ export function ScenarioHeader({
           Vérifié terrain
         </button>
       </div>
-
-      <button
-        type="button"
-        className={modeFlux ? 'actif' : ''}
-        onClick={() => setModeFlux(!modeFlux)}
-        title="Créer un flux : cliquez la source puis la destination"
-      >
-        + Flux
-      </button>
 
       <span className="separateur" />
 

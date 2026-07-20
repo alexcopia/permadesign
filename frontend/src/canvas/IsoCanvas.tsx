@@ -16,13 +16,15 @@ import {
   useState,
 } from 'react'
 
-import type {
-  Catalogue,
-  ElementScenario,
-  Geometrie,
-  ScenarioDetail,
-  SignalementScenario,
-  TypeCatalogue,
+import {
+  api,
+  type Catalogue,
+  type ElementCreate,
+  type ElementScenario,
+  type Geometrie,
+  type ScenarioDetail,
+  type SignalementScenario,
+  type TypeCatalogue,
 } from '../api/client'
 import {
   useAjouterElementPerspective,
@@ -33,8 +35,16 @@ import {
   useRetirerElementPerspective,
   useSupprimerAnnotation,
   useSupprimerElement,
+  useSupprimerFlux,
   useTerrain,
 } from '../api/hooks'
+import {
+  commandeCreation,
+  commandeModif,
+  commandeSuppression,
+  useHistorique,
+  useHistoriqueStore,
+} from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { trierParProfondeur } from './depthSort'
 import {
@@ -152,6 +162,67 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const creerAnnotation = useCreerAnnotation(scenario.id)
   const modifierAnnotation = useModifierAnnotation(scenario.id)
   const supprimerAnnotation = useSupprimerAnnotation(scenario.id)
+  const supprimerFlux = useSupprimerFlux(scenario.id)
+  const enregistrerHistorique = useHistoriqueStore((s) => s.enregistrer)
+  const { annuler, refaire } = useHistorique(scenario.id)
+
+  // Crée un élément et enregistre l'action pour l'annulation (annuler = suppr.,
+  // refaire = restauration avec le même id).
+  const creerAvecHistorique = useCallback(
+    async (data: ElementCreate, label: string): Promise<ElementScenario> => {
+      const cree = await creerElement.mutateAsync(data)
+      enregistrerHistorique({
+        label,
+        annuler: async () => {
+          await api.supprimerElement(cree.id)
+        },
+        refaire: async () => {
+          await api.restaurerElement(scenario.id, cree)
+        },
+      })
+      return cree
+    },
+    [creerElement, enregistrerHistorique, scenario.id],
+  )
+
+  // Supprime des éléments et enregistre l'action (annuler = restauration).
+  const supprimerAvecHistorique = useCallback(
+    (ids: number[]) => {
+      const elements = ids
+        .map((id) => scenario.elements.find((e) => e.id === id))
+        .filter((e): e is ElementScenario => e != null)
+      if (elements.length === 0) return
+      for (const e of elements) supprimerElement.mutate(e.id)
+      enregistrerHistorique({
+        label: 'Suppression',
+        annuler: async () => {
+          for (const e of elements) await api.restaurerElement(scenario.id, e)
+        },
+        refaire: async () => {
+          for (const e of elements) await api.supprimerElement(e.id)
+        },
+      })
+    },
+    [scenario.elements, scenario.id, supprimerElement, enregistrerHistorique],
+  )
+
+  // Supprime un flux et enregistre l'action (annuler = restauration).
+  const supprimerFluxAvecHistorique = useCallback(
+    (fluxId: number) => {
+      const flux = scenario.flux.find((f) => f.id === fluxId)
+      if (!flux) return
+      supprimerFlux.mutate(fluxId)
+      enregistrerHistorique(
+        commandeSuppression(
+          'Suppression de flux',
+          () => api.restaurerFlux(scenario.id, flux),
+          () => api.supprimerFlux(fluxId),
+        ),
+      )
+    },
+    [scenario.flux, scenario.id, supprimerFlux, enregistrerHistorique],
+  )
+
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
 
@@ -179,9 +250,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const [coordsGps, setCoordsGps] = useState<{ lat: number; lon: number } | null>(null)
   const [marqueurMonde, setMarqueurMonde] = useState<Point2D | null>(null)
   // Menu contextuel (clic droit dans l'emprise), positionné dans le wrapper.
-  // elementId null = clic sur terrain vide (coller uniquement).
+  // elementId/fluxId null = clic sur terrain vide (coller uniquement).
   const [menu, setMenu] = useState<
-    { x: number; y: number; monde: Point2D; elementId: number | null } | null
+    { x: number; y: number; monde: Point2D; elementId: number | null; fluxId: number | null } | null
   >(null)
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
 
@@ -279,24 +350,30 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const trace = useUIStore.getState().traceEnCours
     if (!outil) return
     if (outil.primitive === 'polygone' && trace.length >= 3) {
-      creerElement.mutate({
-        type_catalogue: outil.type,
-        primitive_geometrique: 'polygone',
-        geometrie: {
-          type: 'polygone',
-          points: trace,
-          rayon_angles: outil.type === 'mare' ? 0.6 : 0,
+      void creerAvecHistorique(
+        {
+          type_catalogue: outil.type,
+          primitive_geometrique: 'polygone',
+          geometrie: {
+            type: 'polygone',
+            points: trace,
+            rayon_angles: outil.type === 'mare' ? 0.6 : 0,
+          },
         },
-      })
+        'Création',
+      )
     } else if (outil.primitive === 'ligne' && trace.length >= 2) {
-      creerElement.mutate({
-        type_catalogue: outil.type,
-        primitive_geometrique: 'ligne',
-        geometrie: { type: 'ligne', points: trace, mode: 'angulaire' },
-      })
+      void creerAvecHistorique(
+        {
+          type_catalogue: outil.type,
+          primitive_geometrique: 'ligne',
+          geometrie: { type: 'ligne', points: trace, mode: 'angulaire' },
+        },
+        'Création',
+      )
     }
     useUIStore.getState().desarmerOutil()
-  }, [creerElement])
+  }, [creerAvecHistorique])
 
   // Copie la sélection courante dans le presse-papier (snapshots de propriétés).
   const copierSelection = useCallback(() => {
@@ -311,14 +388,22 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const { pressePapier, nbCollages } = useUIStore.getState()
     if (pressePapier.length === 0) return
     const decalage = DECALAGE_COPIE * (nbCollages + 1)
-    const nouveauxIds: number[] = []
+    const crees: ElementScenario[] = []
     for (const src of pressePapier) {
-      const cree = await creerElement.mutateAsync(proprietesCopie(src, decalage, decalage))
-      nouveauxIds.push(cree.id)
+      crees.push(await creerElement.mutateAsync(proprietesCopie(src, decalage, decalage)))
     }
     useUIStore.getState().enregistrerCollage()
-    setSelection(nouveauxIds)
-  }, [creerElement, setSelection])
+    setSelection(crees.map((e) => e.id))
+    enregistrerHistorique({
+      label: 'Collage',
+      annuler: async () => {
+        for (const e of crees) await api.supprimerElement(e.id)
+      },
+      refaire: async () => {
+        for (const e of crees) await api.restaurerElement(scenario.id, e)
+      },
+    })
+  }, [creerElement, setSelection, enregistrerHistorique, scenario.id])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -328,6 +413,16 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       if (cible instanceof HTMLInputElement || cible instanceof HTMLTextAreaElement) return
       if (e.ctrlKey || e.metaKey) {
         const touche = e.key.toLowerCase()
+        if (touche === 'z' && !e.shiftKey) {
+          void annuler()
+          e.preventDefault()
+          return
+        }
+        if (touche === 'y' || (touche === 'z' && e.shiftKey)) {
+          void refaire()
+          e.preventDefault()
+          return
+        }
         if (touche === 'c') {
           copierSelection()
           e.preventDefault()
@@ -347,8 +442,14 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         setModeFlux(false)
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && peutEditer) {
-        for (const id of useUIStore.getState().selectionIds) supprimerElement.mutate(id)
-        setSelection([])
+        const fluxSelectionne = useUIStore.getState().selectionFluxId
+        if (fluxSelectionne != null) {
+          supprimerFluxAvecHistorique(fluxSelectionne)
+          setSelectionFlux(null)
+        } else {
+          supprimerAvecHistorique(useUIStore.getState().selectionIds)
+          setSelection([])
+        }
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
@@ -367,10 +468,13 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     setSelection,
     setSelectionFlux,
     setModeFlux,
-    supprimerElement,
+    supprimerAvecHistorique,
+    supprimerFluxAvecHistorique,
     peutEditer,
     copierSelection,
     collerPressePapier,
+    annuler,
+    refaire,
   ])
 
   const poserClic = (mondeBrut: Point2D, terminer = false) => {
@@ -381,11 +485,14 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const type = typesParSlug.get(outilArme.type)
     switch (outilArme.primitive) {
       case 'point':
-        creerElement.mutate({
-          type_catalogue: outilArme.type,
-          primitive_geometrique: 'point',
-          geometrie: { type: 'point', x: point[0], y: point[1] },
-        })
+        void creerAvecHistorique(
+          {
+            type_catalogue: outilArme.type,
+            primitive_geometrique: 'point',
+            geometrie: { type: 'point', x: point[0], y: point[1] },
+          },
+          'Création',
+        )
         desarmerOutil()
         return
       case 'cercle':
@@ -398,21 +505,24 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           const dy = monde.y - cy
           const rayon = Math.hypot(dx, dy)
           if (rayon > 0.15) {
-            creerElement.mutate({
-              type_catalogue: outilArme.type,
-              primitive_geometrique: outilArme.primitive,
-              geometrie:
-                outilArme.primitive === 'cercle'
-                  ? { type: 'cercle', centre_x: cx, centre_y: cy, rayon: arrondir(rayon) }
-                  : {
-                      type: 'ellipse',
-                      centre_x: cx,
-                      centre_y: cy,
-                      rayon_x: arrondir(rayon),
-                      rayon_y: Math.max(0.15, arrondir(rayon * 0.6)),
-                      rotation: arrondir(Math.atan2(dy, dx)),
-                    },
-            })
+            void creerAvecHistorique(
+              {
+                type_catalogue: outilArme.type,
+                primitive_geometrique: outilArme.primitive,
+                geometrie:
+                  outilArme.primitive === 'cercle'
+                    ? { type: 'cercle', centre_x: cx, centre_y: cy, rayon: arrondir(rayon) }
+                    : {
+                        type: 'ellipse',
+                        centre_x: cx,
+                        centre_y: cy,
+                        rayon_x: arrondir(rayon),
+                        rayon_y: Math.max(0.15, arrondir(rayon * 0.6)),
+                        rotation: arrondir(Math.atan2(dy, dx)),
+                      },
+              },
+              'Création',
+            )
             desarmerOutil()
           }
         }
@@ -425,20 +535,23 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             const [x1, y1] = traceEnCours[0]
             const x2 = Math.abs(monde.x - x1) < 0.2 ? x1 + 0.2 : point[0]
             const y2 = Math.abs(monde.y - y1) < 0.2 ? y1 + 0.2 : point[1]
-            creerElement.mutate({
-              type_catalogue: outilArme.type,
-              primitive_geometrique: 'polygone',
-              geometrie: {
-                type: 'polygone',
-                points: [
-                  [x1, y1],
-                  [x2, y1],
-                  [x2, y2],
-                  [x1, y2],
-                ],
-                rayon_angles: 0,
+            void creerAvecHistorique(
+              {
+                type_catalogue: outilArme.type,
+                primitive_geometrique: 'polygone',
+                geometrie: {
+                  type: 'polygone',
+                  points: [
+                    [x1, y1],
+                    [x2, y1],
+                    [x2, y2],
+                    [x1, y2],
+                  ],
+                  rayon_angles: 0,
+                },
               },
-            })
+              'Création',
+            )
             desarmerOutil()
           }
           return
@@ -516,10 +629,16 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         if (e.altKey && poignee.type === 'sommet') {
           const nouvelle = supprimerSommet(geometrie, poignee.index)
           if (nouvelle !== geometrie) {
-            modifierElement.mutate({
-              elementId: selectionPrincipale.id,
-              data: { geometrie: nouvelle },
-            })
+            const id = selectionPrincipale.id
+            modifierElement.mutate({ elementId: id, data: { geometrie: nouvelle } })
+            enregistrerHistorique(
+              commandeModif(
+                'Suppression de sommet',
+                (g: Geometrie) => api.modifierElement(id, { geometrie: g }),
+                geometrie,
+                nouvelle,
+              ),
+            )
           }
           return
         }
@@ -533,8 +652,15 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       }
     }
 
-    // 2. Éléments (avant), puis flux, puis zones (dessous). Un clic qui
-    // sélectionne quelque chose retire le repère « + ».
+    // 2. Flux d'abord (dessinés au premier plan, zone de clic fine et précise),
+    // puis éléments, puis zones. Un clic qui sélectionne retire le repère « + ».
+    const fluxTouche = fluxSousCurseur(tracesFlux, ecran)
+    if (fluxTouche) {
+      setMarqueurMonde(null)
+      setSelectionFlux(fluxTouche.id)
+      return
+    }
+
     const cible = elementSousCurseur(elementsTries, monde, ecran, camera)
     if (cible) {
       setMarqueurMonde(null)
@@ -551,13 +677,6 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           mondeDepart: monde,
         }
       }
-      return
-    }
-
-    const fluxTouche = fluxSousCurseur(tracesFlux, ecran)
-    if (fluxTouche) {
-      setMarqueurMonde(null)
-      setSelectionFlux(fluxTouche.id)
       return
     }
 
@@ -662,11 +781,22 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     }
     if (interaction.mode === 'pan' || interaction.mode === 'rotation') return
     if (geoTemporaire && geoTemporaire.id === interaction.elementId) {
+      const id = interaction.elementId
+      const ancienne = interaction.geometrieInitiale
+      const nouvelle = geoTemporaire.geometrie
       try {
-        await modifierElement.mutateAsync({
-          elementId: interaction.elementId,
-          data: { geometrie: geoTemporaire.geometrie },
-        })
+        await modifierElement.mutateAsync({ elementId: id, data: { geometrie: nouvelle } })
+        if (JSON.stringify(ancienne) !== JSON.stringify(nouvelle)) {
+          enregistrerHistorique({
+            label: interaction.mode === 'poignee' ? 'Édition de géométrie' : 'Déplacement',
+            annuler: async () => {
+              await api.modifierElement(id, { geometrie: ancienne })
+            },
+            refaire: async () => {
+              await api.modifierElement(id, { geometrie: nouvelle })
+            },
+          })
+        }
       } finally {
         setGeoTemporaire(null)
       }
@@ -681,10 +811,17 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const geometrie = selectionPrincipale.geometrie
     const arete = areteSousCurseur(geometrie, ecran, camera)
     if (arete !== null) {
-      modifierElement.mutate({
-        elementId: selectionPrincipale.id,
-        data: { geometrie: ajouterSommet(geometrie, arete, monde) },
-      })
+      const id = selectionPrincipale.id
+      const apres = ajouterSommet(geometrie, arete, monde)
+      modifierElement.mutate({ elementId: id, data: { geometrie: apres } })
+      enregistrerHistorique(
+        commandeModif(
+          'Ajout de sommet',
+          (g: Geometrie) => api.modifierElement(id, { geometrie: g }),
+          geometrie,
+          apres,
+        ),
+      )
     }
   }
 
@@ -702,7 +839,8 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   }
 
   // Clic droit dans l'emprise : menu contextuel. Sur un élément : copier /
-  // perspectives ; sur terrain vide : coller à l'endroit cliqué.
+  // perspectives / supprimer ; sur un flux : supprimer ; sur terrain vide :
+  // coller à l'endroit cliqué.
   const onContextMenu = (e: ReactMouseEvent) => {
     e.preventDefault()
     const wrapper = wrapperRef.current
@@ -714,11 +852,22 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       setMenu(null)
       return
     }
+    // Flux d'abord (au premier plan), puis éléments/zones sous-jacents.
+    const fluxTouche = fluxSousCurseur(tracesFlux, ecran)
+    if (fluxTouche) {
+      setSelectionFlux(fluxTouche.id)
+      setMenu({ x: ecran.x, y: ecran.y, monde, elementId: null, fluxId: fluxTouche.id })
+      return
+    }
     const cible =
       elementSousCurseur(elementsTries, monde, ecran, camera) ??
       elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
-    if (cible) setSelection([cible.id])
-    setMenu({ x: ecran.x, y: ecran.y, monde, elementId: cible ? cible.id : null })
+    if (cible) {
+      setSelection([cible.id])
+      setMenu({ x: ecran.x, y: ecran.y, monde, elementId: cible.id, fluxId: null })
+      return
+    }
+    setMenu({ x: ecran.x, y: ecran.y, monde, elementId: null, fluxId: null })
   }
 
   // Colle le presse-papier centré sur `monde` (menu contextuel).
@@ -730,12 +879,20 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const cy = refs.reduce((s, p) => s + p.y, 0) / refs.length
     const dx = arrondir(monde.x - cx)
     const dy = arrondir(monde.y - cy)
-    const nouveauxIds: number[] = []
+    const crees: ElementScenario[] = []
     for (const src of presse) {
-      const cree = await creerElement.mutateAsync(proprietesCopie(src, dx, dy))
-      nouveauxIds.push(cree.id)
+      crees.push(await creerElement.mutateAsync(proprietesCopie(src, dx, dy)))
     }
-    setSelection(nouveauxIds)
+    setSelection(crees.map((e) => e.id))
+    enregistrerHistorique({
+      label: 'Collage',
+      annuler: async () => {
+        for (const e of crees) await api.supprimerElement(e.id)
+      },
+      refaire: async () => {
+        for (const e of crees) await api.restaurerElement(scenario.id, e)
+      },
+    })
   }
 
   // --- Couches de dessin ---------------------------------------------------
@@ -1167,8 +1324,34 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         annotations={scenario.annotations}
         elementsParId={elementsParId}
         camera={camera}
-        onModifier={(annotationId, data) => modifierAnnotation.mutate({ annotationId, data })}
-        onSupprimer={(annotationId) => supprimerAnnotation.mutate(annotationId)}
+        onModifier={(annotationId, data) => {
+          const a = scenario.annotations.find((x) => x.id === annotationId)
+          modifierAnnotation.mutate({ annotationId, data })
+          if (a) {
+            const avant: Record<string, unknown> = {}
+            for (const cle of Object.keys(data)) avant[cle] = (a as Record<string, unknown>)[cle]
+            enregistrerHistorique(
+              commandeModif(
+                'Annotation',
+                (d) => api.modifierAnnotation(annotationId, d),
+                avant,
+                data,
+              ),
+            )
+          }
+        }}
+        onSupprimer={(annotationId) => {
+          const a = scenario.annotations.find((x) => x.id === annotationId)
+          supprimerAnnotation.mutate(annotationId)
+          if (a)
+            enregistrerHistorique(
+              commandeSuppression(
+                'Suppression d’annotation',
+                () => api.restaurerAnnotation(scenario.id, a),
+                () => api.supprimerAnnotation(annotationId),
+              ),
+            )
+        }}
       />
       {pasGrille > 0 && (
         <EchelleCarre
@@ -1189,6 +1372,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           x={menu.x}
           y={menu.y}
           elementId={menu.elementId}
+          fluxId={menu.fluxId}
           perspectives={scenario.perspectives}
           pressePapierVide={pressePapierVide}
           onCopier={() => {
@@ -1197,25 +1381,69 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           }}
           onColler={() => collerA(menu.monde)}
           onAnnoter={() => {
-            if (menu.elementId != null) creerAnnotation.mutate({ elementId: menu.elementId })
+            if (menu.elementId == null) return
+            void creerAnnotation.mutateAsync({ elementId: menu.elementId }).then((cree) =>
+              enregistrerHistorique(
+                commandeCreation(
+                  'Annotation',
+                  () => api.supprimerAnnotation(cree.id),
+                  () => api.restaurerAnnotation(scenario.id, cree),
+                ),
+              ),
+            )
           }}
           aAnnotation={annotationsMenu.length > 0}
           annotationAffichee={annotationsMenu.some((a) => a.visible)}
           onBasculerAnnotation={() => {
             const cible = !annotationsMenu.some((a) => a.visible)
-            for (const a of annotationsMenu) {
-              if (a.visible !== cible)
-                modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
-            }
+            const changees = annotationsMenu.filter((a) => a.visible !== cible)
+            for (const a of changees)
+              modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
+            enregistrerHistorique({
+              label: cible ? 'Afficher annotation' : 'Cacher annotation',
+              annuler: async () => {
+                for (const a of changees)
+                  await api.modifierAnnotation(a.id, { visible: a.visible })
+              },
+              refaire: async () => {
+                for (const a of changees) await api.modifierAnnotation(a.id, { visible: cible })
+              },
+            })
           }}
-          onAjouter={(perspectiveId) =>
-            menu.elementId != null &&
-            ajouterElementPerspective.mutate({ perspectiveId, elementId: menu.elementId })
-          }
-          onRetirer={(perspectiveId) =>
-            menu.elementId != null &&
-            retirerElementPerspective.mutate({ perspectiveId, elementId: menu.elementId })
-          }
+          onAjouter={(perspectiveId) => {
+            if (menu.elementId == null) return
+            const elementId = menu.elementId
+            ajouterElementPerspective.mutate({ perspectiveId, elementId })
+            enregistrerHistorique(
+              commandeCreation(
+                'Ajout à une perspective',
+                () => api.retirerElementPerspective(perspectiveId, elementId),
+                () => api.ajouterElementPerspective(perspectiveId, elementId),
+              ),
+            )
+          }}
+          onRetirer={(perspectiveId) => {
+            if (menu.elementId == null) return
+            const elementId = menu.elementId
+            retirerElementPerspective.mutate({ perspectiveId, elementId })
+            enregistrerHistorique(
+              commandeCreation(
+                'Retrait d’une perspective',
+                () => api.ajouterElementPerspective(perspectiveId, elementId),
+                () => api.retirerElementPerspective(perspectiveId, elementId),
+              ),
+            )
+          }}
+          onSupprimer={() => {
+            if (menu.elementId == null) return
+            supprimerAvecHistorique([menu.elementId])
+            setSelection([])
+          }}
+          onSupprimerFlux={() => {
+            if (menu.fluxId == null) return
+            supprimerFluxAvecHistorique(menu.fluxId)
+            setSelectionFlux(null)
+          }}
           onFermer={() => setMenu(null)}
         />
       )}

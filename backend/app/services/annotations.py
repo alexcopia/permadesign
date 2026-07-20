@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Annotation, Element
-from ..schemas.annotation import AnnotationCreate, AnnotationUpdate
+from ..schemas.annotation import AnnotationCreate, AnnotationRestore, AnnotationUpdate
 from .erreurs import IntrouvableError, ValidationMetierError
 from .scenarios import obtenir_scenario
 
@@ -49,3 +49,20 @@ def modifier(session: Session, annotation_id: int, data: AnnotationUpdate) -> An
 def supprimer(session: Session, annotation_id: int) -> None:
     session.delete(obtenir(session, annotation_id))
     session.flush()
+
+
+def restaurer(session: Session, scenario_id: int, data: AnnotationRestore) -> Annotation:
+    """Réinsère une annotation supprimée avec son id d'origine (annulation)."""
+    obtenir_scenario(session, scenario_id)
+    annotation = Annotation(
+        id=data.id,
+        scenario_id=scenario_id,
+        element_id=data.element_id,
+        texte=data.texte,
+        offset_x=data.offset_x,
+        offset_y=data.offset_y,
+        visible=data.visible,
+    )
+    session.add(annotation)
+    session.flush()
+    return annotation

@@ -1065,3 +1065,21 @@ h3 {
 .annotation-barre button svg {
   display: block;
 }
+
+.menu-action-danger {
+  color: var(--accent);
+}
+
+.menu-action-danger:hover {
+  background: var(--fond-panneau);
+}
+
+.toolbar-flux {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--bordure);
+  padding-top: 0.7rem;
+}
+
+.toolbar-flux button {
+  width: 100%;
+}

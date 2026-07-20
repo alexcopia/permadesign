@@ -126,6 +126,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/elements/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restaurer Element */
+        post: operations["restaurer_element_scenarios__scenario_id__elements_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/elements/{element_id}": {
         parameters: {
             query?: never;
@@ -282,6 +299,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/flux/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restaurer Flux */
+        post: operations["restaurer_flux_scenarios__scenario_id__flux_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/flux/{flux_id}": {
         parameters: {
             query?: never;
@@ -312,6 +346,23 @@ export interface paths {
         put?: never;
         /** Creer Perspective */
         post: operations["creer_perspective_scenarios__scenario_id__perspectives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/perspectives/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restaurer Perspective */
+        post: operations["restaurer_perspective_scenarios__scenario_id__perspectives_restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -364,6 +415,23 @@ export interface paths {
         put?: never;
         /** Creer Annotation */
         post: operations["creer_annotation_scenarios__scenario_id__annotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/annotations/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restaurer Annotation */
+        post: operations["restaurer_annotation_scenarios__scenario_id__annotations_restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -555,6 +623,33 @@ export interface components {
             /** Visible */
             visible: boolean;
         };
+        /** AnnotationRestore */
+        AnnotationRestore: {
+            /** Id */
+            id: number;
+            /** Element Id */
+            element_id: number;
+            /**
+             * Texte
+             * @default
+             */
+            texte: string;
+            /**
+             * Offset X
+             * @default 2
+             */
+            offset_x: number;
+            /**
+             * Offset Y
+             * @default -2
+             */
+            offset_y: number;
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+        };
         /** AnnotationUpdate */
         AnnotationUpdate: {
             /** Texte */
@@ -689,6 +784,54 @@ export interface components {
             derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
             dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
         };
+        /**
+         * ElementRestore
+         * @description Réinsertion d'un élément avec son id d'origine (annulation d'une
+         *     suppression) : préserve les références flux/annotations/perspectives.
+         */
+        ElementRestore: {
+            /** Id */
+            id: number;
+            /** Type Catalogue */
+            type_catalogue: string;
+            /**
+             * Categorie Erp
+             * @enum {string}
+             */
+            categorie_erp: "GLD" | "WRK" | "CMP" | "ELT" | "GNR";
+            /**
+             * Primitive Geometrique
+             * @enum {string}
+             */
+            primitive_geometrique: "point" | "cercle" | "ellipse" | "polygone" | "ligne";
+            /** Geometrie */
+            geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
+            /** Attributs */
+            attributs?: {
+                [key: string]: unknown;
+            };
+            /** Nom */
+            nom?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Parent Id */
+            parent_id?: number | null;
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+            /** Zone Permacole Id */
+            zone_permacole_id?: number | null;
+            /** Zones Fonctionnelles Ids */
+            zones_fonctionnelles_ids?: number[];
+            /** Reference Externe */
+            reference_externe?: string | null;
+            /** Reference Produit */
+            reference_produit?: string | null;
+            /** References Competences */
+            references_competences?: string[];
+        };
         /** ElementUpdate */
         ElementUpdate: {
             /** Geometrie */
@@ -790,6 +933,38 @@ export interface components {
             distance?: number | null;
             /** Distance M */
             distance_m?: number | null;
+        };
+        /** FluxRestore */
+        FluxRestore: {
+            /** Id */
+            id: number;
+            /** Type Flux Id */
+            type_flux_id?: string | null;
+            /** Type Flux Libre */
+            type_flux_libre?: string | null;
+            /** Source Id */
+            source_id: number;
+            /** Destination Id */
+            destination_id: number;
+            /** Chemin Id */
+            chemin_id?: number | null;
+            /** Quantite Valeur */
+            quantite_valeur?: number | null;
+            /** Quantite Unite */
+            quantite_unite?: string | null;
+            /** Frequence Valeur */
+            frequence_valeur?: number | null;
+            /** Frequence Periode */
+            frequence_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /** Temps Travail Valeur */
+            temps_travail_valeur?: number | null;
+            /** Temps Travail Periode */
+            temps_travail_periode?: ("jour" | "semaine" | "mois" | "saison" | "an") | null;
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
         };
         /** FluxUpdate */
         FluxUpdate: {
@@ -1018,6 +1193,15 @@ export interface components {
             nom: string;
             /** Element Ids */
             element_ids: number[];
+        };
+        /** PerspectiveRestore */
+        PerspectiveRestore: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Element Ids */
+            element_ids?: number[];
         };
         /** PlantInGuildOut */
         PlantInGuildOut: {
@@ -1615,6 +1799,41 @@ export interface operations {
             };
         };
     };
+    restaurer_element_scenarios__scenario_id__elements_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ElementRestore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     modifier_element_elements__element_id__put: {
         parameters: {
             query?: never;
@@ -1983,6 +2202,41 @@ export interface operations {
             };
         };
     };
+    restaurer_flux_scenarios__scenario_id__flux_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FluxRestore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FluxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     modifier_flux_flux__flux_id__put: {
         parameters: {
             query?: never;
@@ -2113,6 +2367,41 @@ export interface operations {
             };
         };
     };
+    restaurer_perspective_scenarios__scenario_id__perspectives_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerspectiveRestore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     supprimer_perspective_perspectives__perspective_id__delete: {
         parameters: {
             query?: never;
@@ -2218,6 +2507,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnnotationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restaurer_annotation_scenarios__scenario_id__annotations_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationRestore"];
             };
         };
         responses: {

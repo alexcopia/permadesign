@@ -1,12 +1,13 @@
 import { type ReactNode, useState } from 'react'
 
-import type {
-  Annotation,
-  Catalogue,
-  ElementScenario,
-  FluxScenario,
-  Perspective,
-  ScenarioDetail,
+import {
+  api,
+  type Annotation,
+  type Catalogue,
+  type ElementScenario,
+  type FluxScenario,
+  type Perspective,
+  type ScenarioDetail,
 } from '../api/client'
 import {
   useCreerPerspective,
@@ -17,6 +18,7 @@ import {
   useSupprimerPerspective,
   useTypesFlux,
 } from '../api/hooks'
+import { commandeCreation, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 
 // Panneau de perspectives (accordéons verticaux). 4 perspectives par défaut,
@@ -50,6 +52,7 @@ export function LayersPanel({
   const creerPerspective = useCreerPerspective(scenario.id)
   const supprimerPerspective = useSupprimerPerspective(scenario.id)
   const modifierAnnotation = useModifierAnnotation(scenario.id)
+  const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: typesFlux } = useTypesFlux()
 
   // On suit les accordéons *fermés* : ainsi toute perspective (dont les
@@ -330,7 +333,19 @@ export function LayersPanel({
         onSubmit={(e) => {
           e.preventDefault()
           const nom = nouveauNom.trim()
-          if (nom) creerPerspective.mutate(nom, { onSuccess: () => setNouveauNom('') })
+          if (nom)
+            creerPerspective.mutate(nom, {
+              onSuccess: (creee) => {
+                setNouveauNom('')
+                enregistrer(
+                  commandeCreation(
+                    'Création de perspective',
+                    () => api.supprimerPerspective(creee.id),
+                    () => api.restaurerPerspective(scenario.id, creee),
+                  ),
+                )
+              },
+            })
         }}
       >
         <input
@@ -359,11 +374,19 @@ export function LayersPanel({
                 type="button"
                 className="danger"
                 disabled={supprimerPerspective.isPending}
-                onClick={() =>
-                  supprimerPerspective.mutate(aSupprimer.id, {
+                onClick={() => {
+                  const perspective = aSupprimer
+                  supprimerPerspective.mutate(perspective.id, {
                     onSuccess: () => setASupprimer(null),
                   })
-                }
+                  enregistrer(
+                    commandeSuppression(
+                      'Suppression de perspective',
+                      () => api.restaurerPerspective(scenario.id, perspective),
+                      () => api.supprimerPerspective(perspective.id),
+                    ),
+                  )
+                }}
               >
                 Supprimer
               </button>

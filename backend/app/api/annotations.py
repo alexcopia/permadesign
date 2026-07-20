@@ -2,7 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.annotation import AnnotationCreate, AnnotationOut, AnnotationUpdate
+from ..schemas.annotation import (
+    AnnotationCreate,
+    AnnotationOut,
+    AnnotationRestore,
+    AnnotationUpdate,
+)
 from ..services import annotations as service
 
 router = APIRouter(tags=["annotations"])
@@ -13,6 +18,13 @@ def creer_annotation(
     scenario_id: int, data: AnnotationCreate, session: Session = Depends(get_session)
 ):
     return service.creer(session, scenario_id, data)
+
+
+@router.post("/scenarios/{scenario_id}/annotations/restore", response_model=AnnotationOut, status_code=201)
+def restaurer_annotation(
+    scenario_id: int, data: AnnotationRestore, session: Session = Depends(get_session)
+):
+    return service.restaurer(session, scenario_id, data)
 
 
 @router.put("/annotations/{annotation_id}", response_model=AnnotationOut)

@@ -46,6 +46,22 @@ class FluxUpdate(BaseModel):
     visible: bool | None = None
 
 
+class FluxRestore(BaseModel):
+    id: int
+    type_flux_id: str | None = None
+    type_flux_libre: str | None = None
+    source_id: int
+    destination_id: int
+    chemin_id: int | None = None
+    quantite_valeur: float | None = None
+    quantite_unite: str | None = None
+    frequence_valeur: float | None = None
+    frequence_periode: Periode | None = None
+    temps_travail_valeur: float | None = None
+    temps_travail_periode: Periode | None = None
+    visible: bool = True
+
+
 class FluxOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

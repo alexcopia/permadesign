@@ -13,6 +13,15 @@ class AnnotationUpdate(BaseModel):
     visible: bool | None = None
 
 
+class AnnotationRestore(BaseModel):
+    id: int
+    element_id: int
+    texte: str = ""
+    offset_x: float = 2.0
+    offset_y: float = -2.0
+    visible: bool = True
+
+
 class AnnotationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

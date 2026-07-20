@@ -455,6 +455,58 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/elements/restore": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Restaurer Element",
+        "operationId": "restaurer_element_scenarios__scenario_id__elements_restore_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElementRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/elements/{element_id}": {
       "put": {
         "tags": [
@@ -977,6 +1029,58 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/flux/restore": {
+      "post": {
+        "tags": [
+          "flux"
+        ],
+        "summary": "Restaurer Flux",
+        "operationId": "restaurer_flux_scenarios__scenario_id__flux_restore_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FluxRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FluxOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/flux/{flux_id}": {
       "put": {
         "tags": [
@@ -1158,6 +1262,58 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/perspectives/restore": {
+      "post": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Restaurer Perspective",
+        "operationId": "restaurer_perspective_scenarios__scenario_id__perspectives_restore_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerspectiveRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerspectiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/perspectives/{perspective_id}": {
       "delete": {
         "tags": [
@@ -1317,6 +1473,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnnotationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/annotations/restore": {
+      "post": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Restaurer Annotation",
+        "operationId": "restaurer_annotation_scenarios__scenario_id__annotations_restore_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationRestore"
               }
             }
           }
@@ -1862,6 +2070,44 @@
           "visible"
         ],
         "title": "AnnotationOut"
+      },
+      "AnnotationRestore": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          },
+          "texte": {
+            "type": "string",
+            "title": "Texte",
+            "default": ""
+          },
+          "offset_x": {
+            "type": "number",
+            "title": "Offset X",
+            "default": 2.0
+          },
+          "offset_y": {
+            "type": "number",
+            "title": "Offset Y",
+            "default": -2.0
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "element_id"
+        ],
+        "title": "AnnotationRestore"
       },
       "AnnotationUpdate": {
         "properties": {
@@ -2422,6 +2668,170 @@
         ],
         "title": "ElementOut"
       },
+      "ElementRestore": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type_catalogue": {
+            "type": "string",
+            "title": "Type Catalogue"
+          },
+          "categorie_erp": {
+            "type": "string",
+            "enum": [
+              "GLD",
+              "WRK",
+              "CMP",
+              "ELT",
+              "GNR"
+            ],
+            "title": "Categorie Erp"
+          },
+          "primitive_geometrique": {
+            "type": "string",
+            "enum": [
+              "point",
+              "cercle",
+              "ellipse",
+              "polygone",
+              "ligne"
+            ],
+            "title": "Primitive Geometrique"
+          },
+          "geometrie": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeometriePoint"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieCercle"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieEllipse"
+              },
+              {
+                "$ref": "#/components/schemas/GeometriePolygone"
+              },
+              {
+                "$ref": "#/components/schemas/GeometrieLigne"
+              }
+            ],
+            "title": "Geometrie",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "cercle": "#/components/schemas/GeometrieCercle",
+                "ellipse": "#/components/schemas/GeometrieEllipse",
+                "ligne": "#/components/schemas/GeometrieLigne",
+                "point": "#/components/schemas/GeometriePoint",
+                "polygone": "#/components/schemas/GeometriePolygone"
+              }
+            }
+          },
+          "attributs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributs"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible",
+            "default": true
+          },
+          "zone_permacole_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Permacole Id"
+          },
+          "zones_fonctionnelles_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Zones Fonctionnelles Ids"
+          },
+          "reference_externe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Externe"
+          },
+          "reference_produit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Produit"
+          },
+          "references_competences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References Competences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type_catalogue",
+          "categorie_erp",
+          "primitive_geometrique",
+          "geometrie"
+        ],
+        "title": "ElementRestore",
+        "description": "Réinsertion d'un élément avec son id d'origine (annulation d'une\nsuppression) : préserve les références flux/annotations/perspectives."
+      },
       "ElementUpdate": {
         "properties": {
           "geometrie": {
@@ -2927,6 +3337,147 @@
           "visible"
         ],
         "title": "FluxOut"
+      },
+      "FluxRestore": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type_flux_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Id"
+          },
+          "type_flux_libre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Flux Libre"
+          },
+          "source_id": {
+            "type": "integer",
+            "title": "Source Id"
+          },
+          "destination_id": {
+            "type": "integer",
+            "title": "Destination Id"
+          },
+          "chemin_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chemin Id"
+          },
+          "quantite_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Valeur"
+          },
+          "quantite_unite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantite Unite"
+          },
+          "frequence_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Valeur"
+          },
+          "frequence_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequence Periode"
+          },
+          "temps_travail_valeur": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Valeur"
+          },
+          "temps_travail_periode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "jour",
+                  "semaine",
+                  "mois",
+                  "saison",
+                  "an"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temps Travail Periode"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "destination_id"
+        ],
+        "title": "FluxRestore"
       },
       "FluxUpdate": {
         "properties": {
@@ -3560,6 +4111,31 @@
           "element_ids"
         ],
         "title": "PerspectiveOut"
+      },
+      "PerspectiveRestore": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "element_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Element Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nom"
+        ],
+        "title": "PerspectiveRestore"
       },
       "PlantInGuildOut": {
         "properties": {

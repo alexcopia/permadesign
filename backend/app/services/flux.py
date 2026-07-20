@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Element, Flux, TypeFlux
-from ..schemas.flux import FluxCreate, FluxUpdate
+from ..schemas.flux import FluxCreate, FluxRestore, FluxUpdate
 from ..schemas.geometrie import Geometrie
 from .erreurs import IntrouvableError, ValidationMetierError
 from .geometrie import distance_vol_oiseau, longueur
@@ -86,6 +86,15 @@ def creer_flux(session: Session, scenario_id: int, data: FluxCreate) -> Flux:
     _valider_chemin(session, data.chemin_id)
     _valider_type(session, data.type_flux_id)
     flux = Flux(scenario_id=scenario_id, **data.model_dump())
+    session.add(flux)
+    session.flush()
+    return flux
+
+
+def restaurer_flux(session: Session, scenario_id: int, data: FluxRestore) -> Flux:
+    """Réinsère un flux supprimé avec son id d'origine (annulation)."""
+    obtenir_scenario(session, scenario_id)
+    flux = Flux(id=data.id, scenario_id=scenario_id, **data.model_dump(exclude={"id"}))
     session.add(flux)
     session.flush()
     return flux

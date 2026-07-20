@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
+import { api, type FluxCreate } from '../api/client'
 import { useCatalogue, useCreerFlux, useScenario, useSignalements, useTerrain, useTypesFlux } from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
 import { editionPossible, palierPourZoom } from '../canvas/lod'
+import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { DashboardPanel } from './DashboardPanel'
 import { ElementPanel } from './ElementPanel'
@@ -32,6 +34,18 @@ export function ScenarioPage() {
   const { data: terrain } = useTerrain(scenario?.terrain_id ?? 0)
   const { data: typesFlux } = useTypesFlux()
   const creerFlux = useCreerFlux(id)
+  const enregistrerHist = useHistoriqueStore((s) => s.enregistrer)
+
+  const creerFluxHist = async (data: FluxCreate) => {
+    const cree = await creerFlux.mutateAsync(data)
+    enregistrerHist(
+      commandeCreation(
+        'Création de flux',
+        () => api.supprimerFlux(cree.id),
+        () => api.restaurerFlux(id, cree),
+      ),
+    )
+  }
 
   const setSelection = useUIStore((s) => s.setSelection)
   const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
@@ -53,6 +67,7 @@ export function ScenarioPage() {
     setSelectionFlux(null)
     desarmerOutil()
     setModeFlux(false)
+    useHistoriqueStore.getState().reinitialiser()
   }, [id, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
   // Une sélection sur le canvas ramène le panneau Élément — sauf si l'on gère
@@ -133,7 +148,7 @@ export function ScenarioPage() {
                   key={t.slug}
                   type="button"
                   onClick={() => {
-                    creerFlux.mutate({
+                    void creerFluxHist({
                       type_flux_id: t.slug,
                       source_id: fluxEnCreation.source,
                       destination_id: fluxEnCreation.destination,
@@ -151,7 +166,7 @@ export function ScenarioPage() {
                 e.preventDefault()
                 const champ = (e.target as HTMLFormElement).elements.namedItem('libre') as HTMLInputElement
                 if (champ.value.trim()) {
-                  creerFlux.mutate({
+                  void creerFluxHist({
                     type_flux_libre: champ.value.trim(),
                     source_id: fluxEnCreation.source,
                     destination_id: fluxEnCreation.destination,

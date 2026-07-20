@@ -9,6 +9,7 @@ export function MenuElement({
   x,
   y,
   elementId,
+  fluxId,
   perspectives,
   pressePapierVide,
   onCopier,
@@ -19,11 +20,14 @@ export function MenuElement({
   onBasculerAnnotation,
   onAjouter,
   onRetirer,
+  onSupprimer,
+  onSupprimerFlux,
   onFermer,
 }: {
   x: number
   y: number
   elementId: number | null
+  fluxId: number | null
   perspectives: Perspective[]
   pressePapierVide: boolean
   onCopier: () => void
@@ -34,6 +38,8 @@ export function MenuElement({
   onBasculerAnnotation: () => void
   onAjouter: (perspectiveId: number) => void
   onRetirer: (perspectiveId: number) => void
+  onSupprimer: () => void
+  onSupprimerFlux: () => void
   onFermer: () => void
 }) {
   const [sous, setSous] = useState<'ajouter' | 'retirer' | null>(null)
@@ -51,6 +57,30 @@ export function MenuElement({
 
   const dansPerspective = perspectives.filter((p) => elementId != null && p.element_ids.includes(elementId))
   const horsPerspective = perspectives.filter((p) => elementId == null || !p.element_ids.includes(elementId))
+
+  // Menu d'un flux : suppression uniquement.
+  if (fluxId != null) {
+    return (
+      <div
+        className="menu-contextuel"
+        style={{ left: x, top: y }}
+        onMouseDown={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <button
+          type="button"
+          className="menu-action menu-action-danger"
+          onClick={() => {
+            onSupprimerFlux()
+            onFermer()
+          }}
+        >
+          Supprimer le flux
+          <span className="menu-raccourci">Suppr</span>
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -162,6 +192,19 @@ export function MenuElement({
               </div>
             )}
           </div>
+          <div className="menu-separateur" />
+          <button
+            type="button"
+            className="menu-action menu-action-danger"
+            onMouseEnter={() => setSous(null)}
+            onClick={() => {
+              onSupprimer()
+              onFermer()
+            }}
+          >
+            Supprimer
+            <span className="menu-raccourci">Suppr</span>
+          </button>
         </>
       )}
     </div>
