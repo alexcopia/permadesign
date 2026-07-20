@@ -16,6 +16,31 @@ function couleurCss(type: TypeCatalogue): string {
   return typeof icone?.couleur === 'string' ? icone.couleur : '#8d8577'
 }
 
+// Silhouette de chaque primitive géométrique, teintée à la couleur du type.
+// Utilisée dans le sous-choix du catalogue (rangée d'icônes, nom en infobulle).
+function IconePrimitive({
+  primitive,
+  couleur,
+}: {
+  primitive: PrimitiveGeometrique
+  couleur: string
+}) {
+  const trait = { fill: 'none', stroke: couleur, strokeWidth: 1.6, strokeLinejoin: 'round' as const }
+  return (
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+      {primitive === 'point' && <circle cx="8" cy="8" r="3" fill={couleur} />}
+      {primitive === 'cercle' && <circle cx="8" cy="8" r="5.5" {...trait} />}
+      {primitive === 'ellipse' && <ellipse cx="8" cy="8" rx="6.5" ry="4" {...trait} />}
+      {primitive === 'polygone' && (
+        <polygon points="8,2 14,6.5 11.5,13.5 4.5,13.5 2,6.5" {...trait} />
+      )}
+      {primitive === 'ligne' && (
+        <line x1="3" y1="13" x2="13" y2="3" stroke={couleur} strokeWidth="1.8" strokeLinecap="round" />
+      )}
+    </svg>
+  )
+}
+
 export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutEditer: boolean }) {
   const outilArme = useUIStore((s) => s.outilArme)
   const armerOutil = useUIStore((s) => s.armerOutil)
@@ -62,18 +87,24 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
         </button>
         {choixPrimitivePour === type.slug && (
           <div className="popover-primitives">
-            {type.primitives.map((primitive) => (
-              <button
-                key={primitive}
-                type="button"
-                onClick={() => {
-                  armerOutil({ type: type.slug, primitive: primitive as PrimitiveGeometrique })
-                  setChoixPrimitivePour(null)
-                }}
-              >
-                {LIBELLES_PRIMITIVES[primitive as PrimitiveGeometrique]}
-              </button>
-            ))}
+            {type.primitives.map((primitive) => {
+              const libelle = LIBELLES_PRIMITIVES[primitive as PrimitiveGeometrique]
+              return (
+                <button
+                  key={primitive}
+                  type="button"
+                  className="primitive-icone"
+                  title={libelle}
+                  aria-label={libelle}
+                  onClick={() => {
+                    armerOutil({ type: type.slug, primitive: primitive as PrimitiveGeometrique })
+                    setChoixPrimitivePour(null)
+                  }}
+                >
+                  <IconePrimitive primitive={primitive as PrimitiveGeometrique} couleur={couleurCss(type)} />
+                </button>
+              )
+            })}
           </div>
         )}
       </div>

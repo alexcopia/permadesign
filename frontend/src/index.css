@@ -322,11 +322,29 @@ label {
   background: #fdfbf5;
   border: 1px solid var(--bordure);
   border-radius: 8px;
-  padding: 0.3rem;
+  padding: 0.25rem;
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.15rem;
   box-shadow: 0 2px 8px rgba(58, 55, 47, 0.15);
+}
+
+/* Sous-choix de primitive : bouton-icône carré, sans texte (nom en infobulle). */
+.primitive-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.primitive-icone:hover {
+  background: #e6efe2;
+  border-color: var(--vert);
 }
 
 .aide-pose {
