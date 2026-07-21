@@ -6,6 +6,7 @@ import { useDupliquerScenario, useScenarios } from '../api/hooks'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { useQueryClient } from '@tanstack/react-query'
+import { RapportModal } from './RapportModal'
 
 // En-tête persistant du canvas (spec 12.15) : bascule directe entre scénarios,
 // dupliquer / nouveau / export ERP, bascule esquisse-terrain (12.5).
@@ -30,6 +31,7 @@ export function ScenarioHeader({
   const setPanneau = useUIStore((s) => s.setPanneau)
 
   const [message, setMessage] = useState<string | null>(null)
+  const [rapportOuvert, setRapportOuvert] = useState(false)
 
   const signaler = (texte: string) => {
     setMessage(texte)
@@ -114,6 +116,16 @@ export function ScenarioHeader({
       >
         Exporter vers l'ERP
       </button>
+      <button
+        type="button"
+        onClick={() => setRapportOuvert(true)}
+        title="Télécharger le rapport de design (ODT)"
+      >
+        ⤓ Rapport
+      </button>
+      {rapportOuvert && (
+        <RapportModal scenario={scenario} onFermer={() => setRapportOuvert(false)} />
+      )}
 
       <span className="flexible" />
 

@@ -834,6 +834,28 @@ h3 {
   padding: 0.15rem 0.3rem 0.3rem;
 }
 
+/* Modale d'export du rapport ODT : liste des scénarios-variantes à cocher. */
+.rapport-variantes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.rapport-variante {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.rapport-variante input {
+  width: auto;
+  flex: none;
+}
+
 /* Option de calque (case à cocher) dans une perspective, ex. vecteurs de pente. */
 .calque-option {
   display: flex;

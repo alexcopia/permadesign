@@ -49,6 +49,7 @@ def serialiser(element: Element) -> dict:
         "reference_externe": element.reference_externe,
         "reference_produit": element.reference_produit,
         "references_competences": element.references_competences or [],
+        "origine_id": element.origine_id,
         "derniere_capture": captures[-1] if captures else None,
         "dernier_rendement": rendements[-1] if rendements else None,
     }

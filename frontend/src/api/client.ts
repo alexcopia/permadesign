@@ -31,6 +31,15 @@ export type ExportErp = components['schemas']['ExportErpOut']
 export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 
+export interface RapportConfig {
+  entete: string
+  pied_de_page: string
+  objet: string
+  objectif: string
+  methode: string
+  perspectives: Record<string, string>
+}
+
 const BASE = '/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -65,6 +74,17 @@ export const api = {
   obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),
   dupliquerScenario: (scenarioId: number, nom: string) =>
     request<Scenario>(`/scenarios/${scenarioId}/dupliquer`, post({ nom })),
+  obtenirRapportConfig: () => request<RapportConfig>('/rapport-config'),
+  // Rapport ODT : renvoie le fichier binaire (l'arbre de document est composé côté client).
+  genererRapportOdt: async (payload: unknown): Promise<Blob> => {
+    const response = await fetch(`${BASE}/rapport-odt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!response.ok) throw new Error(`Erreur lors de la génération du rapport (${response.status})`)
+    return response.blob()
+  },
 
   obtenirCatalogue: () => request<Catalogue>('/catalogue'),
   listerTypesFlux: () => request<TypeFlux[]>('/types-flux'),

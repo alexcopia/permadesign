@@ -117,6 +117,11 @@ class Element(Base):
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("elements.id"), nullable=True)
     visible: Mapped[bool] = mapped_column(Boolean, default=True)
 
+    # Élément source dont celui-ci est issu par duplication de scénario (variante).
+    # Sert au diff variante ↔ principal du rapport. Simple id (pas de FK/cascade :
+    # le scénario source peut évoluer indépendamment). None si créé de novo.
+    origine_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     zone_permacole_id: Mapped[int | None] = mapped_column(ForeignKey("elements.id"), nullable=True)
     zones_fonctionnelles_ids: Mapped[list] = mapped_column(JSON, default=list)
 

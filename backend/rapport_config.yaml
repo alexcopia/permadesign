@@ -1,0 +1,47 @@
+# Paramétrage du rapport ODT — fichier librement éditable.
+# Modifiez les textes ci-dessous pour ajuster le contenu du document généré.
+# Les {accolades} sont des variables remplacées à la génération :
+#   {terrain}, {scenario}, {date}.
+
+# En-tête et pied de page (répétés sur chaque page).
+entete: "PermaDesign — Rapport de conception permacole"
+pied_de_page: "{terrain} — généré le {date}"
+
+# Objet et objectif du document (section d'introduction).
+objet: >
+  Ce document présente la conception permacole du terrain « {terrain} ».
+  Il rassemble le plan d'aménagement, ses perspectives thématiques et, le cas
+  échéant, les variantes envisagées avec leurs différences.
+objectif: >
+  L'objectif est de partager une vision d'ensemble lisible du design : localiser
+  les éléments, comprendre les intentions par perspective (guildes, eau, relief,
+  flux…) et évaluer la trajectoire du projet vers plus d'autonomie et de
+  résilience, via la notation d'habitat permacole.
+
+# Présentation de la méthode d'habitat permacole (fleur des ombelles).
+methode: >
+  La méthode d'habitat permacole évalue le projet selon douze « ombelles »
+  (biosourcé, climat, localité, biodiversité, santé environnementale,
+  autosuffisance alimentaire, autonomies énergétique/eau/technologique, social,
+  compétences, permacircularité). Chaque ombelle reçoit une note de A (excellent)
+  à G, représentée par un pétale de la fleur : plus le pétale est long et clair,
+  meilleure est la note. La fleur donne une lecture immédiate des forces et des
+  marges de progrès du design.
+
+# Présentation de chaque perspective obligatoire (affichée en tête de section).
+perspectives:
+  Guildes: >
+    Les guildes sont des associations d'espèces qui coopèrent (fertilité,
+    pollinisation, protection). Cette perspective réunit les guildes du design.
+  Infrastructures: >
+    Les infrastructures rassemblent les ouvrages et aménagements bâtis
+    (structures, circulations, gestion de l'eau construite).
+  Zones: >
+    Le zonage permacole organise l'espace selon la fréquence d'usage et l'intensité
+    de gestion, des abords proches (zone 1) aux espaces les plus extensifs.
+  Flux: >
+    Les flux décrivent les échanges de matière et d'énergie entre éléments
+    (compost, paillage, nourriture, eau…), pour boucler les cycles sur place.
+  Topologie: >
+    La topologie décrit le relief et l'eau : courbes de niveau, pentes, cuvettes,
+    sources, ruisseaux et ouvrages hydrauliques (baissières, fossés, noues, canaux).

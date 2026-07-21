@@ -40,6 +40,7 @@ class ElementRestore(BaseModel):
     reference_externe: str | None = None
     reference_produit: str | None = None
     references_competences: list[str] = Field(default_factory=list)
+    origine_id: int | None = None
 
 
 class ElementUpdate(BaseModel):
@@ -97,6 +98,9 @@ class ElementOut(BaseModel):
     reference_externe: str | None
     reference_produit: str | None
     references_competences: list[str]
+    # Élément source (autre scénario) dont celui-ci est une variante, pour le
+    # diff du rapport ODT ; None si créé de novo.
+    origine_id: int | None = None
     # Dernière capture terrain, pour la bascule esquisse/vérifié terrain (spec 12.5).
     derniere_capture: GeometrieSnapshotOut | None = None
     dernier_rendement: RendementSnapshotOut | None = None

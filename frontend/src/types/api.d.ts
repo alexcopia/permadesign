@@ -592,6 +592,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rapport-odt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generer Rapport Odt
+         * @description Convertit un arbre de document générique en fichier ODT téléchargeable.
+         */
+        post: operations["generer_rapport_odt_rapport_odt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -660,6 +680,43 @@ export interface components {
             offset_y?: number | null;
             /** Visible */
             visible?: boolean | null;
+        };
+        /**
+         * BlocRapport
+         * @description Bloc d'un arbre de document générique, rendu en ODT.
+         *
+         *     Le frontend compose l'arbre (titres, paragraphes, listes, images, sauts de
+         *     page) ; le backend se contente de le convertir en ODT. `type` discrimine :
+         *     - titre       : un intertitre de niveau `niveau` (1..3)
+         *     - paragraphe  : un paragraphe de texte
+         *     - liste       : une liste à puces (`items`)
+         *     - image       : une image PNG (`data`, base64 ou data URL), légende optionnelle
+         *     - saut_page   : une rupture de page
+         */
+        BlocRapport: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "titre" | "paragraphe" | "liste" | "image" | "saut_page";
+            /**
+             * Niveau
+             * @default 1
+             */
+            niveau: number;
+            /** Texte */
+            texte?: string | null;
+            /** Items */
+            items?: string[] | null;
+            /** Data */
+            data?: string | null;
+            /** Legende */
+            legende?: string | null;
+            /**
+             * Largeur Cm
+             * @default 16
+             */
+            largeur_cm: number;
         };
         /** CaptureTerrainCreate */
         CaptureTerrainCreate: {
@@ -781,6 +838,8 @@ export interface components {
             reference_produit: string | null;
             /** References Competences */
             references_competences: string[];
+            /** Origine Id */
+            origine_id?: number | null;
             derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
             dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
         };
@@ -831,6 +890,8 @@ export interface components {
             reference_produit?: string | null;
             /** References Competences */
             references_competences?: string[];
+            /** Origine Id */
+            origine_id?: number | null;
         };
         /** ElementUpdate */
         ElementUpdate: {
@@ -1225,6 +1286,18 @@ export interface components {
             commit: string;
             /** Message */
             message: string;
+        };
+        /** RapportOdt */
+        RapportOdt: {
+            /** Titre */
+            titre: string;
+            /**
+             * Nom Fichier
+             * @default rapport
+             */
+            nom_fichier: string;
+            /** Blocs */
+            blocs?: components["schemas"]["BlocRapport"][];
         };
         /**
          * RegrouperRequest
@@ -2872,6 +2945,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportErpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generer_rapport_odt_rapport_odt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RapportOdt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

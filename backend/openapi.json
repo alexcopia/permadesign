@@ -2006,6 +2006,46 @@
           }
         }
       }
+    },
+    "/rapport-odt": {
+      "post": {
+        "tags": [
+          "rapport"
+        ],
+        "summary": "Generer Rapport Odt",
+        "description": "Convertit un arbre de document générique en fichier ODT téléchargeable.",
+        "operationId": "generer_rapport_odt_rapport_odt_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RapportOdt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2158,6 +2198,84 @@
         },
         "type": "object",
         "title": "AnnotationUpdate"
+      },
+      "BlocRapport": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "titre",
+              "paragraphe",
+              "liste",
+              "image",
+              "saut_page"
+            ],
+            "title": "Type"
+          },
+          "niveau": {
+            "type": "integer",
+            "title": "Niveau",
+            "default": 1
+          },
+          "texte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texte"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "legende": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legende"
+          },
+          "largeur_cm": {
+            "type": "number",
+            "title": "Largeur Cm",
+            "default": 16.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "BlocRapport",
+        "description": "Bloc d'un arbre de document générique, rendu en ODT.\n\nLe frontend compose l'arbre (titres, paragraphes, listes, images, sauts de\npage) ; le backend se contente de le convertir en ODT. `type` discrimine :\n- titre       : un intertitre de niveau `niveau` (1..3)\n- paragraphe  : un paragraphe de texte\n- liste       : une liste à puces (`items`)\n- image       : une image PNG (`data`, base64 ou data URL), légende optionnelle\n- saut_page   : une rupture de page"
       },
       "CaptureTerrainCreate": {
         "properties": {
@@ -2625,6 +2743,17 @@
             "type": "array",
             "title": "References Competences"
           },
+          "origine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Id"
+          },
           "derniere_capture": {
             "anyOf": [
               {
@@ -2819,6 +2948,17 @@
             },
             "type": "array",
             "title": "References Competences"
+          },
+          "origine_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Id"
           }
         },
         "type": "object",
@@ -4188,6 +4328,31 @@
         ],
         "title": "PointDeControleOut",
         "description": "Snapshot JSON canonique committé en git (spec 10.1)."
+      },
+      "RapportOdt": {
+        "properties": {
+          "titre": {
+            "type": "string",
+            "title": "Titre"
+          },
+          "nom_fichier": {
+            "type": "string",
+            "title": "Nom Fichier",
+            "default": "rapport"
+          },
+          "blocs": {
+            "items": {
+              "$ref": "#/components/schemas/BlocRapport"
+            },
+            "type": "array",
+            "title": "Blocs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titre"
+        ],
+        "title": "RapportOdt"
       },
       "RegrouperRequest": {
         "properties": {

@@ -10,6 +10,14 @@ import {
   type IconeRendu,
 } from './iconRegistry'
 import { type Camera, mondeVersEcran, type Point2D } from './projection'
+import {
+  epaisseurPente,
+  flechesZonePentue,
+  lireNombre,
+  lireTexte,
+  PENTE_DEFAUT,
+  TYPE_PENTE_DEFAUT,
+} from './topo'
 
 export function projeterEllipse(
   centre: Point2D,
@@ -268,6 +276,52 @@ export function dessinerFlecheSolide(
   g.moveTo(fin.x, fin.y)
   g.lineTo(fin.x - l * Math.cos(angle + 0.42), fin.y - l * Math.sin(angle + 0.42))
   g.stroke({ width: w, color: col })
+}
+
+// Dessin complet d'un élément, avec les cas topologiques spécifiques : flèche de
+// pente (trait → flèche épaisse ∝ pente) et zone pentue (polygone + flèches de
+// gradient). Partagé entre le canevas interactif et le rendu hors-écran.
+export function dessinerElement(
+  g: Graphics,
+  element: { type_catalogue: string; attributs: Record<string, unknown> | null },
+  geometrie: Geometrie,
+  icone: IconeRendu,
+  camera: Camera,
+  options: OptionsDessin,
+) {
+  const attributs = element.attributs
+
+  if (element.type_catalogue === 'fleche_pente' && geometrie.type === 'ligne' && !options.reduitEnPoint) {
+    const pts = pointsAffichage(geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
+    dessinerFlecheSolide(
+      g,
+      pts,
+      icone.couleur,
+      epaisseurPente(lireNombre(attributs, 'pente_pct', PENTE_DEFAUT)),
+      options.selectionnee,
+    )
+    return
+  }
+
+  dessinerGeometrie(g, geometrie, icone, camera, options)
+
+  if (element.type_catalogue === 'zone_pentue' && geometrie.type === 'polygone' && !options.reduitEnPoint) {
+    const ep = epaisseurPente(lireNombre(attributs, 'pente_pct', PENTE_DEFAUT))
+    const fleches = flechesZonePentue(
+      geometrie.points,
+      lireTexte(attributs, 'type_pente', TYPE_PENTE_DEFAUT),
+      lireNombre(attributs, 'orientation_deg', 0),
+    )
+    for (const [a, b] of fleches) {
+      dessinerFlecheSolide(
+        g,
+        [mondeVersEcran(a, camera), mondeVersEcran(b, camera)],
+        icone.couleurContour,
+        ep,
+        false,
+      )
+    }
+  }
 }
 
 // Badge de signalement : forme distincte (triangle), teinte bleue (spec 13.4).

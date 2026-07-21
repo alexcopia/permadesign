@@ -19,6 +19,7 @@ import {
   useTypesFlux,
 } from '../api/hooks'
 import { commandeCreation, commandeSuppression, useHistoriqueStore } from '../state/historique'
+import { analysePerspectives } from '../state/perspectives'
 import { useUIStore } from '../state/uiStore'
 
 // Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
@@ -28,10 +29,6 @@ import { useUIStore } from '../state/uiStore'
 // fois. Plus des perspectives personnalisées
 // (groupes nommés d'éléments) créées/supprimées ici et alimentées par le menu
 // contextuel du canvas.
-
-// Sous-catégories de la perspective Topologie : relief (forme du terrain) vs
-// hydrographie (eau). Tout type topo hors relief est rangé en hydrographie.
-const TYPES_RELIEF = new Set(['ligne_niveau', 'zone_pentue', 'fleche_pente'])
 
 // ● tout visible · ○ tout caché · ◐ mixte · null si vide.
 function oeilGroupe(visibles: boolean[]): string | null {
@@ -79,7 +76,6 @@ export function LayersPanel({
 
   const typesParSlug = new Map(catalogue.types.map((t) => [t.slug, t]))
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
-  const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone
   const libelleType = (e: ElementScenario) =>
     e.nom || typesParSlug.get(e.type_catalogue)?.libelle || e.type_catalogue
   const libelleFlux = (f: FluxScenario) =>
@@ -92,30 +88,9 @@ export function LayersPanel({
     return e?.nom || typesParSlug.get(e?.type_catalogue ?? '')?.libelle || `#${id}`
   }
 
-  // Types rattachés à la catégorie « topologie » du catalogue (relief / eau).
-  const slugsTopo = new Set(
-    catalogue.types.filter((t) => t.categories_menu.includes('topologie')).map((t) => t.slug),
-  )
-  const estTopo = (e: ElementScenario) => slugsTopo.has(e.type_catalogue)
-  // Exclusivement topologique = descripteur naturel du relief/eau (source,
-  // ruisseau, courbe de niveau, cuvette, pente) : présent dans Topologie mais
-  // PAS dans Infrastructures. Les ouvrages hydrauliques (baissière, fossé, noue,
-  // canal — catégorie WRK), eux, apparaissent dans les deux vues, et une source
-  // aménagée (objet composite ELT) relève d'Infrastructures.
-  const estTopoExclusif = (e: ElementScenario) => estTopo(e) && e.categorie_erp !== 'WRK'
-
-  const guildes = scenario.elements.filter((e) => !estZone(e) && e.categorie_erp === 'GLD')
-  // Les perspectives sont des vues qui se recouvrent : un même élément peut
-  // apparaître dans plusieurs à la fois (ex. une baissière est à la fois une
-  // infrastructure et un élément de topologie).
-  const infrastructures = scenario.elements.filter(
-    (e) => !estZone(e) && e.categorie_erp !== 'GLD' && !estTopoExclusif(e),
-  )
-  const topologie = scenario.elements.filter(estTopo)
-  const relief = topologie.filter((e) => TYPES_RELIEF.has(e.type_catalogue))
-  const hydrographie = topologie.filter((e) => !TYPES_RELIEF.has(e.type_catalogue))
-  const zonesPermacoles = scenario.elements.filter((e) => estZone(e) === 'permacole')
-  const zonesFonctionnelles = scenario.elements.filter((e) => estZone(e) === 'fonctionnelle')
+  // Répartition dans les perspectives par défaut (logique partagée avec le rapport).
+  const { guildes, infrastructures, zonesPermacoles, zonesFonctionnelles, topologie, relief, hydrographie } =
+    analysePerspectives(scenario, catalogue)
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
 
   const basculerEls = (els: ElementScenario[]) => {
