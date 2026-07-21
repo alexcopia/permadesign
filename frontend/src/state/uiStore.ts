@@ -62,6 +62,11 @@ interface UIState {
   // niveau (opt-in, masqué par défaut).
   afficherVecteursPente: boolean
   setAfficherVecteursPente: (actif: boolean) => void
+
+  // Demande d'ouverture du dialogue de texture (depuis le menu contextuel) sur
+  // l'élément sélectionné ; le panneau élément l'ouvre puis remet à false.
+  demandeTexture: boolean
+  setDemandeTexture: (actif: boolean) => void
 }
 
 const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
@@ -123,4 +128,7 @@ export const useUIStore = create<UIState>((set) => ({
 
   afficherVecteursPente: false,
   setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),
+
+  demandeTexture: false,
+  setDemandeTexture: (actif) => set({ demandeTexture: actif }),
 }))

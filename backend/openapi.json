@@ -2007,6 +2007,28 @@
         }
       }
     },
+    "/rapport-config": {
+      "get": {
+        "tags": [
+          "rapport"
+        ],
+        "summary": "Obtenir Rapport Config",
+        "description": "Paramétrage éditable du rapport (textes d'introduction, en-tête/pied).",
+        "operationId": "obtenir_rapport_config_rapport_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RapportConfigOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rapport-odt": {
       "post": {
         "tags": [
@@ -2208,7 +2230,8 @@
               "paragraphe",
               "liste",
               "image",
-              "saut_page"
+              "saut_page",
+              "sommaire"
             ],
             "title": "Type"
           },
@@ -2216,6 +2239,11 @@
             "type": "integer",
             "title": "Niveau",
             "default": 1
+          },
+          "saut_avant": {
+            "type": "boolean",
+            "title": "Saut Avant",
+            "default": false
           },
           "texte": {
             "anyOf": [
@@ -2275,7 +2303,7 @@
           "type"
         ],
         "title": "BlocRapport",
-        "description": "Bloc d'un arbre de document générique, rendu en ODT.\n\nLe frontend compose l'arbre (titres, paragraphes, listes, images, sauts de\npage) ; le backend se contente de le convertir en ODT. `type` discrimine :\n- titre       : un intertitre de niveau `niveau` (1..3)\n- paragraphe  : un paragraphe de texte\n- liste       : une liste à puces (`items`)\n- image       : une image PNG (`data`, base64 ou data URL), légende optionnelle\n- saut_page   : une rupture de page"
+        "description": "Bloc d'un arbre de document générique, rendu en ODT.\n\nLe frontend compose l'arbre (titres, paragraphes, listes, images, sauts de\npage) ; le backend se contente de le convertir en ODT. `type` discrimine :\n- titre       : un intertitre de niveau `niveau` (1..3)\n- paragraphe  : un paragraphe de texte\n- liste       : une liste à puces (`items`)\n- image       : une image PNG (`data`, base64 ou data URL), légende optionnelle\n- saut_page   : une rupture de page\n- sommaire    : une vraie table des matières (champ ODT, cliquable, paginée)"
       },
       "CaptureTerrainCreate": {
         "properties": {
@@ -2754,6 +2782,50 @@
             ],
             "title": "Origine Id"
           },
+          "couleur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur"
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture"
+          },
+          "texture_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture Secondaire"
+          },
+          "couleur_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur Secondaire"
+          },
           "derniere_capture": {
             "anyOf": [
               {
@@ -2959,6 +3031,50 @@
               }
             ],
             "title": "Origine Id"
+          },
+          "couleur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur"
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture"
+          },
+          "texture_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture Secondaire"
+          },
+          "couleur_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur Secondaire"
           }
         },
         "type": "object",
@@ -3120,6 +3236,50 @@
               }
             ],
             "title": "References Competences"
+          },
+          "couleur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur"
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture"
+          },
+          "texture_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture Secondaire"
+          },
+          "couleur_secondaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couleur Secondaire"
           }
         },
         "type": "object",
@@ -4329,6 +4489,45 @@
         "title": "PointDeControleOut",
         "description": "Snapshot JSON canonique committé en git (spec 10.1)."
       },
+      "RapportConfigOut": {
+        "properties": {
+          "entete": {
+            "type": "string",
+            "title": "Entete",
+            "default": ""
+          },
+          "pied_de_page": {
+            "type": "string",
+            "title": "Pied De Page",
+            "default": ""
+          },
+          "objet": {
+            "type": "string",
+            "title": "Objet",
+            "default": ""
+          },
+          "objectif": {
+            "type": "string",
+            "title": "Objectif",
+            "default": ""
+          },
+          "methode": {
+            "type": "string",
+            "title": "Methode",
+            "default": ""
+          },
+          "perspectives": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Perspectives"
+          }
+        },
+        "type": "object",
+        "title": "RapportConfigOut",
+        "description": "Paramétrage éditable du rapport (rapport_config.yaml)."
+      },
       "RapportOdt": {
         "properties": {
           "titre": {
@@ -4339,6 +4538,28 @@
             "type": "string",
             "title": "Nom Fichier",
             "default": "rapport"
+          },
+          "entete": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entete"
+          },
+          "pied_de_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pied De Page"
           },
           "blocs": {
             "items": {

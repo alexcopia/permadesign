@@ -17,6 +17,8 @@ import {
   useTerrain,
 } from '../api/hooks'
 import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
+import { iconeDuType } from '../canvas/iconRegistry'
+import { texture as definitionTexture } from '../canvas/textures/textures'
 import {
   commandeCreation,
   commandeModif,
@@ -26,6 +28,7 @@ import {
 import { useUIStore } from '../state/uiStore'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { TextureModal } from './TextureModal'
 
 const CATEGORIES_ERP: CategorieErp[] = ['GLD', 'WRK', 'CMP', 'ELT', 'GNR']
 
@@ -201,6 +204,30 @@ function DetailElement({
     setDescription(element.description ?? '')
     setAttributs(element.attributs ?? {})
   }, [element])
+
+  // --- Apparence (surfaces) : couleur propre + textures vectorielles ---
+  const demandeTexture = useUIStore((s) => s.demandeTexture)
+  const setDemandeTexture = useUIStore((s) => s.setDemandeTexture)
+  const [texModal, setTexModal] = useState<null | 'primaire' | 'secondaire'>(null)
+  const estSurface =
+    element.geometrie.type === 'polygone' ||
+    element.geometrie.type === 'cercle' ||
+    element.geometrie.type === 'ellipse'
+  const couleurType = `#${iconeDuType(type).couleur.toString(16).padStart(6, '0')}`
+  const couleurEffective = element.couleur ?? couleurType
+  useEffect(() => {
+    if (!demandeTexture) return
+    if (estSurface) setTexModal('primaire')
+    setDemandeTexture(false)
+  }, [demandeTexture, estSurface, setDemandeTexture])
+
+  const majApparence = (patch: ElementUpdate) => {
+    const avant: ElementUpdate = {}
+    for (const cle of Object.keys(patch)) {
+      ;(avant as Record<string, unknown>)[cle] = (element as unknown as Record<string, unknown>)[cle] ?? null
+    }
+    modifierHist(avant, patch, 'Apparence')
+  }
 
   const zoneNumero = (() => {
     const zone = scenario.elements.find((e) => e.id === element.zone_permacole_id)
@@ -425,6 +452,89 @@ function DetailElement({
           />{' '}
           Ligne en mode courbe
         </label>
+      )}
+
+      {estSurface && (
+        <>
+          <h3>Apparence</h3>
+          <label className="champ-couleur">
+            Couleur
+            <input
+              type="color"
+              value={couleurEffective}
+              onChange={(e) => majApparence({ couleur: e.target.value })}
+            />
+            {element.couleur && (
+              <button
+                type="button"
+                className="lien-reset"
+                onClick={() => majApparence({ couleur: null })}
+                title="Revenir à la couleur du type"
+              >
+                réinitialiser
+              </button>
+            )}
+          </label>
+
+          <div className="apparence-texture">
+            <span className="apparence-libelle">Texture</span>
+            <button type="button" onClick={() => setTexModal('primaire')}>
+              {element.texture ? (definitionTexture(element.texture)?.nom ?? 'Texture') : 'Choisir…'}
+            </button>
+            {element.texture && (
+              <button
+                type="button"
+                className="lien-reset"
+                onClick={() => majApparence({ texture: null })}
+              >
+                retirer
+              </button>
+            )}
+          </div>
+
+          <div className="apparence-texture">
+            <span className="apparence-libelle">Texture secondaire</span>
+            <button type="button" onClick={() => setTexModal('secondaire')}>
+              {element.texture_secondaire
+                ? (definitionTexture(element.texture_secondaire)?.nom ?? 'Texture')
+                : 'Choisir…'}
+            </button>
+            {element.texture_secondaire && (
+              <>
+                <input
+                  type="color"
+                  value={element.couleur_secondaire ?? '#c0392b'}
+                  onChange={(e) => majApparence({ couleur_secondaire: e.target.value })}
+                  title="Couleur de la texture secondaire"
+                />
+                <button
+                  type="button"
+                  className="lien-reset"
+                  onClick={() => majApparence({ texture_secondaire: null })}
+                >
+                  retirer
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {texModal && (
+        <TextureModal
+          titre={texModal === 'primaire' ? 'Choisir une texture' : 'Texture secondaire'}
+          valeur={texModal === 'primaire' ? element.texture ?? null : element.texture_secondaire ?? null}
+          couleurApercu={texModal === 'primaire' ? couleurEffective : (element.couleur_secondaire ?? '#c0392b')}
+          onChoisir={(slug) =>
+            texModal === 'primaire'
+              ? majApparence({ texture: slug })
+              : majApparence({
+                  texture_secondaire: slug,
+                  couleur_secondaire: slug ? (element.couleur_secondaire ?? '#c0392b') : null,
+                })
+          }
+          onFermer={() => setTexModal(null)}
+        />
       )}
 
       {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}

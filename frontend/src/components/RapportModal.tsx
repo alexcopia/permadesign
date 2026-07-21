@@ -2,7 +2,9 @@ import { useState } from 'react'
 
 import { api, type Notation, type ScenarioDetail } from '../api/client'
 import { useCatalogue, useScenarios, useTerrain, useTypesFlux } from '../api/hooks'
+import { iconeDuType } from '../canvas/iconRegistry'
 import { composerRapport } from '../canvas/rapport/composerRapport'
+import { prechargerTextures } from '../canvas/textures/registreTextures'
 
 // Modale d'export du rapport ODT. Le scénario courant est le principal ; on peut
 // cocher d'autres scénarios du terrain comme variantes (insérées à la suite).
@@ -46,6 +48,28 @@ export function RapportModal({
         const recente = [...listes[i]].sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0]
         notations.set(id, recente ?? null)
       })
+
+      // Pré-rasterise les textures utilisées (le rendu hors-écran est one-shot).
+      if (catalogue) {
+        const typesParSlug = new Map(catalogue.types.map((t) => [t.slug, t]))
+        const paires: { slug: string | null | undefined; couleur: string | null | undefined }[] = []
+        for (const sc of [scenario, ...variantes]) {
+          for (const e of sc.elements) {
+            if (e.texture) {
+              const icone = iconeDuType(typesParSlug.get(e.type_catalogue))
+              paires.push({
+                slug: e.texture,
+                couleur: e.couleur ?? `#${icone.couleur.toString(16).padStart(6, '0')}`,
+              })
+            }
+            if (e.texture_secondaire) {
+              paires.push({ slug: e.texture_secondaire, couleur: e.couleur_secondaire ?? '#c0392b' })
+            }
+          }
+        }
+        await prechargerTextures(paires)
+      }
+
       const payload = await composerRapport({
         principal: scenario,
         variantes,

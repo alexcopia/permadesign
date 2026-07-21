@@ -41,6 +41,10 @@ class ElementRestore(BaseModel):
     reference_produit: str | None = None
     references_competences: list[str] = Field(default_factory=list)
     origine_id: int | None = None
+    couleur: str | None = None
+    texture: str | None = None
+    texture_secondaire: str | None = None
+    couleur_secondaire: str | None = None
 
 
 class ElementUpdate(BaseModel):
@@ -54,6 +58,11 @@ class ElementUpdate(BaseModel):
     zone_permacole_id: int | None = None
     reference_produit: str | None = None
     references_competences: list[str] | None = None
+    # Apparence (surfaces) : "" ou null pour retirer la couleur/texture.
+    couleur: str | None = None
+    texture: str | None = None
+    texture_secondaire: str | None = None
+    couleur_secondaire: str | None = None
 
 
 class GeometrieSnapshotOut(BaseModel):
@@ -101,6 +110,11 @@ class ElementOut(BaseModel):
     # Élément source (autre scénario) dont celui-ci est une variante, pour le
     # diff du rapport ODT ; None si créé de novo.
     origine_id: int | None = None
+    # Apparence des formes surfaciques.
+    couleur: str | None = None
+    texture: str | None = None
+    texture_secondaire: str | None = None
+    couleur_secondaire: str | None = None
     # Dernière capture terrain, pour la bascule esquisse/vérifié terrain (spec 12.5).
     derniere_capture: GeometrieSnapshotOut | None = None
     dernier_rendement: RendementSnapshotOut | None = None

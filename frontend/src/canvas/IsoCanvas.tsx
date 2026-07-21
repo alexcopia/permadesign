@@ -58,6 +58,7 @@ import {
   tracerPolyligne,
 } from './dessin'
 import { ElementSprite } from './ElementSprite'
+import { surTexturesPretes } from './textures/registreTextures'
 import {
   type ContourNiveau,
   lireNombre,
@@ -201,6 +202,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const unites = useUIStore((s) => s.unites)
   const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
+  // Redessine quand une texture vectorielle finit de se rasteriser.
+  const [versionTextures, setVersionTextures] = useState(0)
+  useEffect(() => surTexturesPretes(() => setVersionTextures((v) => v + 1)), [])
 
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
@@ -1423,6 +1427,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
                 traitEsquisse={vueTerrain && repli}
                 reduitEnPoint={formeReduiteEnPoint(palier, false)}
                 avecSprite={palier === 1}
+                versionTextures={versionTextures}
               />
             )
           })}
@@ -1547,6 +1552,16 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
               ),
             )
           }}
+          onTexture={() => {
+            if (menu.elementId == null) return
+            setSelection([menu.elementId])
+            useUIStore.getState().setPanneau('element')
+            useUIStore.getState().setDemandeTexture(true)
+          }}
+          estSurface={(() => {
+            const t = scenario.elements.find((e) => e.id === menu.elementId)?.geometrie.type
+            return t === 'polygone' || t === 'cercle' || t === 'ellipse'
+          })()}
           aAnnotation={annotationsMenu.length > 0}
           annotationAffichee={annotationsMenu.some((a) => a.visible)}
           onBasculerAnnotation={() => {

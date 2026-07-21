@@ -50,6 +50,10 @@ def serialiser(element: Element) -> dict:
         "reference_produit": element.reference_produit,
         "references_competences": element.references_competences or [],
         "origine_id": element.origine_id,
+        "couleur": element.couleur,
+        "texture": element.texture,
+        "texture_secondaire": element.texture_secondaire,
+        "couleur_secondaire": element.couleur_secondaire,
         "derniere_capture": captures[-1] if captures else None,
         "dernier_rendement": rendements[-1] if rendements else None,
     }
@@ -141,9 +145,17 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
         "zone_permacole_id",
         "reference_produit",
         "references_competences",
+        "couleur",
+        "texture",
+        "texture_secondaire",
+        "couleur_secondaire",
     ):
         if champ in champs:
-            setattr(element, champ, champs[champ])
+            # "" équivaut à None (retrait de la couleur/texture).
+            valeur = champs[champ]
+            if champ in ("couleur", "texture", "texture_secondaire", "couleur_secondaire"):
+                valeur = valeur or None
+            setattr(element, champ, valeur)
 
     session.flush()
     if "geometrie" in champs and element.scenario_id is not None:

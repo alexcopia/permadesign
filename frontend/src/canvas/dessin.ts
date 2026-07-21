@@ -1,7 +1,9 @@
-import type { Graphics } from 'pixi.js'
+import { type Graphics, Matrix } from 'pixi.js'
 
 import type { Geometrie } from '../api/client'
 import { contourPolygoneArrondi, pointReference, pointsAffichage } from './geometrieUtils'
+import { texturePixi } from './textures/registreTextures'
+import { texture as definitionTexture } from './textures/textures'
 import {
   COULEUR_BADGE,
   COULEUR_SELECTION,
@@ -9,7 +11,7 @@ import {
   couleurZonePermacole,
   type IconeRendu,
 } from './iconRegistry'
-import { type Camera, mondeVersEcran, type Point2D } from './projection'
+import { type Camera, DEMI_LARGEUR_TUILE, mondeVersEcran, type Point2D } from './projection'
 import {
   epaisseurPente,
   flechesZonePentue,
@@ -278,12 +280,68 @@ export function dessinerFlecheSolide(
   g.stroke({ width: w, color: col })
 }
 
-// Dessin complet d'un élément, avec les cas topologiques spécifiques : flèche de
-// pente (trait → flèche épaisse ∝ pente) et zone pentue (polygone + flèches de
-// gradient). Partagé entre le canevas interactif et le rendu hors-écran.
+const TAILLE_TUILE = 160 // doit correspondre à TAILLE du registre de textures
+
+function hexVersNombre(hex: string): number {
+  return parseInt(hex.replace('#', ''), 16) || 0
+}
+
+// Remplit un contour avec une texture tuilée, teintée à `couleurHex`.
+function remplirTexture(
+  g: Graphics,
+  contour: Point2D[],
+  slug: string | null | undefined,
+  couleurHex: string,
+  camera: Camera,
+) {
+  if (!slug) return
+  const tex = texturePixi(slug, couleurHex)
+  if (!tex) return
+  const echelle = definitionTexture(slug)?.echelleMonde ?? 2
+  const tuileEcran = echelle * 2 * DEMI_LARGEUR_TUILE * camera.zoom
+  const s = tuileEcran / TAILLE_TUILE
+  tracerPolyligne(g, contour, true)
+  g.fill({ texture: tex, matrix: new Matrix().scale(s, s), alpha: 0.95 })
+}
+
+interface ApparenceElement {
+  type_catalogue: string
+  attributs: Record<string, unknown> | null
+  couleur?: string | null
+  texture?: string | null
+  texture_secondaire?: string | null
+  couleur_secondaire?: string | null
+}
+
+// Surface (polygone/cercle/ellipse) avec couleur propre et/ou texture(s).
+function dessinerSurfaceApparence(
+  g: Graphics,
+  element: ApparenceElement,
+  geometrie: Geometrie,
+  icone: IconeRendu,
+  camera: Camera,
+  options: OptionsDessin,
+) {
+  const contour = contourEcran(geometrie, camera)
+  const couleurNum = element.couleur ? hexVersNombre(element.couleur) : icone.couleur
+  const couleurHex = element.couleur ?? `#${icone.couleur.toString(16).padStart(6, '0')}`
+  const trait = options.selectionnee ? 3 : 1.5
+  const couleurContour = options.selectionnee ? COULEUR_SELECTION : icone.couleurContour
+
+  tracerPolyligne(g, contour, true)
+  g.fill({ color: couleurNum, alpha: element.texture ? 0.4 : 0.55 })
+  remplirTexture(g, contour, element.texture, couleurHex, camera)
+  remplirTexture(g, contour, element.texture_secondaire, element.couleur_secondaire ?? '#c0392b', camera)
+  tracerPolyligne(g, contour, true)
+  g.stroke({ width: trait, color: couleurContour })
+}
+
+// Dessin complet d'un élément : cas topologiques (flèche de pente, zone pentue),
+// apparence des surfaces (couleur propre / textures), sinon rendu standard.
+// Partagé entre le canevas interactif et le rendu hors-écran.
 export function dessinerElement(
   g: Graphics,
-  element: { type_catalogue: string; attributs: Record<string, unknown> | null },
+  element: ApparenceElement,
   geometrie: Geometrie,
   icone: IconeRendu,
   camera: Camera,
@@ -300,6 +358,14 @@ export function dessinerElement(
       epaisseurPente(lireNombre(attributs, 'pente_pct', PENTE_DEFAUT)),
       options.selectionnee,
     )
+    return
+  }
+
+  const surface =
+    geometrie.type === 'polygone' || geometrie.type === 'cercle' || geometrie.type === 'ellipse'
+  const aApparence = !!(element.couleur || element.texture || element.texture_secondaire)
+  if (surface && aApparence && !options.reduitEnPoint && !options.traitEsquisse) {
+    dessinerSurfaceApparence(g, element, geometrie, icone, camera, options)
     return
   }
 

@@ -80,6 +80,10 @@ def dupliquer_scenario(session: Session, scenario_id: int, nom: str) -> Scenario
             reference_externe=None,  # jamais copié (spec 12.15)
             reference_produit=element.reference_produit,
             references_competences=list(element.references_competences or []),
+            couleur=element.couleur,
+            texture=element.texture,
+            texture_secondaire=element.texture_secondaire,
+            couleur_secondaire=element.couleur_secondaire,
             # Lien vers l'élément source, pour le diff variante ↔ principal du rapport.
             origine_id=element.id,
         )

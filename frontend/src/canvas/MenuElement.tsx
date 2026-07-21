@@ -18,6 +18,8 @@ export function MenuElement({
   aAnnotation,
   annotationAffichee,
   onBasculerAnnotation,
+  onTexture,
+  estSurface,
   onAjouter,
   onRetirer,
   onSupprimer,
@@ -36,6 +38,8 @@ export function MenuElement({
   aAnnotation: boolean
   annotationAffichee: boolean
   onBasculerAnnotation: () => void
+  onTexture: () => void
+  estSurface: boolean
   onAjouter: (perspectiveId: number) => void
   onRetirer: (perspectiveId: number) => void
   onSupprimer: () => void
@@ -131,6 +135,19 @@ export function MenuElement({
           >
             Annoter
           </button>
+          {estSurface && (
+            <button
+              type="button"
+              className="menu-action"
+              onMouseEnter={() => setSous(null)}
+              onClick={() => {
+                onTexture()
+                onFermer()
+              }}
+            >
+              Texture…
+            </button>
+          )}
           {aAnnotation && (
             <button
               type="button"

@@ -16,6 +16,8 @@ interface Props {
   traitEsquisse: boolean
   reduitEnPoint: boolean
   avecSprite: boolean
+  // Incrémenté quand une texture finit de se charger, pour forcer le redessin.
+  versionTextures?: number
 }
 
 export function ElementSprite({
@@ -27,6 +29,7 @@ export function ElementSprite({
   traitEsquisse,
   reduitEnPoint,
   avecSprite,
+  versionTextures,
 }: Props) {
   const draw = useCallback(
     (g: Graphics) => {
@@ -40,7 +43,18 @@ export function ElementSprite({
         dessinerSprite(g, mondeVersEcran(pointReference(geometrie), camera), icone)
       }
     },
-    [element, geometrie, icone, camera, selectionnee, traitEsquisse, reduitEnPoint, avecSprite],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      element,
+      geometrie,
+      icone,
+      camera,
+      selectionnee,
+      traitEsquisse,
+      reduitEnPoint,
+      avecSprite,
+      versionTextures,
+    ],
   )
   return <pixiGraphics draw={draw} eventMode="none" />
 }

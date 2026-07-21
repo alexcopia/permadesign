@@ -34,6 +34,10 @@ function memeContenu(
     a.categorie_erp === b.categorie_erp &&
     JSON.stringify(a.geometrie) === JSON.stringify(b.geometrie) &&
     JSON.stringify(a.attributs ?? {}) === JSON.stringify(b.attributs ?? {}) &&
+    a.couleur === b.couleur &&
+    a.texture === b.texture &&
+    a.texture_secondaire === b.texture_secondaire &&
+    a.couleur_secondaire === b.couleur_secondaire &&
     (annoA ?? '') === (annoB ?? '')
   )
 }

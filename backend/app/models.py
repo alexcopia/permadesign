@@ -122,6 +122,15 @@ class Element(Base):
     # le scénario source peut évoluer indépendamment). None si créé de novo.
     origine_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # Apparence des formes surfaciques (polygone/cercle/ellipse) :
+    # couleur propre (surcharge la couleur du type), et textures vectorielles
+    # (slugs opaques côté back). La texture primaire prend `couleur` ; la
+    # secondaire prend `couleur_secondaire` (ex. fruits).
+    couleur: Mapped[str | None] = mapped_column(String, nullable=True)
+    texture: Mapped[str | None] = mapped_column(String, nullable=True)
+    texture_secondaire: Mapped[str | None] = mapped_column(String, nullable=True)
+    couleur_secondaire: Mapped[str | None] = mapped_column(String, nullable=True)
+
     zone_permacole_id: Mapped[int | None] = mapped_column(ForeignKey("elements.id"), nullable=True)
     zones_fonctionnelles_ids: Mapped[list] = mapped_column(JSON, default=list)
 

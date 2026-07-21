@@ -592,6 +592,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rapport-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtenir Rapport Config
+         * @description Paramétrage éditable du rapport (textes d'introduction, en-tête/pied).
+         */
+        get: operations["obtenir_rapport_config_rapport_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rapport-odt": {
         parameters: {
             query?: never;
@@ -692,18 +712,24 @@ export interface components {
          *     - liste       : une liste à puces (`items`)
          *     - image       : une image PNG (`data`, base64 ou data URL), légende optionnelle
          *     - saut_page   : une rupture de page
+         *     - sommaire    : une vraie table des matières (champ ODT, cliquable, paginée)
          */
         BlocRapport: {
             /**
              * Type
              * @enum {string}
              */
-            type: "titre" | "paragraphe" | "liste" | "image" | "saut_page";
+            type: "titre" | "paragraphe" | "liste" | "image" | "saut_page" | "sommaire";
             /**
              * Niveau
              * @default 1
              */
             niveau: number;
+            /**
+             * Saut Avant
+             * @default false
+             */
+            saut_avant: boolean;
             /** Texte */
             texte?: string | null;
             /** Items */
@@ -840,6 +866,14 @@ export interface components {
             references_competences: string[];
             /** Origine Id */
             origine_id?: number | null;
+            /** Couleur */
+            couleur?: string | null;
+            /** Texture */
+            texture?: string | null;
+            /** Texture Secondaire */
+            texture_secondaire?: string | null;
+            /** Couleur Secondaire */
+            couleur_secondaire?: string | null;
             derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
             dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
         };
@@ -892,6 +926,14 @@ export interface components {
             references_competences?: string[];
             /** Origine Id */
             origine_id?: number | null;
+            /** Couleur */
+            couleur?: string | null;
+            /** Texture */
+            texture?: string | null;
+            /** Texture Secondaire */
+            texture_secondaire?: string | null;
+            /** Couleur Secondaire */
+            couleur_secondaire?: string | null;
         };
         /** ElementUpdate */
         ElementUpdate: {
@@ -917,6 +959,14 @@ export interface components {
             reference_produit?: string | null;
             /** References Competences */
             references_competences?: string[] | null;
+            /** Couleur */
+            couleur?: string | null;
+            /** Texture */
+            texture?: string | null;
+            /** Texture Secondaire */
+            texture_secondaire?: string | null;
+            /** Couleur Secondaire */
+            couleur_secondaire?: string | null;
         };
         /**
          * ExportErpOut
@@ -1287,6 +1337,41 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * RapportConfigOut
+         * @description Paramétrage éditable du rapport (rapport_config.yaml).
+         */
+        RapportConfigOut: {
+            /**
+             * Entete
+             * @default
+             */
+            entete: string;
+            /**
+             * Pied De Page
+             * @default
+             */
+            pied_de_page: string;
+            /**
+             * Objet
+             * @default
+             */
+            objet: string;
+            /**
+             * Objectif
+             * @default
+             */
+            objectif: string;
+            /**
+             * Methode
+             * @default
+             */
+            methode: string;
+            /** Perspectives */
+            perspectives?: {
+                [key: string]: string;
+            };
+        };
         /** RapportOdt */
         RapportOdt: {
             /** Titre */
@@ -1296,6 +1381,10 @@ export interface components {
              * @default rapport
              */
             nom_fichier: string;
+            /** Entete */
+            entete?: string | null;
+            /** Pied De Page */
+            pied_de_page?: string | null;
             /** Blocs */
             blocs?: components["schemas"]["BlocRapport"][];
         };
@@ -2954,6 +3043,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_rapport_config_rapport_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RapportConfigOut"];
                 };
             };
         };
