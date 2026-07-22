@@ -8,6 +8,9 @@ export type ScenarioDetail = components['schemas']['ScenarioDetailOut']
 export type ElementScenario = components['schemas']['ElementOut']
 export type ElementCreate = components['schemas']['ElementCreate']
 export type ElementUpdate = components['schemas']['ElementUpdate']
+export type ImportRequest = components['schemas']['ImportRequest']
+export type ImportElementIn = components['schemas']['ImportElementIn']
+export type ImportResultat = components['schemas']['ImportResultat']
 export type Geometrie = ElementScenario['geometrie']
 export type PrimitiveGeometrique = ElementScenario['primitive_geometrique']
 export type CategorieErp = ElementScenario['categorie_erp']
@@ -91,6 +94,12 @@ export const api = {
   rechercherGuildes: (zone: number | null) =>
     request<GuildeModele[]>(`/referentiel/guildes${zone != null ? `?zone=${zone}` : ''}`),
 
+  importerElements: (scenarioId: number, data: ImportRequest) =>
+    request<ImportResultat>(`/scenarios/${scenarioId}/elements/import`, post(data)),
+  importerDepuisPermaguild: (scenarioId: number) =>
+    request<ImportResultat>(`/scenarios/${scenarioId}/elements/import-permaguild`, {
+      method: 'POST',
+    }),
   creerElement: (scenarioId: number, data: ElementCreate) =>
     request<ElementScenario>(`/scenarios/${scenarioId}/elements`, post(data)),
   modifierElement: (elementId: number, data: ElementUpdate) =>
@@ -118,6 +127,8 @@ export const api = {
 
   creerPerspective: (scenarioId: number, nom: string) =>
     request<Perspective>(`/scenarios/${scenarioId}/perspectives`, post({ nom })),
+  renommerPerspective: (perspectiveId: number, nom: string) =>
+    request<Perspective>(`/perspectives/${perspectiveId}`, put({ nom })),
   supprimerPerspective: (perspectiveId: number) =>
     request<void>(`/perspectives/${perspectiveId}`, { method: 'DELETE' }),
   restaurerPerspective: (scenarioId: number, perspective: Perspective) =>

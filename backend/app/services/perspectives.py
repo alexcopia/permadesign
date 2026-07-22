@@ -31,6 +31,13 @@ def creer(session: Session, scenario_id: int, data: PerspectiveCreate) -> Perspe
     return perspective
 
 
+def renommer(session: Session, perspective_id: int, nom: str) -> Perspective:
+    perspective = obtenir(session, perspective_id)
+    perspective.nom = nom
+    session.flush()
+    return perspective
+
+
 def supprimer(session: Session, perspective_id: int) -> None:
     session.delete(obtenir(session, perspective_id))
     session.flush()

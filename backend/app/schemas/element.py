@@ -48,6 +48,9 @@ class ElementRestore(BaseModel):
 
 
 class ElementUpdate(BaseModel):
+    # Changement de type de catalogue (reclassement) : la primitive doit rester
+    # compatible ; les attributs sont réinitialisés (schéma différent).
+    type_catalogue: str | None = None
     geometrie: Geometrie | None = None
     nom: str | None = None
     description: str | None = None

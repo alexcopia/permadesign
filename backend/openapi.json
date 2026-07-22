@@ -1315,6 +1315,56 @@
       }
     },
     "/perspectives/{perspective_id}": {
+      "put": {
+        "tags": [
+          "perspectives"
+        ],
+        "summary": "Renommer Perspective",
+        "operationId": "renommer_perspective_perspectives__perspective_id__put",
+        "parameters": [
+          {
+            "name": "perspective_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perspective Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerspectiveUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerspectiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "perspectives"
@@ -2053,6 +2103,102 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/elements/import": {
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Importer Elements",
+        "description": "Importe en masse des éléments depuis des coordonnées (GPS ou grille).",
+        "operationId": "importer_elements_scenarios__scenario_id__elements_import_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultat"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/elements/import-permaguild": {
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Importer Depuis Permaguild",
+        "description": "Importe des éléments depuis une application de type PermaGuild (adaptateur).",
+        "operationId": "importer_depuis_permaguild_scenarios__scenario_id__elements_import_permaguild_post",
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultat"
+                }
               }
             }
           },
@@ -3090,6 +3236,17 @@
       },
       "ElementUpdate": {
         "properties": {
+          "type_catalogue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Catalogue"
+          },
           "geometrie": {
             "anyOf": [
               {
@@ -4216,6 +4373,161 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "ImportElementIn": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "attributs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributs"
+          },
+          "primitive": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "point",
+                  "cercle",
+                  "ellipse",
+                  "polygone",
+                  "ligne"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primitive"
+          },
+          "coords": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Coords"
+          },
+          "reference_externe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Externe"
+          },
+          "reference_produit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Produit"
+          }
+        },
+        "type": "object",
+        "title": "ImportElementIn",
+        "description": "Un élément à importer. `coords` = liste de paires : [lat, lon] si le\nsystème est 'gps', [x, y] (grille) sinon. 1 paire = point ; ≥3 = polygone ;\n2 = ligne (sauf si `primitive` est fournie). `type` = slug de catalogue\n(défaut : element_libre) ; s'il est incompatible avec la primitive, l'élément\nest importé en élément libre avec un avertissement."
+      },
+      "ImportRequest": {
+        "properties": {
+          "systeme": {
+            "type": "string",
+            "enum": [
+              "gps",
+              "grille"
+            ],
+            "title": "Systeme",
+            "default": "gps"
+          },
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/ImportElementIn"
+            },
+            "type": "array",
+            "title": "Elements"
+          },
+          "perspective_nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Perspective Nom"
+          }
+        },
+        "type": "object",
+        "title": "ImportRequest"
+      },
+      "ImportResultat": {
+        "properties": {
+          "crees": {
+            "items": {
+              "$ref": "#/components/schemas/ElementOut"
+            },
+            "type": "array",
+            "title": "Crees"
+          },
+          "avertissements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avertissements"
+          },
+          "perspective": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Perspective"
+          }
+        },
+        "type": "object",
+        "title": "ImportResultat"
+      },
       "IndicateursOut": {
         "properties": {
           "sequence": {
@@ -4436,6 +4748,20 @@
           "nom"
         ],
         "title": "PerspectiveRestore"
+      },
+      "PerspectiveUpdate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "PerspectiveUpdate"
       },
       "PlantInGuildOut": {
         "properties": {

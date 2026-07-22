@@ -33,6 +33,18 @@ def gps_vers_grille(
     return lat0, lon0, contour
 
 
+def gps_point_vers_grille(lat: float, lon: float, terrain: Terrain) -> list[float]:
+    """Inverse de gps_vers_grille pour un point : GPS -> coordonnées de grille du
+    terrain (autour de son ancrage). Utilisé à l'import d'éléments par GPS."""
+    m_par_deg_lon = 111320.0 * math.cos(math.radians(terrain.ancrage_lat))
+    est_m = (lon - terrain.ancrage_lon) * m_par_deg_lon
+    nord_m = (lat - terrain.ancrage_lat) * M_PAR_DEG_LAT
+    return [
+        round(est_m / terrain.taille_cellule_m, 2),
+        round(-nord_m / terrain.taille_cellule_m, 2),
+    ]
+
+
 def creer_terrain(session: Session, data: TerrainCreate) -> Terrain:
     contour = None
     if data.contour_gps:

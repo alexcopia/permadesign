@@ -5,6 +5,10 @@ class PerspectiveCreate(BaseModel):
     nom: str = Field(min_length=1)
 
 
+class PerspectiveUpdate(BaseModel):
+    nom: str = Field(min_length=1)
+
+
 class PerspectiveRestore(BaseModel):
     id: int
     nom: str

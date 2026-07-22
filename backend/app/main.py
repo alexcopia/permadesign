@@ -12,6 +12,7 @@ from .api import (
     export,
     flux,
     geocode,
+    import_elements,
     perspectives,
     rapport,
     scenarios,
@@ -66,3 +67,4 @@ app.include_router(geocode.router)
 app.include_router(evaluation.router)
 app.include_router(export.router)
 app.include_router(rapport.router)
+app.include_router(import_elements.router)

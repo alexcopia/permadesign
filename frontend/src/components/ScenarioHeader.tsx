@@ -6,6 +6,7 @@ import { useDupliquerScenario, useScenarios } from '../api/hooks'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { useQueryClient } from '@tanstack/react-query'
+import { ImportModal } from './ImportModal'
 import { RapportModal } from './RapportModal'
 
 // En-tête persistant du canvas (spec 12.15) : bascule directe entre scénarios,
@@ -32,6 +33,7 @@ export function ScenarioHeader({
 
   const [message, setMessage] = useState<string | null>(null)
   const [rapportOuvert, setRapportOuvert] = useState(false)
+  const [importOuvert, setImportOuvert] = useState(false)
 
   const signaler = (texte: string) => {
     setMessage(texte)
@@ -116,6 +118,16 @@ export function ScenarioHeader({
       >
         Exporter vers l'ERP
       </button>
+      <button
+        type="button"
+        onClick={() => setImportOuvert(true)}
+        title="Importer des éléments depuis un fichier (GeoJSON/CSV) ou PermaGuild"
+      >
+        Importer
+      </button>
+      {importOuvert && (
+        <ImportModal scenario={scenario} onFermer={() => setImportOuvert(false)} />
+      )}
       <button
         type="button"
         onClick={() => setRapportOuvert(true)}

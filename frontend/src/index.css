@@ -1259,3 +1259,66 @@ h3 {
   font-size: 0.78rem;
   color: var(--encre);
 }
+
+/* --- Modale d'import d'éléments --- */
+.import-apercu {
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+.import-avertissements {
+  margin: 0.4rem 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  color: var(--accent);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+.import-permaguild {
+  margin: 0.8rem 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.import-modeles {
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0.8rem;
+}
+.lien-modele {
+  border: none;
+  background: none;
+  color: var(--vert-fonce);
+  text-decoration: underline;
+  padding: 0 0.15rem;
+  font-size: 0.85rem;
+}
+
+/* Édition inline du nom d'une perspective personnalisée. */
+.perspective-titre-edit {
+  flex: 1;
+  min-width: 0;
+  padding: 0.15rem 0.35rem;
+  font: inherit;
+  font-weight: 600;
+}
+.calque-editer {
+  border: none;
+  background: none;
+  color: var(--encre-douce);
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0.3rem 0.35rem;
+}
+.calque-editer:hover {
+  color: var(--vert-fonce);
+}
+
+/* Œil maître au titre du panneau Perspectives. */
+.calques-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+.calques-entete h2 {
+  margin-bottom: 0;
+}

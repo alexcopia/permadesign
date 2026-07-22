@@ -377,7 +377,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Renommer Perspective */
+        put: operations["renommer_perspective_perspectives__perspective_id__put"];
         post?: never;
         /** Supprimer Perspective */
         delete: operations["supprimer_perspective_perspectives__perspective_id__delete"];
@@ -626,6 +627,46 @@ export interface paths {
          * @description Convertit un arbre de document générique en fichier ODT téléchargeable.
          */
         post: operations["generer_rapport_odt_rapport_odt_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/elements/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importer Elements
+         * @description Importe en masse des éléments depuis des coordonnées (GPS ou grille).
+         */
+        post: operations["importer_elements_scenarios__scenario_id__elements_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/elements/import-permaguild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importer Depuis Permaguild
+         * @description Importe des éléments depuis une application de type PermaGuild (adaptateur).
+         */
+        post: operations["importer_depuis_permaguild_scenarios__scenario_id__elements_import_permaguild_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -937,6 +978,8 @@ export interface components {
         };
         /** ElementUpdate */
         ElementUpdate: {
+            /** Type Catalogue */
+            type_catalogue?: string | null;
             /** Geometrie */
             geometrie?: (components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"]) | null;
             /** Nom */
@@ -1227,6 +1270,57 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * ImportElementIn
+         * @description Un élément à importer. `coords` = liste de paires : [lat, lon] si le
+         *     système est 'gps', [x, y] (grille) sinon. 1 paire = point ; ≥3 = polygone ;
+         *     2 = ligne (sauf si `primitive` est fournie). `type` = slug de catalogue
+         *     (défaut : element_libre) ; s'il est incompatible avec la primitive, l'élément
+         *     est importé en élément libre avec un avertissement.
+         */
+        ImportElementIn: {
+            /** Type */
+            type?: string | null;
+            /** Nom */
+            nom?: string | null;
+            /** Attributs */
+            attributs?: {
+                [key: string]: unknown;
+            };
+            /** Primitive */
+            primitive?: ("point" | "cercle" | "ellipse" | "polygone" | "ligne") | null;
+            /** Coords */
+            coords?: [
+                number,
+                number
+            ][];
+            /** Reference Externe */
+            reference_externe?: string | null;
+            /** Reference Produit */
+            reference_produit?: string | null;
+        };
+        /** ImportRequest */
+        ImportRequest: {
+            /**
+             * Systeme
+             * @default gps
+             * @enum {string}
+             */
+            systeme: "gps" | "grille";
+            /** Elements */
+            elements?: components["schemas"]["ImportElementIn"][];
+            /** Perspective Nom */
+            perspective_nom?: string | null;
+        };
+        /** ImportResultat */
+        ImportResultat: {
+            /** Crees */
+            crees?: components["schemas"]["ElementOut"][];
+            /** Avertissements */
+            avertissements?: string[];
+            /** Perspective */
+            perspective?: string | null;
+        };
         /** IndicateursOut */
         IndicateursOut: {
             /** Sequence */
@@ -1313,6 +1407,11 @@ export interface components {
             nom: string;
             /** Element Ids */
             element_ids?: number[];
+        };
+        /** PerspectiveUpdate */
+        PerspectiveUpdate: {
+            /** Nom */
+            nom: string;
         };
         /** PlantInGuildOut */
         PlantInGuildOut: {
@@ -2564,6 +2663,41 @@ export interface operations {
             };
         };
     };
+    renommer_perspective_perspectives__perspective_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perspective_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerspectiveUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerspectiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     supprimer_perspective_perspectives__perspective_id__delete: {
         parameters: {
             query?: never;
@@ -3087,6 +3221,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importer_elements_scenarios__scenario_id__elements_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResultat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importer_depuis_permaguild_scenarios__scenario_id__elements_import_permaguild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResultat"];
                 };
             };
             /** @description Validation Error */

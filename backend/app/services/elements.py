@@ -59,8 +59,9 @@ def serialiser(element: Element) -> dict:
     }
 
 
-def creer_element(session: Session, scenario_id: int, data: ElementCreate) -> Element:
-    obtenir_scenario(session, scenario_id)
+def construire_element(session: Session, scenario_id: int, data: ElementCreate):
+    """Valide et insère un Element, SANS recalcul des zones (usage : import en
+    masse, où un seul recalcul est fait à la fin). Retourne (element, type)."""
     type_catalogue = catalogue_service.obtenir_type(session, data.type_catalogue)
     catalogue_service.valider_primitive(
         type_catalogue, data.primitive_geometrique, data.geometrie.type
@@ -79,6 +80,12 @@ def creer_element(session: Session, scenario_id: int, data: ElementCreate) -> El
     )
     session.add(element)
     session.flush()
+    return element, type_catalogue
+
+
+def creer_element(session: Session, scenario_id: int, data: ElementCreate) -> Element:
+    obtenir_scenario(session, scenario_id)
+    element, type_catalogue = construire_element(session, scenario_id, data)
     if type_catalogue.est_zone is not None:
         zones_service.verifier_toutes_appartenances(session, scenario_id)
         if type_catalogue.est_zone == "permacole":
@@ -124,8 +131,34 @@ def obtenir_element(session: Session, element_id: int) -> Element:
 
 def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> Element:
     element = obtenir_element(session, element_id)
-    type_catalogue = catalogue_service.obtenir_type(session, element.type_catalogue)
     champs = data.model_dump(exclude_unset=True)
+
+    # Changement de type (reclassement) : la primitive de l'élément doit être
+    # autorisée par le type cible ; on réinitialise les attributs (schéma
+    # différent) et la catégorie ERP par défaut du nouveau type.
+    type_change = bool(
+        champs.get("type_catalogue") and data.type_catalogue != element.type_catalogue
+    )
+    if type_change:
+        # Seuls les éléments libres peuvent être typés (et l'inverse, pour que
+        # l'annulation revienne à « élément libre »). On ne retype pas un élément
+        # déjà en place, pour éviter la confusion.
+        if element.type_catalogue != "element_libre" and data.type_catalogue != "element_libre":
+            raise ValidationMetierError(
+                "Seuls les éléments libres peuvent changer de type ; "
+                "utilisez l'annulation (Ctrl+Z) pour revenir en arrière."
+            )
+        nouveau_type = catalogue_service.obtenir_type(session, data.type_catalogue)
+        catalogue_service.valider_primitive(
+            nouveau_type, element.primitive_geometrique, element.geometrie["type"]
+        )
+        element.type_catalogue = data.type_catalogue
+        if "attributs" not in champs:
+            element.attributs = {}
+        if "categorie_erp" not in champs:
+            element.categorie_erp = nouveau_type.categorie_erp_defaut
+
+    type_catalogue = catalogue_service.obtenir_type(session, element.type_catalogue)
 
     if "geometrie" in champs and data.geometrie is not None:
         if data.geometrie.type != element.primitive_geometrique:
@@ -158,13 +191,20 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
             setattr(element, champ, valeur)
 
     session.flush()
-    if "geometrie" in champs and element.scenario_id is not None:
-        if type_catalogue.est_zone is not None:
+    if element.scenario_id is not None:
+        if type_change:
+            # Bascule zone/non-zone : recalcul global des appartenances (des
+            # éléments pointaient peut-être vers cet élément, ou le feront).
             zones_service.verifier_toutes_appartenances(session, element.scenario_id)
             if type_catalogue.est_zone == "permacole":
                 zones_service.detecter_chevauchements(session, element.scenario_id, element)
-        else:
-            zones_service.verifier_appartenance(session, element)
+        elif "geometrie" in champs:
+            if type_catalogue.est_zone is not None:
+                zones_service.verifier_toutes_appartenances(session, element.scenario_id)
+                if type_catalogue.est_zone == "permacole":
+                    zones_service.detecter_chevauchements(session, element.scenario_id, element)
+            else:
+                zones_service.verifier_appartenance(session, element)
     session.flush()
     return element
 

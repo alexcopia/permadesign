@@ -2,7 +2,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.perspective import PerspectiveCreate, PerspectiveOut, PerspectiveRestore
+from ..schemas.perspective import (
+    PerspectiveCreate,
+    PerspectiveOut,
+    PerspectiveRestore,
+    PerspectiveUpdate,
+)
 from ..services import perspectives as service
 
 router = APIRouter(tags=["perspectives"])
@@ -25,6 +30,13 @@ def restaurer_perspective(
 @router.get("/scenarios/{scenario_id}/perspectives", response_model=list[PerspectiveOut])
 def lister_perspectives(scenario_id: int, session: Session = Depends(get_session)):
     return [service.serialiser(session, p) for p in service.lister(session, scenario_id)]
+
+
+@router.put("/perspectives/{perspective_id}", response_model=PerspectiveOut)
+def renommer_perspective(
+    perspective_id: int, data: PerspectiveUpdate, session: Session = Depends(get_session)
+):
+    return service.serialiser(session, service.renommer(session, perspective_id, data.nom))
 
 
 @router.delete("/perspectives/{perspective_id}", status_code=204)

@@ -401,6 +401,37 @@ function DetailElement({
           }
         />
       </label>
+      {/* Un élément libre peut être typé (une fois) ; les éléments déjà en place
+          ne sont pas retypés — Ctrl+Z permet de revenir en arrière. */}
+      {element.type_catalogue === 'element_libre' && (
+        <label>
+          Définir le type
+          <select
+            value={element.type_catalogue}
+            onChange={(e) =>
+              e.target.value !== 'element_libre' &&
+              modifierHist(
+                { type_catalogue: 'element_libre' },
+                { type_catalogue: e.target.value },
+                'Définition du type',
+              )
+            }
+          >
+            {catalogue.types
+              .filter(
+                (t) =>
+                  t.slug === 'element_libre' ||
+                  (!t.masque_toolbar && t.primitives.includes(element.primitive_geometrique)),
+              )
+              .map((t) => (
+                <option key={t.slug} value={t.slug}>
+                  {t.libelle}
+                </option>
+              ))}
+          </select>
+          <span className="hint">Une fois typé, l'élément n'est plus retypable (Ctrl+Z pour annuler).</span>
+        </label>
+      )}
       <label>
         Catégorie ERP
         <select

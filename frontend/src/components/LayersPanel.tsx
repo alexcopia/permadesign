@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import {
   api,
@@ -15,10 +15,16 @@ import {
   useModifierElement,
   useModifierFlux,
   useRegrouperElements,
+  useRenommerPerspective,
   useSupprimerPerspective,
   useTypesFlux,
 } from '../api/hooks'
-import { commandeCreation, commandeSuppression, useHistoriqueStore } from '../state/historique'
+import {
+  commandeCreation,
+  commandeModif,
+  commandeSuppression,
+  useHistoriqueStore,
+} from '../state/historique'
 import { analysePerspectives } from '../state/perspectives'
 import { useUIStore } from '../state/uiStore'
 
@@ -53,6 +59,7 @@ export function LayersPanel({
   const modifierFlux = useModifierFlux(scenario.id)
   const regrouper = useRegrouperElements(scenario.id)
   const creerPerspective = useCreerPerspective(scenario.id)
+  const renommerPerspective = useRenommerPerspective(scenario.id)
   const supprimerPerspective = useSupprimerPerspective(scenario.id)
   const modifierAnnotation = useModifierAnnotation(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
@@ -71,6 +78,10 @@ export function LayersPanel({
       return n
     })
   const [nouveauNom, setNouveauNom] = useState('')
+  // Édition inline du nom d'une perspective personnalisée (clé = `custom-<id>`).
+  const [enEdition, setEnEdition] = useState<string | null>(null)
+  const [nomEdition, setNomEdition] = useState('')
+  const annulerEdition = useRef(false)
   // Perspective en attente de confirmation de suppression (popup).
   const [aSupprimer, setASupprimer] = useState<Perspective | null>(null)
 
@@ -180,42 +191,89 @@ export function LayersPanel({
     </div>
   )
 
+  const terminerEdition = (onRenommer: (nom: string) => void, ancien: string) => {
+    setEnEdition(null)
+    if (annulerEdition.current) {
+      annulerEdition.current = false
+      return
+    }
+    const nom = nomEdition.trim()
+    if (nom && nom !== ancien) onRenommer(nom)
+  }
+
   const enTete = (
     cle: string,
     titre: string,
     compte: number,
     oeil: string | null,
     onOeil: () => void,
-    options: { niveau?: number; onSupprimer?: () => void } = {},
-  ) => (
-    <div className={`perspective-entete niveau-${options.niveau ?? 0}`}>
-      <button type="button" className="perspective-titre" onClick={() => basculerOuvert(cle)}>
-        <span className="chevron">{estOuvert(cle) ? '▾' : '▸'}</span>
-        {titre}
-        <span className="compte">{compte}</span>
-      </button>
-      {options.onSupprimer && (
-        <button
-          type="button"
-          className="calque-suppr"
-          title="Supprimer la perspective"
-          onClick={options.onSupprimer}
-        >
-          ×
-        </button>
-      )}
-      {oeil !== null && (
-        <button
-          type="button"
-          className="calque-oeil"
-          title="Afficher / masquer la perspective"
-          onClick={onOeil}
-        >
-          {oeil}
-        </button>
-      )}
-    </div>
-  )
+    options: {
+      niveau?: number
+      onSupprimer?: () => void
+      onRenommer?: (nom: string) => void
+    } = {},
+  ) => {
+    const enCours = !!options.onRenommer && enEdition === cle
+    return (
+      <div className={`perspective-entete niveau-${options.niveau ?? 0}`}>
+        {enCours ? (
+          <input
+            className="perspective-titre-edit"
+            value={nomEdition}
+            autoFocus
+            onChange={(e) => setNomEdition(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              else if (e.key === 'Escape') {
+                annulerEdition.current = true
+                e.currentTarget.blur()
+              }
+            }}
+            onBlur={() => terminerEdition(options.onRenommer!, titre)}
+          />
+        ) : (
+          <button type="button" className="perspective-titre" onClick={() => basculerOuvert(cle)}>
+            <span className="chevron">{estOuvert(cle) ? '▾' : '▸'}</span>
+            {titre}
+            <span className="compte">{compte}</span>
+          </button>
+        )}
+        {options.onRenommer && !enCours && (
+          <button
+            type="button"
+            className="calque-editer"
+            title="Renommer la perspective"
+            onClick={() => {
+              setNomEdition(titre)
+              setEnEdition(cle)
+            }}
+          >
+            ✎
+          </button>
+        )}
+        {options.onSupprimer && (
+          <button
+            type="button"
+            className="calque-suppr"
+            title="Supprimer la perspective"
+            onClick={options.onSupprimer}
+          >
+            ×
+          </button>
+        )}
+        {oeil !== null && (
+          <button
+            type="button"
+            className="calque-oeil"
+            title="Afficher / masquer la perspective"
+            onClick={onOeil}
+          >
+            {oeil}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   const corps = (cle: string, contenu: ReactNode, vide: string) =>
     estOuvert(cle) ? (
@@ -232,6 +290,17 @@ export function LayersPanel({
         {enTete(cle, p.nom, membres.length, oeilGroupe(membres.map((e) => e.visible)), () =>
           basculerEls(membres), {
           onSupprimer: () => setASupprimer(p),
+          onRenommer: (nom: string) => {
+            renommerPerspective.mutate({ perspectiveId: p.id, nom })
+            enregistrer(
+              commandeModif(
+                'Renommage de perspective',
+                (n: string) => api.renommerPerspective(p.id, n),
+                p.nom,
+                nom,
+              ),
+            )
+          },
         })}
         {corps(
           cle,
@@ -242,9 +311,39 @@ export function LayersPanel({
     )
   }
 
+  // Œil maître : état et bascule globale de toutes les perspectives (= tous les
+  // éléments, flux et annotations du scénario).
+  const etatsVisibles = [
+    ...scenario.elements.map((e) => e.visible),
+    ...scenario.flux.map((f) => f.visible),
+    ...scenario.annotations.map((a) => a.visible),
+  ]
+  const basculerTout = () => {
+    const cible = !etatsVisibles.every(Boolean)
+    for (const e of scenario.elements)
+      if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
+    for (const f of scenario.flux)
+      if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
+    for (const a of scenario.annotations)
+      if (a.visible !== cible)
+        modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
+  }
+
   return (
     <div className="calques">
-      <h2>Perspectives</h2>
+      <div className="calques-entete">
+        <h2>Perspectives</h2>
+        {oeilGroupe(etatsVisibles) !== null && (
+          <button
+            type="button"
+            className="calque-oeil"
+            title="Afficher / masquer toutes les perspectives"
+            onClick={basculerTout}
+          >
+            {oeilGroupe(etatsVisibles)}
+          </button>
+        )}
+      </div>
       {selectionIds.length >= 2 && (
         <button
           type="button"

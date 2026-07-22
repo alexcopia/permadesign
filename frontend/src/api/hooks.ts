@@ -187,6 +187,15 @@ export function useCreerPerspective(scenarioId: number) {
   })
 }
 
+export function useRenommerPerspective(scenarioId: number) {
+  const invalider = useInvalidationScenario(scenarioId)
+  return useMutation({
+    mutationFn: ({ perspectiveId, nom }: { perspectiveId: number; nom: string }) =>
+      api.renommerPerspective(perspectiveId, nom),
+    onSuccess: invalider,
+  })
+}
+
 export function useSupprimerPerspective(scenarioId: number) {
   const invalider = useInvalidationScenario(scenarioId)
   return useMutation({

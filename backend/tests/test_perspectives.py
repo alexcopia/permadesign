@@ -30,6 +30,14 @@ def contexte(session):
     return scenario, element
 
 
+def test_renommer(session, contexte):
+    scenario, _ = contexte
+    p = service.creer(session, scenario.id, PerspectiveCreate(nom="Ancien nom"))
+    renommee = service.renommer(session, p.id, "Nouveau nom")
+    assert renommee.id == p.id
+    assert renommee.nom == "Nouveau nom"
+
+
 def test_creer_ajouter_retirer(session, contexte):
     scenario, element = contexte
     p = service.creer(session, scenario.id, PerspectiveCreate(nom="Verger"))
