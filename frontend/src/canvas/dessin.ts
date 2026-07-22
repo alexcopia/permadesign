@@ -5,6 +5,7 @@ import { contourPolygoneArrondi, pointReference, pointsAffichage } from './geome
 import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
 import {
+  assombrir,
   COULEUR_BADGE,
   COULEUR_SELECTION,
   COULEUR_ZONE_FONCTIONNELLE,
@@ -158,6 +159,43 @@ export function dessinerGeometrie(
   }
 }
 
+// Hachures obliques clippées au polygone (trame de la zone 6). N'émet que des
+// segments moveTo/lineTo ; l'appelant applique g.stroke sur ce nouveau chemin.
+export function tracerHachures(g: Graphics, points: Point2D[], ecart = 9, angleDeg = 45) {
+  if (points.length < 3) return
+  const a = (angleDeg * Math.PI) / 180
+  const dir = { x: Math.cos(a), y: Math.sin(a) } // direction des hachures
+  const nor = { x: -Math.sin(a), y: Math.cos(a) } // axe de balayage (⊥)
+  let min = Infinity
+  let max = -Infinity
+  for (const p of points) {
+    const c = p.x * nor.x + p.y * nor.y
+    if (c < min) min = c
+    if (c > max) max = c
+  }
+  for (let c = Math.ceil(min / ecart) * ecart; c < max; c += ecart) {
+    const inters: number[] = []
+    for (let i = 0; i < points.length; i++) {
+      const p0 = points[i]
+      const p1 = points[(i + 1) % points.length]
+      const f0 = p0.x * nor.x + p0.y * nor.y - c
+      const f1 = p1.x * nor.x + p1.y * nor.y - c
+      if (f0 === f1) continue
+      const t = f0 / (f0 - f1)
+      if (t < 0 || t >= 1) continue // demi-ouvert : chaque sommet compté une fois
+      const px = p0.x + t * (p1.x - p0.x)
+      const py = p0.y + t * (p1.y - p0.y)
+      inters.push(px * dir.x + py * dir.y)
+    }
+    inters.sort((u, v) => u - v)
+    for (let k = 0; k + 1 < inters.length; k += 2) {
+      // Point = c·nor + s·dir (base orthonormée {dir, nor}).
+      g.moveTo(c * nor.x + inters[k] * dir.x, c * nor.y + inters[k] * dir.y)
+      g.lineTo(c * nor.x + inters[k + 1] * dir.x, c * nor.y + inters[k + 1] * dir.y)
+    }
+  }
+}
+
 export function dessinerZone(
   g: Graphics,
   geometrie: Geometrie,
@@ -168,19 +206,33 @@ export function dessinerZone(
 ) {
   if (geometrie.type !== 'polygone') return
   const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
-  const couleur = estFonctionnelle ? COULEUR_ZONE_FONCTIONNELLE : couleurZonePermacole(numero)
-  tracerPolyligne(g, points, true)
-  g.fill({ color: couleur, alpha: estFonctionnelle ? 0.3 : 0.45 })
   if (estFonctionnelle) {
     // Famille de teinte distincte + trait tireté pour ne jamais se confondre.
+    tracerPolyligne(g, points, true)
+    g.fill({ color: COULEUR_ZONE_FONCTIONNELLE, alpha: 0.3 })
     tracerPolylignePointillee(g, [...points, points[0]], 10, 6)
-    g.stroke({ width: selectionnee ? 3 : 1.5, color: selectionnee ? COULEUR_SELECTION : couleur })
-  } else {
     g.stroke({
-      width: selectionnee ? 3 : 1,
-      color: selectionnee ? COULEUR_SELECTION : couleurZonePermacole(6),
+      width: selectionnee ? 3 : 1.5,
+      color: selectionnee ? COULEUR_SELECTION : COULEUR_ZONE_FONCTIONNELLE,
     })
+    return
   }
+  const couleur = couleurZonePermacole(numero)
+  if (numero != null && numero >= 6) {
+    // Zone 6, nature à part : lavis léger + trame de hachures obliques.
+    tracerPolyligne(g, points, true)
+    g.fill({ color: couleur, alpha: 0.14 })
+    tracerHachures(g, points, 9, 45)
+    g.stroke({ width: 1, color: couleur, alpha: 0.7 })
+  } else {
+    tracerPolyligne(g, points, true)
+    g.fill({ color: couleur, alpha: 0.45 })
+  }
+  tracerPolyligne(g, points, true)
+  g.stroke({
+    width: selectionnee ? 3 : 1,
+    color: selectionnee ? COULEUR_SELECTION : assombrir(couleur),
+  })
 }
 
 // Sprite plat au point de référence (palier rapproché, spec 12.7 / 13.3).

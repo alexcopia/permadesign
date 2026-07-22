@@ -105,6 +105,11 @@ function ChampNombre({
         const v = e.currentTarget.value
         setValeurPas(v === '' ? null : Number(v))
       }}
+      // Entrée valide comme la perte de focus : on déclenche le blur, qui borne
+      // et enregistre la valeur.
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+      }}
       onBlur={(e) => {
         const brut = e.currentTarget.value
         if (brut === '') {
@@ -338,6 +343,7 @@ function DetailElement({
           key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
           type="text"
           defaultValue={valeur == null ? '' : String(valeur)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           onBlur={(e) => {
             const converti = e.target.value || null
             if (converti !== (valeur ?? null)) {
@@ -379,6 +385,7 @@ function DetailElement({
           value={nom}
           placeholder="(sans nom)"
           onChange={(e) => setNom(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           onBlur={() =>
             nom !== (element.nom ?? '') &&
             modifierHist({ nom: element.nom ?? '' }, { nom }, 'Renommage')

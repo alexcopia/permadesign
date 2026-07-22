@@ -88,7 +88,7 @@ import {
   poigneeSousCurseur,
   pointDansPolygone,
 } from './hitTest'
-import { COULEUR_FLUX, COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, couleurZonePermacole, iconeDuType } from './iconRegistry'
+import { COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL, iconeDuType } from './iconRegistry'
 import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import {
   cadrer,
@@ -639,6 +639,13 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   const onPointerDown = (e: FederatedPointerEvent) => {
     // Le clic droit est réservé au menu contextuel (géré par onContextMenu).
     if (e.button === 2) return
+    // Valide une saisie en cours dans le panneau avant de changer la sélection :
+    // le blur natif du champ n'arriverait qu'après ce changement d'état (qui
+    // démonte ou réinitialise le champ), et la valeur saisie serait perdue.
+    const actif = document.activeElement
+    if (actif instanceof HTMLElement && (actif.tagName === 'INPUT' || actif.tagName === 'TEXTAREA')) {
+      actif.blur()
+    }
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
     setMenu(null)
@@ -1038,7 +1045,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         g.moveTo(solEcran[0].x, solEcran[0].y)
         for (const p of solEcran.slice(1)) g.lineTo(p.x, p.y)
         g.closePath()
-        g.stroke({ width: 2, color: couleurZonePermacole(6) })
+        g.stroke({ width: 2, color: COULEUR_CONTOUR_ZONE })
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1409,7 +1416,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
               anchor: 0.5,
               style: e.fonctionnelle
                 ? { ...STYLE_ZONE, fill: 0x3d5266, fontStyle: 'italic' }
-                : { ...STYLE_ZONE, fill: couleurZonePermacole(6) },
+                : { ...STYLE_ZONE, fill: COULEUR_CONTOUR_ZONE },
               eventMode: 'none',
             }),
           )}

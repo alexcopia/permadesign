@@ -41,14 +41,36 @@ export const COULEUR_GRILLE = 0xd9d2c0
 export const COULEUR_FLUX = 0x55677a
 export const COULEUR_BADGE = 0x3d6b99 // bleu, jamais rouge/vert (spec 13.4)
 
-// Zones permacoles : dégradé mono-teinte, variation de clarté uniquement
-// (spec 13.4) — vert très pâle (zone 0) à vert profond (zone 6).
+// Zone 6 : nature à part (bleu ardoise), rendue en trame de hachures obliques
+// par dessinerZone plutôt qu'en aplat.
+export const COULEUR_ZONE_SIX = 0x5b7c99
+
+// Contour/texte neutre et sombre des zones et de la parcelle (le numéro reste
+// toujours porté par le texte, jamais par la seule couleur — spec 13.4).
+export const COULEUR_CONTOUR_ZONE = 0x436d3b // vert olive sombre
+
+// Échelle des zones permacoles : trois natures distinctes plutôt qu'un unique
+// dégradé (spec 13.4, le numéro reste porté par le texte).
+//   • zones < 1 — cœur anthropisé (bâti) : dégradé chaud rouge → orange ;
+//   • zones 1 à < 6 — culture : dégradé vert clair → profond ;
+//   • zone 6 — nature à part : bleu ardoise (trame, cf. dessinerZone).
 export function couleurZonePermacole(numero: number | null): number {
-  const n = Math.max(0, Math.min(6, numero ?? 3))
-  const t = n / 6
-  // Interpolation en HSL à teinte et saturation fixes (110°, 30 %).
-  const clarte = 0.88 - t * 0.55
-  return hslVersNombre(110, 0.3, clarte)
+  const n = numero ?? 3
+  if (n < 0.5) return 0xa8342b // habitat, cœur bâti — rouge brique saturé
+  if (n < 0.75) return 0xbf5f2e // travail, atelier — rouge-orangé
+  if (n < 1) return 0xe6b389 // terrasse, stationnement — orange pâle
+  if (n >= 6) return COULEUR_ZONE_SIX // bleu ardoise
+  // Culture : dégradé vert, clarté décroissante de la zone 1 vers la zone 6.
+  const t = (Math.min(n, 6) - 1) / 5
+  return hslVersNombre(112, 0.32, 0.8 - t * 0.46)
+}
+
+// Assombrit une couleur (contours dérivés du remplissage de chaque zone).
+export function assombrir(couleur: number, facteur = 0.62): number {
+  const r = Math.round(((couleur >> 16) & 0xff) * facteur)
+  const v = Math.round(((couleur >> 8) & 0xff) * facteur)
+  const b = Math.round((couleur & 0xff) * facteur)
+  return (r << 16) + (v << 8) + b
 }
 
 export const COULEUR_ZONE_FONCTIONNELLE = 0x7c8fa0 // bleu-gris désaturé (spec 13.4)
