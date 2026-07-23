@@ -47,9 +47,11 @@ function oeilGroupe(visibles: boolean[]): string | null {
 export function LayersPanel({
   scenario,
   catalogue,
+  peutEditer = true,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
+  peutEditer?: boolean
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
@@ -105,18 +107,21 @@ export function LayersPanel({
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
 
   const basculerEls = (els: ElementScenario[]) => {
+    if (!peutEditer) return
     const cible = !els.every((e) => e.visible)
     for (const e of els) {
       if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
     }
   }
   const basculerFlux = (fs: FluxScenario[]) => {
+    if (!peutEditer) return
     const cible = !fs.every((f) => f.visible)
     for (const f of fs) {
       if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
     }
   }
   const basculerAnnotations = (as: Annotation[]) => {
+    if (!peutEditer) return
     const cible = !as.every((a) => a.visible)
     for (const a of as) {
       if (a.visible !== cible)
@@ -140,7 +145,9 @@ export function LayersPanel({
         type="button"
         className="calque-oeil"
         title={e.visible ? 'Masquer' : 'Afficher'}
-        onClick={() => modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })}
+        onClick={() =>
+          peutEditer && modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })
+        }
       >
         {e.visible ? '●' : '○'}
       </button>
@@ -158,7 +165,9 @@ export function LayersPanel({
         type="button"
         className="calque-oeil"
         title={f.visible ? 'Masquer' : 'Afficher'}
-        onClick={() => modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })}
+        onClick={() =>
+          peutEditer && modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })
+        }
       >
         {f.visible ? '●' : '○'}
       </button>
@@ -175,6 +184,7 @@ export function LayersPanel({
         className="calque-oeil"
         title={a.visible ? 'Masquer' : 'Afficher'}
         onClick={() =>
+          peutEditer &&
           modifierAnnotation.mutate({ annotationId: a.id, data: { visible: !a.visible } })
         }
       >
@@ -319,6 +329,7 @@ export function LayersPanel({
     ...scenario.annotations.map((a) => a.visible),
   ]
   const basculerTout = () => {
+    if (!peutEditer) return
     const cible = !etatsVisibles.every(Boolean)
     for (const e of scenario.elements)
       if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
@@ -344,7 +355,7 @@ export function LayersPanel({
           </button>
         )}
       </div>
-      {selectionIds.length >= 2 && (
+      {peutEditer && selectionIds.length >= 2 && (
         <button
           type="button"
           className="primaire"

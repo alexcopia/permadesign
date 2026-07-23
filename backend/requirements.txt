@@ -6,3 +6,6 @@ pytest>=8.0
 shapely>=2.0
 odfpy>=1.4
 pyyaml>=6.0
+bcrypt>=4.1
+pyjwt>=2.8
+email-validator>=2.1

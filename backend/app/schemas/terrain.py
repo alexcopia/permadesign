@@ -38,3 +38,4 @@ class TerrainOut(BaseModel):
     taille_cellule_m: float
     rotation_deg: float
     contour: list[tuple[float, float]] | None
+    owner_id: int | None

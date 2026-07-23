@@ -1332,3 +1332,258 @@ h3 {
 .calques-entete h2 {
   margin-bottom: 0;
 }
+
+/* ===== Authentification & profil ===== */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--fond, #f6f3ec);
+}
+.auth-carte {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px -18px rgba(58, 55, 47, 0.5);
+  padding: 1.6rem 1.5rem;
+}
+.auth-carte h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.auth-sous {
+  margin: 0.1rem 0 1.1rem;
+  color: #6b776d;
+  font-size: 0.9rem;
+}
+.auth-onglets {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.auth-onglets button {
+  flex: 1;
+  padding: 0.4rem;
+  background: #f1f4ec;
+  border: 1px solid var(--bordure);
+  border-radius: 7px;
+  font-size: 0.85rem;
+}
+.auth-onglets button.actif {
+  background: var(--vert, #3b6b4a);
+  color: #fff;
+  border-color: var(--vert, #3b6b4a);
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+.auth-form input {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--bordure);
+  border-radius: 7px;
+}
+.auth-erreur {
+  margin: 0;
+  color: #a8342b;
+  font-size: 0.85rem;
+}
+.auth-demo {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: #6b776d;
+}
+
+/* Menu profil (avatar haut-droite) */
+.menu-profil {
+  position: relative;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--vert, #3b6b4a);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+.menu-profil-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.menu-profil-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  min-width: 200px;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px -14px rgba(58, 55, 47, 0.5);
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+}
+.menu-profil-tete {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--bordure);
+  margin-bottom: 0.3rem;
+}
+.menu-profil-tete span {
+  font-size: 0.78rem;
+  color: #6b776d;
+}
+.menu-profil-liste button {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.menu-profil-liste button:hover {
+  background: #f1f4ec;
+}
+.menu-profil-liste button.danger {
+  color: #a8342b;
+}
+.modal-fermer {
+  align-self: flex-start;
+  margin-top: 0.6rem;
+}
+
+/* Verrou d'édition & mode viewer */
+.bandeau-edition {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.9rem;
+  background: #f4e7c9;
+  border-bottom: 1px solid #d9c79a;
+  color: #5a4508;
+  font-size: 0.85rem;
+}
+.bandeau-edition button {
+  margin-left: auto;
+  background: none;
+  border: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+  color: inherit;
+}
+.mode-edition {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.badge-mode {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge-mode.design {
+  background: rgba(59, 107, 74, 0.16);
+  color: #2c5238;
+}
+.badge-mode.lecture {
+  background: #ece5d3;
+  color: #6b5f45;
+}
+.lecture-seule {
+  color: #8a6d1f;
+  font-weight: 600;
+}
+
+/* Partage */
+.partage-ajout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.6rem;
+}
+/* L'email prend toute la largeur (sa propre ligne), assez large pour une
+   adresse complète ; le rôle et « Ajouter » passent en dessous. */
+.partage-ajout input {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.partage-ajout select {
+  flex: 1 1 auto;
+  width: auto;
+}
+.partage-ajout button {
+  flex: 0 0 auto;
+}
+.partage-liste {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.partage-liste li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  background: #f6f3ec;
+  border-radius: 7px;
+  font-size: 0.85rem;
+}
+.partage-role {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: #6b776d;
+}
+.badge-public {
+  font-size: 0.68rem;
+  padding: 0.05rem 0.35rem;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: rgba(78, 115, 145, 0.16);
+  color: #395266;
+}
+.lien-partager {
+  margin-left: 0.5rem;
+  background: none;
+  border: none;
+  color: var(--vert, #3b6b4a);
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.home-section {
+  margin-top: 1.4rem;
+}
+.home-section h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.6rem;
+}
+
+input:disabled {
+  background: #ece7db;
+  color: var(--encre-douce);
+  cursor: not-allowed;
+  opacity: 0.75;
+}

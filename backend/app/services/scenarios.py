@@ -7,9 +7,11 @@ from .erreurs import IntrouvableError
 from .terrains import obtenir_terrain
 
 
-def creer_scenario(session: Session, terrain_id: int, data: ScenarioCreate) -> Scenario:
+def creer_scenario(
+    session: Session, terrain_id: int, data: ScenarioCreate, owner_id: int | None = None
+) -> Scenario:
     obtenir_terrain(session, terrain_id)
-    scenario = Scenario(terrain_id=terrain_id, nom=data.nom)
+    scenario = Scenario(terrain_id=terrain_id, nom=data.nom, owner_id=owner_id)
     session.add(scenario)
     session.flush()
     return scenario
@@ -53,12 +55,14 @@ def nb_signalements_en_attente(session: Session, scenario_id: int) -> int:
     )
 
 
-def dupliquer_scenario(session: Session, scenario_id: int, nom: str) -> Scenario:
+def dupliquer_scenario(
+    session: Session, scenario_id: int, nom: str, owner_id: int | None = None
+) -> Scenario:
     """Duplication ponctuelle (spec 12.15) : copie l'état courant, sans historique
     (unique stade esquisse), sans rendements, sans notation, et réinitialise
-    systématiquement reference_externe."""
+    systématiquement reference_externe. Le duplicata appartient au duplicateur."""
     original = obtenir_scenario(session, scenario_id)
-    copie = Scenario(terrain_id=original.terrain_id, nom=nom)
+    copie = Scenario(terrain_id=original.terrain_id, nom=nom, owner_id=owner_id)
     session.add(copie)
     session.flush()
 

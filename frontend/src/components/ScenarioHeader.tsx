@@ -5,8 +5,11 @@ import { api, type ScenarioDetail } from '../api/client'
 import { useDupliquerScenario, useScenarios } from '../api/hooks'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
+import type { EditionScenario } from '../state/useVerrouEdition'
 import { useQueryClient } from '@tanstack/react-query'
 import { ImportModal } from './ImportModal'
+import { MenuProfil } from './MenuProfil'
+import { PartageModal } from './PartageModal'
 import { RapportModal } from './RapportModal'
 
 // En-tête persistant du canvas (spec 12.15) : bascule directe entre scénarios,
@@ -15,9 +18,11 @@ import { RapportModal } from './RapportModal'
 export function ScenarioHeader({
   scenario,
   nbSignalements,
+  edition,
 }: {
   scenario: ScenarioDetail
   nbSignalements: number
+  edition: EditionScenario
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -34,6 +39,7 @@ export function ScenarioHeader({
   const [message, setMessage] = useState<string | null>(null)
   const [rapportOuvert, setRapportOuvert] = useState(false)
   const [importOuvert, setImportOuvert] = useState(false)
+  const [partageOuvert, setPartageOuvert] = useState(false)
 
   const signaler = (texte: string) => {
     setMessage(texte)
@@ -68,6 +74,28 @@ export function ScenarioHeader({
 
       <span className="separateur" />
 
+      {/* Verrou d'édition : un seul éditeur actif à la fois. */}
+      {edition.enDesign ? (
+        <div className="mode-edition actif">
+          <span className="badge-mode design">✎ Design</span>
+          <button type="button" onClick={() => void edition.passerEnLecture()}>
+            Passer en lecture
+          </button>
+        </div>
+      ) : !edition.peutDemander ? (
+        <span className="badge-mode lecture">👁 Lecture seule</span>
+      ) : edition.editeurActif && !edition.estProprietaire ? (
+        <span className="badge-mode lecture" title="Édition verrouillée par un autre utilisateur">
+          👁 Édité par {edition.editeurActif.nom}
+        </span>
+      ) : (
+        <button type="button" className="primaire" onClick={() => void edition.prendreLaMain()}>
+          {edition.editeurActif ? 'Reprendre la main' : 'Prendre la main'}
+        </button>
+      )}
+
+      <span className="separateur" />
+
       <button type="button" title="Annuler (Ctrl+Z)" disabled={!peutAnnuler} onClick={() => void annuler()}>
         ↶
       </button>
@@ -98,6 +126,7 @@ export function ScenarioHeader({
 
       <button
         type="button"
+        disabled={!edition.enDesign}
         onClick={async () => {
           const point = await api.creerPointDeControle(scenario.id)
           signaler(`Point de contrôle committé (${point.commit})`)
@@ -108,6 +137,7 @@ export function ScenarioHeader({
       </button>
       <button
         type="button"
+        disabled={!edition.enDesign}
         onClick={async () => {
           const resultat = await api.exporterVersErp(scenario.id)
           queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
@@ -120,6 +150,7 @@ export function ScenarioHeader({
       </button>
       <button
         type="button"
+        disabled={!edition.enDesign}
         onClick={() => setImportOuvert(true)}
         title="Importer des éléments depuis un fichier (GeoJSON/CSV) ou PermaGuild"
       >
@@ -167,6 +198,21 @@ export function ScenarioHeader({
           ft
         </button>
       </div>
+
+      {edition.estProprietaire && (
+        <button
+          type="button"
+          onClick={() => setPartageOuvert(true)}
+          title="Partager ce scénario"
+        >
+          Partager{scenario.visibilite === 'public' ? ' · public' : ''}
+        </button>
+      )}
+      {partageOuvert && (
+        <PartageModal scenario={scenario} onFermer={() => setPartageOuvert(false)} />
+      )}
+
+      <MenuProfil />
     </header>
   )
 }

@@ -1,5 +1,9 @@
 from functools import lru_cache
 
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
 from .adapters.evaluation_mock import EvaluationServiceMock
 from .adapters.export_erp_mock import ExportErpMock
 from .adapters.import_permaguild_mock import PermaguildImportMock
@@ -12,6 +16,170 @@ from .ports.geocoding import GeocodingPort
 from .ports.import_permaguild import PermaguildImportPort
 from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
+from .db import get_session
+from .models import Annotation, Element, Flux, Perspective, Scenario, Signalement, Terrain, User
+from .services import permissions, securite, verrou
+from .services.erreurs import IntrouvableError
+
+
+# --- Authentification ---------------------------------------------------------
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=True)
+
+
+def get_current_user(
+    token: str = Depends(oauth2_scheme), session: Session = Depends(get_session)
+) -> User:
+    user_id = securite.decoder_token(token)
+    user = session.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(
+            status_code=401, detail="Non authentifié", headers={"WWW-Authenticate": "Bearer"}
+        )
+    return user
+
+
+# --- Gardes de permission sur un scénario ------------------------------------
+# S'appuient sur le fait que FastAPI relie le paramètre `scenario_id: int` au
+# paramètre de chemin de la route. Renvoient le scénario pour réutilisation.
+
+def _charger_scenario(session: Session, scenario_id: int) -> Scenario:
+    scenario = session.get(Scenario, scenario_id)
+    if scenario is None:
+        raise IntrouvableError(f"Scénario {scenario_id} introuvable")
+    return scenario
+
+
+def _exiger_verrou(scenario: Scenario, user: User) -> None:
+    if not verrou.detient(scenario, user):
+        raise HTTPException(status_code=409, detail="Un autre utilisateur édite ce scénario")
+
+
+def _exiger_edition(session: Session, scenario: Scenario, user: User) -> None:
+    if not permissions.peut_editer(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Édition non autorisée")
+    _exiger_verrou(scenario, user)
+
+
+def exiger_lecture_scenario(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Scenario:
+    scenario = _charger_scenario(session, scenario_id)
+    if not permissions.peut_lire(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Accès au scénario refusé")
+    return scenario
+
+
+def exiger_role_editeur_scenario(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Scenario:
+    """Rôle éditeur (owner/editor) SANS exiger le verrou : actions ponctuelles
+    (notation, export) et acquisition du verrou lui-même."""
+    scenario = _charger_scenario(session, scenario_id)
+    if not permissions.peut_editer(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Édition non autorisée")
+    return scenario
+
+
+def exiger_editeur_scenario(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Scenario:
+    """Rôle éditeur ET détention du verrou : mutations structurelles du design."""
+    scenario = _charger_scenario(session, scenario_id)
+    _exiger_edition(session, scenario, user)
+    return scenario
+
+
+def exiger_proprietaire_scenario(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Scenario:
+    scenario = _charger_scenario(session, scenario_id)
+    if not permissions.est_proprietaire(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Réservé au propriétaire")
+    return scenario
+
+
+# --- Gardes d'édition via l'id d'un enfant (résolution vers le scénario) -------
+
+def _exiger_edition_via_scenario_id(session: Session, scenario_id: int, user: User) -> None:
+    _exiger_edition(session, _charger_scenario(session, scenario_id), user)
+
+
+def _exiger_edition_element(session: Session, element: Element, user: User) -> None:
+    if element.scenario_id is not None:
+        _exiger_edition_via_scenario_id(session, element.scenario_id, user)
+    elif element.terrain_id is not None:
+        terrain = session.get(Terrain, element.terrain_id)
+        if terrain is None or not permissions.peut_editer_terrain(session, terrain, user):
+            raise HTTPException(status_code=403, detail="Édition du terrain non autorisée")
+
+
+def exiger_editeur_via_element(
+    element_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Element:
+    element = session.get(Element, element_id)
+    if element is None:
+        raise IntrouvableError(f"Élément {element_id} introuvable")
+    _exiger_edition_element(session, element, user)
+    return element
+
+
+def exiger_editeur_via_flux(
+    flux_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Flux:
+    flux = session.get(Flux, flux_id)
+    if flux is None:
+        raise IntrouvableError(f"Flux {flux_id} introuvable")
+    _exiger_edition_via_scenario_id(session, flux.scenario_id, user)
+    return flux
+
+
+def exiger_editeur_via_annotation(
+    annotation_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Annotation:
+    annotation = session.get(Annotation, annotation_id)
+    if annotation is None:
+        raise IntrouvableError(f"Annotation {annotation_id} introuvable")
+    _exiger_edition_via_scenario_id(session, annotation.scenario_id, user)
+    return annotation
+
+
+def exiger_editeur_via_perspective(
+    perspective_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Perspective:
+    perspective = session.get(Perspective, perspective_id)
+    if perspective is None:
+        raise IntrouvableError(f"Perspective {perspective_id} introuvable")
+    _exiger_edition_via_scenario_id(session, perspective.scenario_id, user)
+    return perspective
+
+
+def exiger_editeur_via_signalement(
+    signalement_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Signalement:
+    signalement = session.get(Signalement, signalement_id)
+    if signalement is None:
+        raise IntrouvableError(f"Signalement {signalement_id} introuvable")
+    _exiger_edition_via_scenario_id(session, signalement.scenario_id, user)
+    return signalement
 
 
 @lru_cache

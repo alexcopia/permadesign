@@ -1,4 +1,14 @@
 import type { components } from '../types/api'
+import { getToken, setToken } from './token'
+
+export type Utilisateur = components['schemas']['UserOut']
+export type TokenReponse = components['schemas']['TokenOut']
+export type RegisterRequest = components['schemas']['RegisterRequest']
+export type ProfilUpdate = components['schemas']['ProfilUpdate']
+export type MotDePasseUpdate = components['schemas']['MotDePasseUpdate']
+export type Partage = components['schemas']['PartageOut']
+export type Verrou = components['schemas']['VerrouOut']
+export type VerrouAction = components['schemas']['VerrouActionOut']
 
 export type Terrain = components['schemas']['TerrainOut']
 export type TerrainCreate = components['schemas']['TerrainCreate']
@@ -45,12 +55,28 @@ export interface RapportConfig {
 
 const BASE = '/api'
 
+function entetesAuth(supplementaires?: HeadersInit): HeadersInit {
+  const token = getToken()
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...supplementaires,
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers: entetesAuth(init?.headers),
   })
   if (!response.ok) {
+    // Session expirée/invalide : on purge le jeton et on recharge vers le login
+    // (uniquement si un jeton existait — une tentative de login qui échoue ne
+    // doit pas déclencher ce comportement).
+    if (response.status === 401 && getToken()) {
+      setToken(null)
+      window.location.reload()
+    }
     const corps = await response.json().catch(() => null)
     const detail = corps?.detail
     throw new Error(
@@ -65,6 +91,32 @@ const post = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stri
 const put = (corps: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(corps) })
 
 export const api = {
+  // --- Authentification ---
+  register: (data: RegisterRequest) => request<TokenReponse>('/auth/register', post(data)),
+  login: (email: string, mot_de_passe: string) =>
+    request<TokenReponse>('/auth/login', post({ email, mot_de_passe })),
+  moi: () => request<Utilisateur>('/auth/me'),
+  majProfil: (data: ProfilUpdate) => request<Utilisateur>('/auth/me', put(data)),
+  changerMotDePasse: (data: MotDePasseUpdate) =>
+    request<void>('/auth/me/mot-de-passe', put(data)),
+
+  // --- Partage & verrou d'un scénario ---
+  definirVisibilite: (scenarioId: number, visibilite: 'prive' | 'public') =>
+    request<Scenario>(`/scenarios/${scenarioId}/visibilite`, put({ visibilite })),
+  listerPartages: (scenarioId: number) =>
+    request<Partage[]>(`/scenarios/${scenarioId}/partages`),
+  ajouterPartage: (scenarioId: number, email: string, role: 'viewer' | 'editor') =>
+    request<Partage>(`/scenarios/${scenarioId}/partages`, post({ email, role })),
+  retirerPartage: (scenarioId: number, userId: number) =>
+    request<void>(`/scenarios/${scenarioId}/partages/${userId}`, { method: 'DELETE' }),
+  etatVerrou: (scenarioId: number) => request<Verrou>(`/scenarios/${scenarioId}/verrou`),
+  acquerirVerrou: (scenarioId: number) =>
+    request<VerrouAction>(`/scenarios/${scenarioId}/verrou/acquerir`, { method: 'POST' }),
+  battementVerrou: (scenarioId: number) =>
+    request<VerrouAction>(`/scenarios/${scenarioId}/verrou/battement`, { method: 'POST' }),
+  libererVerrou: (scenarioId: number) =>
+    request<void>(`/scenarios/${scenarioId}/verrou/liberer`, { method: 'POST' }),
+
   listerTerrains: () => request<Terrain[]>('/terrains'),
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
@@ -82,7 +134,7 @@ export const api = {
   genererRapportOdt: async (payload: unknown): Promise<Blob> => {
     const response = await fetch(`${BASE}/rapport-odt`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: entetesAuth(),
       body: JSON.stringify(payload),
     })
     if (!response.ok) throw new Error(`Erreur lors de la génération du rapport (${response.status})`)

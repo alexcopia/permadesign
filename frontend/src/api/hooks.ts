@@ -7,10 +7,114 @@ import {
   type ElementUpdate,
   type FluxCreate,
   type FluxUpdate,
+  type MotDePasseUpdate,
+  type ProfilUpdate,
+  type RegisterRequest,
   type ScenarioDetail,
   type TerrainCreate,
   type TerrainUpdate,
 } from './client'
+import { getToken, setToken } from './token'
+
+// --- Authentification & profil ---
+
+export function useMe() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: api.moi,
+    enabled: getToken() !== null,
+    retry: false,
+    staleTime: Infinity,
+  })
+}
+
+export function useLogin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ email, motDePasse }: { email: string; motDePasse: string }) =>
+      api.login(email, motDePasse),
+    onSuccess: (rep) => {
+      setToken(rep.token)
+      queryClient.setQueryData(['me'], rep.user)
+    },
+  })
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: RegisterRequest) => api.register(data),
+    onSuccess: (rep) => {
+      setToken(rep.token)
+      queryClient.setQueryData(['me'], rep.user)
+    },
+  })
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient()
+  return () => {
+    setToken(null)
+    queryClient.clear()
+  }
+}
+
+export function useMajProfil() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ProfilUpdate) => api.majProfil(data),
+    onSuccess: (user) => queryClient.setQueryData(['me'], user),
+  })
+}
+
+export function useChangerMotDePasse() {
+  return useMutation({ mutationFn: (data: MotDePasseUpdate) => api.changerMotDePasse(data) })
+}
+
+// --- Partage & verrou d'édition ---
+
+export function useEtatVerrou(scenarioId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['verrou', scenarioId],
+    queryFn: () => api.etatVerrou(scenarioId),
+    enabled,
+    refetchInterval: 6000,
+    staleTime: 0,
+  })
+}
+
+export function usePartages(scenarioId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['partages', scenarioId],
+    queryFn: () => api.listerPartages(scenarioId),
+    enabled,
+  })
+}
+
+export function useDefinirVisibilite(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (visibilite: 'prive' | 'public') => api.definirVisibilite(scenarioId, visibilite),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
+  })
+}
+
+export function useAjouterPartage(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ email, role }: { email: string; role: 'viewer' | 'editor' }) =>
+      api.ajouterPartage(scenarioId, email, role),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['partages', scenarioId] }),
+  })
+}
+
+export function useRetirerPartage(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: number) => api.retirerPartage(scenarioId, userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['partages', scenarioId] }),
+  })
+}
 
 export function useTerrains() {
   return useQuery({ queryKey: ['terrains'], queryFn: api.listerTerrains })

@@ -178,9 +178,17 @@ interface Props {
   catalogue: Catalogue
   signalements: SignalementScenario[]
   onExtremitesFlux: (sourceId: number, destinationId: number) => void
+  // Faux en mode viewer / sans le verrou d'édition : force la lecture seule.
+  editable?: boolean
 }
 
-export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux }: Props) {
+export function IsoCanvas({
+  scenario,
+  catalogue,
+  signalements,
+  onExtremitesFlux,
+  editable = true,
+}: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
 
@@ -329,8 +337,9 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
   // grille au palier le plus éloigné). Partagé par le rendu et l'échelle.
   const pasGrille = palier === 1 ? 1 : palier === 2 ? 2 : palier === 3 ? 6 : 0
   const vueTerrain = vueGeometrie === 'terrain'
-  // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur l'esquisse).
-  const peutEditer = editionPossible(palier) && !vueTerrain
+  // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur
+  // l'esquisse) ; le mode viewer / sans verrou aussi (`editable`).
+  const peutEditer = editionPossible(palier) && !vueTerrain && editable
 
   // Géométrie affichée : capture terrain si disponible en vue terrain, sinon
   // esquisse (repli automatique, trait pointillé) — spec 12.5.
@@ -1507,9 +1516,11 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
       </div>
       {!peutEditer && (
         <div className="canvas-bandeau">
-          {vueTerrain
-            ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
-            : 'Niveau de zoom éloigné — lecture seule'}
+          {!editable
+            ? 'Lecture seule — vous n’avez pas la main sur ce scénario'
+            : vueTerrain
+              ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
+              : 'Niveau de zoom éloigné — lecture seule'}
         </div>
       )}
       {modeFlux && (

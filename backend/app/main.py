@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api import (
     annotations,
+    auth,
     catalogue,
     elements,
     evaluation,
@@ -20,6 +21,7 @@ from .api import (
     terrains,
 )
 from .db import SessionLocal, engine
+from .dependencies import get_current_user
 from .models import Base
 from .seed import seed_si_vide
 from .services.erreurs import IntrouvableError, ValidationMetierError
@@ -55,16 +57,22 @@ async def validation_metier_handler(request: Request, exc: ValidationMetierError
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
-app.include_router(terrains.router)
-app.include_router(scenarios.router)
-app.include_router(elements.router)
-app.include_router(catalogue.router)
-app.include_router(flux.router)
-app.include_router(perspectives.router)
-app.include_router(annotations.router)
-app.include_router(signalements.router)
-app.include_router(geocode.router)
-app.include_router(evaluation.router)
-app.include_router(export.router)
-app.include_router(rapport.router)
-app.include_router(import_elements.router)
+# Authentification ouverte (login/register/me) ; tout le reste exige un compte.
+app.include_router(auth.router)
+
+# Connexion obligatoire : garde d'authentification globale sur les autres routeurs
+# (les gardes fines de permission par scénario s'ajoutent au niveau des routes).
+AUTH = [Depends(get_current_user)]
+app.include_router(terrains.router, dependencies=AUTH)
+app.include_router(scenarios.router, dependencies=AUTH)
+app.include_router(elements.router, dependencies=AUTH)
+app.include_router(catalogue.router, dependencies=AUTH)
+app.include_router(flux.router, dependencies=AUTH)
+app.include_router(perspectives.router, dependencies=AUTH)
+app.include_router(annotations.router, dependencies=AUTH)
+app.include_router(signalements.router, dependencies=AUTH)
+app.include_router(geocode.router, dependencies=AUTH)
+app.include_router(evaluation.router, dependencies=AUTH)
+app.include_router(export.router, dependencies=AUTH)
+app.include_router(rapport.router, dependencies=AUTH)
+app.include_router(import_elements.router, dependencies=AUTH)

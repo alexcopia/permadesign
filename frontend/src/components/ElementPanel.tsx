@@ -130,9 +130,11 @@ function ChampNombre({
 export function ElementPanel({
   scenario,
   catalogue,
+  peutEditer = true,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
+  peutEditer?: boolean
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const element =
@@ -157,16 +159,26 @@ export function ElementPanel({
       </div>
     )
   }
-  return <DetailElement key={element.id} scenario={scenario} catalogue={catalogue} element={element} />
+  return (
+    <DetailElement
+      key={element.id}
+      scenario={scenario}
+      catalogue={catalogue}
+      element={element}
+      peutEditer={peutEditer}
+    />
+  )
 }
 
 function DetailElement({
   scenario,
   catalogue,
   element,
+  peutEditer,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
+  peutEditer: boolean
   element: ElementScenario
 }) {
   const setSelection = useUIStore((s) => s.setSelection)
@@ -177,8 +189,11 @@ function DetailElement({
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: terrain } = useTerrain(scenario.terrain_id)
 
-  // Applique une modification et l'enregistre pour l'annulation.
+  // Applique une modification et l'enregistre pour l'annulation. En lecture
+  // seule (viewer / sans verrou), toute mutation est neutralisée côté client
+  // (le serveur la refuse également).
   const modifierHist = (avant: ElementUpdate, apres: ElementUpdate, label: string) => {
+    if (!peutEditer) return
     modifier.mutate({ elementId: element.id, data: apres })
     enregistrer(commandeModif(label, (d) => api.modifierElement(element.id, d), avant, apres))
   }
@@ -358,6 +373,7 @@ function DetailElement({
   return (
     <div>
       <h2>Élément</h2>
+      {!peutEditer && <p className="hint lecture-seule">Lecture seule.</p>}
       <p>
         <strong>{type?.libelle ?? element.type_catalogue}</strong> — {element.primitive_geometrique}
         {estPreexistant && <span className="hint"> · préexistant (Terrain)</span>}
@@ -602,30 +618,34 @@ function DetailElement({
         Simuler une capture terrain (mock PermaGuild)
       </button>
 
-      <h3>Actions</h3>
-      <button type="button" onClick={dupliquer} disabled={creer.isPending}>
-        Dupliquer
-      </button>
-      <p className="hint">
-        Ou Ctrl+C / Ctrl+V pour copier-coller la sélection (copies indépendantes).
-      </p>
-      <button
-        type="button"
-        className="danger"
-        onClick={() => {
-          supprimer.mutate(element.id)
-          setSelection([])
-          enregistrer(
-            commandeSuppression(
-              'Suppression',
-              () => api.restaurerElement(scenario.id, element),
-              () => api.supprimerElement(element.id),
-            ),
-          )
-        }}
-      >
-        Supprimer
-      </button>
+      {peutEditer && (
+        <>
+          <h3>Actions</h3>
+          <button type="button" onClick={dupliquer} disabled={creer.isPending}>
+            Dupliquer
+          </button>
+          <p className="hint">
+            Ou Ctrl+C / Ctrl+V pour copier-coller la sélection (copies indépendantes).
+          </p>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              supprimer.mutate(element.id)
+              setSelection([])
+              enregistrer(
+                commandeSuppression(
+                  'Suppression',
+                  () => api.restaurerElement(scenario.id, element),
+                  () => api.supprimerElement(element.id),
+                ),
+              )
+            }}
+          >
+            Supprimer
+          </button>
+        </>
+      )}
     </div>
   )
 }

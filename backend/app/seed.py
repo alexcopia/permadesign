@@ -6,16 +6,35 @@ from .models import (
     CategorieMenu,
     Element,
     Flux,
+    PartageScenario,
     RendementSnapshot,
     Scenario,
     Terrain,
     TypeCatalogue,
     TypeFlux,
+    User,
 )
 from .schemas.element import CaptureTerrainCreate
 from .schemas.geometrie import GeometrieCercle
 from .services import elements as elements_service
+from .services import securite
 from .services import zones as zones_service
+
+
+def _utilisateur_demo(session: Session, email: str, nom: str, mot_de_passe: str) -> User:
+    """Crée (ou récupère) un compte démo de façon idempotente."""
+    existant = session.scalars(select(User).where(User.email == email)).first()
+    if existant is not None:
+        return existant
+    user = User(
+        email=email,
+        nom=nom,
+        mot_de_passe_hash=securite.hacher(mot_de_passe),
+        parametres={},
+    )
+    session.add(user)
+    session.flush()
+    return user
 
 # --- Catalogue (édité en back-office, spec 12.13) ---------------------------
 
@@ -361,6 +380,9 @@ def seed_catalogue(session: Session) -> None:
 
 def seed_si_vide(session: Session) -> None:
     seed_catalogue(session)
+    # Comptes de démonstration (idempotents), même si le terrain existe déjà.
+    demo = _utilisateur_demo(session, "demo@permacopia.fr", "Démo", "demo1234")
+    collab = _utilisateur_demo(session, "collab@permacopia.fr", "Collaborateur", "collab1234")
     if session.scalars(select(Terrain)).first() is not None:
         session.commit()
         return
@@ -372,6 +394,7 @@ def seed_si_vide(session: Session) -> None:
         # Parcelle non carrée (contour en cellules de grille) enveloppant les
         # éléments de démonstration.
         contour=[[-3, -3], [26, -2], [28, 11], [16, 24], [-4, 19]],
+        owner_id=demo.id,
     )
     session.add(terrain)
     session.flush()
@@ -390,8 +413,13 @@ def seed_si_vide(session: Session) -> None:
         )
     )
 
-    scenario = Scenario(terrain_id=terrain.id, nom="Scénario de démonstration")
+    scenario = Scenario(
+        terrain_id=terrain.id, nom="Scénario de démonstration", owner_id=demo.id
+    )
     session.add(scenario)
+    session.flush()
+    # Partage de démonstration : le collaborateur peut éditer ce scénario.
+    session.add(PartageScenario(scenario_id=scenario.id, user_id=collab.id, role="editor"))
     session.flush()
 
     def ajouter(**kwargs) -> Element:

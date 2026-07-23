@@ -10,6 +10,11 @@ class ScenarioCreate(BaseModel):
     nom: str = Field(min_length=1)
 
 
+class EditeurActif(BaseModel):
+    id: int
+    nom: str
+
+
 class ScenarioOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -18,6 +23,8 @@ class ScenarioOut(BaseModel):
     nom: str
     modele_evaluation: str | None
     version_evaluation: str | None
+    owner_id: int | None
+    visibilite: str
 
 
 class ScenarioDetailOut(ScenarioOut):
@@ -27,7 +34,39 @@ class ScenarioDetailOut(ScenarioOut):
     perspectives: list[PerspectiveOut]
     annotations: list[AnnotationOut]
     nb_signalements_en_attente: int
+    # Habilitation courante pour l'utilisateur connecté.
+    mon_role: str  # owner | editor | viewer
+    proprietaire: str | None
+    editeur_actif: EditeurActif | None
+    je_suis_editeur: bool
 
 
 class DupliquerRequest(BaseModel):
     nom: str = Field(min_length=1)
+
+
+class VisibiliteUpdate(BaseModel):
+    visibilite: str = Field(pattern="^(prive|public)$")
+
+
+class PartageIn(BaseModel):
+    email: str
+    role: str = Field(pattern="^(viewer|editor)$")
+
+
+class PartageOut(BaseModel):
+    user_id: int
+    email: str
+    nom: str
+    role: str
+
+
+class VerrouOut(BaseModel):
+    editeur_actif: EditeurActif | None
+    je_suis_editeur: bool
+
+
+class VerrouActionOut(VerrouOut):
+    # `accorde` pour l'acquisition, `detenu` pour le battement.
+    accorde: bool | None = None
+    detenu: bool | None = None

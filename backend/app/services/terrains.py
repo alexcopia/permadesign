@@ -45,7 +45,7 @@ def gps_point_vers_grille(lat: float, lon: float, terrain: Terrain) -> list[floa
     ]
 
 
-def creer_terrain(session: Session, data: TerrainCreate) -> Terrain:
+def creer_terrain(session: Session, data: TerrainCreate, owner_id: int | None = None) -> Terrain:
     contour = None
     if data.contour_gps:
         ancrage_lat, ancrage_lon, contour = gps_vers_grille(
@@ -54,7 +54,11 @@ def creer_terrain(session: Session, data: TerrainCreate) -> Terrain:
     else:
         ancrage_lat, ancrage_lon = data.ancrage_lat, data.ancrage_lon
     terrain = Terrain(
-        nom=data.nom, ancrage_lat=ancrage_lat, ancrage_lon=ancrage_lon, contour=contour
+        nom=data.nom,
+        ancrage_lat=ancrage_lat,
+        ancrage_lon=ancrage_lon,
+        contour=contour,
+        owner_id=owner_id,
     )
     session.add(terrain)
     session.flush()

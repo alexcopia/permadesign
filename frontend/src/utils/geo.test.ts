@@ -11,6 +11,7 @@ const TERRAIN: Terrain = {
   taille_cellule_m: 0.4,
   rotation_deg: 0,
   contour: null,
+  owner_id: null,
 }
 
 describe('grille -> GPS (spec 3.2)', () => {

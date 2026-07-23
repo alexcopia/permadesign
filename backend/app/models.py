@@ -1,6 +1,15 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -10,6 +19,20 @@ def maintenant() -> datetime:
 
 class Base(DeclarativeBase):
     pass
+
+
+class User(Base):
+    """Compte utilisateur (login/mot de passe pour le prototype ; OIDC à terme)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String, unique=True, index=True)
+    mot_de_passe_hash: Mapped[str] = mapped_column(String)
+    nom: Mapped[str] = mapped_column(String)
+    # Préférences utilisateur (ex. {unites, langue}).
+    parametres: Mapped[dict] = mapped_column(JSON, default=dict)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
 
 class Terrain(Base):
@@ -25,7 +48,11 @@ class Terrain(Base):
     # Contour de la parcelle en coordonnées de grille (list de [x, y]), issu du
     # polygone tracé sur la carte. Null = terrain sans emprise (grille carrée).
     contour: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Propriétaire (nullable : données pré-auth / seed). Cascade métier gérée
+    # au niveau applicatif (pas de FK cascade pour éviter la suppression de user).
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
+    owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     scenarios: Mapped[list["Scenario"]] = relationship(
         back_populates="terrain", cascade="all, delete-orphan"
     )
@@ -45,6 +72,20 @@ class Scenario(Base):
     modele_evaluation: Mapped[str | None] = mapped_column(String, nullable=True)
     version_evaluation: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # Habilitation (centrée sur le scénario).
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    visibilite: Mapped[str] = mapped_column(String, default="prive")  # prive | public
+    # Verrou d'édition : éditeur actif courant + dernier battement (heartbeat).
+    editeur_actif_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    verrou_battement: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
+    editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
+    partages: Mapped[list["PartageScenario"]] = relationship(
+        back_populates="scenario", cascade="all, delete-orphan"
+    )
     terrain: Mapped[Terrain] = relationship(back_populates="scenarios")
     elements: Mapped[list["Element"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
@@ -64,6 +105,23 @@ class Scenario(Base):
     annotations: Mapped[list["Annotation"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+
+
+class PartageScenario(Base):
+    """Partage d'un scénario avec un utilisateur précis, en lecture ou édition."""
+
+    __tablename__ = "partages_scenario"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "user_id", name="uq_partage_scenario_user"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    role: Mapped[str] = mapped_column(String)  # viewer | editor
+
+    scenario: Mapped["Scenario"] = relationship(back_populates="partages")
+    user: Mapped["User"] = relationship()
 
 
 class CategorieMenu(Base):

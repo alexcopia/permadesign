@@ -1,36 +1,80 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..schemas.scenario import DupliquerRequest, ScenarioCreate, ScenarioDetailOut, ScenarioOut
+from ..dependencies import (
+    exiger_lecture_scenario,
+    exiger_proprietaire_scenario,
+    exiger_role_editeur_scenario,
+    get_current_user,
+)
+from ..models import Scenario, User
+from ..schemas.scenario import (
+    DupliquerRequest,
+    PartageIn,
+    PartageOut,
+    ScenarioCreate,
+    ScenarioDetailOut,
+    ScenarioOut,
+    VerrouActionOut,
+    VerrouOut,
+    VisibiliteUpdate,
+)
 from ..services import elements as elements_service
 from ..services import flux as flux_service
+from ..services import partages as partages_service
+from ..services import permissions
 from ..services import perspectives as perspectives_service
 from ..services import scenarios as service
+from ..services import terrains as terrains_service
+from ..services import verrou as verrou_service
 
 router = APIRouter(tags=["scenarios"])
 
 
 @router.post("/terrains/{terrain_id}/scenarios", response_model=ScenarioOut, status_code=201)
-def creer_scenario(terrain_id: int, data: ScenarioCreate, session: Session = Depends(get_session)):
-    return service.creer_scenario(session, terrain_id, data)
+def creer_scenario(
+    terrain_id: int,
+    data: ScenarioCreate,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    terrain = terrains_service.obtenir_terrain(session, terrain_id)
+    if not permissions.peut_editer_terrain(session, terrain, user):
+        raise HTTPException(status_code=403, detail="Terrain non modifiable")
+    return service.creer_scenario(session, terrain_id, data, owner_id=user.id)
 
 
 @router.get("/terrains/{terrain_id}/scenarios", response_model=list[ScenarioOut])
-def lister_scenarios(terrain_id: int, session: Session = Depends(get_session)):
-    return service.lister_scenarios(session, terrain_id)
+def lister_scenarios(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    return [
+        s
+        for s in service.lister_scenarios(session, terrain_id)
+        if permissions.peut_lire(session, s, user)
+    ]
 
 
 @router.get("/scenarios/{scenario_id}", response_model=ScenarioDetailOut)
-def obtenir_scenario(scenario_id: int, session: Session = Depends(get_session)):
-    scenario = service.obtenir_scenario(session, scenario_id)
+def obtenir_scenario(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
     taille = scenario.terrain.taille_cellule_m
+    etat = verrou_service.etat(scenario, user)
     return {
         "id": scenario.id,
         "terrain_id": scenario.terrain_id,
         "nom": scenario.nom,
         "modele_evaluation": scenario.modele_evaluation,
         "version_evaluation": scenario.version_evaluation,
+        "owner_id": scenario.owner_id,
+        "visibilite": scenario.visibilite,
         "elements": [
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],
@@ -40,11 +84,102 @@ def obtenir_scenario(scenario_id: int, session: Session = Depends(get_session)):
         ],
         "annotations": scenario.annotations,
         "nb_signalements_en_attente": service.nb_signalements_en_attente(session, scenario_id),
+        "mon_role": permissions.role_effectif(session, scenario, user),
+        "proprietaire": scenario.owner.nom if scenario.owner else None,
+        "editeur_actif": etat["editeur_actif"],
+        "je_suis_editeur": etat["je_suis_editeur"],
     }
 
 
 @router.post("/scenarios/{scenario_id}/dupliquer", response_model=ScenarioOut, status_code=201)
 def dupliquer_scenario(
-    scenario_id: int, data: DupliquerRequest, session: Session = Depends(get_session)
+    scenario_id: int,
+    data: DupliquerRequest,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: Scenario = Depends(exiger_lecture_scenario),
 ):
-    return service.dupliquer_scenario(session, scenario_id, data.nom)
+    return service.dupliquer_scenario(session, scenario_id, data.nom, owner_id=user.id)
+
+
+# --- Partage & visibilité (propriétaire) -------------------------------------
+
+@router.put("/scenarios/{scenario_id}/visibilite", response_model=ScenarioOut)
+def definir_visibilite(
+    scenario_id: int,
+    data: VisibiliteUpdate,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_proprietaire_scenario),
+):
+    partages_service.definir_visibilite(session, scenario, data.visibilite)
+    return scenario
+
+
+@router.get("/scenarios/{scenario_id}/partages", response_model=list[PartageOut])
+def lister_partages(
+    scenario_id: int,
+    scenario: Scenario = Depends(exiger_proprietaire_scenario),
+):
+    return partages_service.lister(scenario)
+
+
+@router.post("/scenarios/{scenario_id}/partages", response_model=PartageOut, status_code=201)
+def ajouter_partage(
+    scenario_id: int,
+    data: PartageIn,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_proprietaire_scenario),
+):
+    return partages_service.ajouter(session, scenario, data.email, data.role)
+
+
+@router.delete("/scenarios/{scenario_id}/partages/{user_id}", status_code=204)
+def retirer_partage(
+    scenario_id: int,
+    user_id: int,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_proprietaire_scenario),
+):
+    partages_service.retirer(session, scenario, user_id)
+
+
+# --- Verrou d'édition ---------------------------------------------------------
+
+@router.get("/scenarios/{scenario_id}/verrou", response_model=VerrouOut)
+def etat_verrou(
+    scenario_id: int,
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    return verrou_service.etat(scenario, user)
+
+
+@router.post("/scenarios/{scenario_id}/verrou/acquerir", response_model=VerrouActionOut)
+def acquerir_verrou(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_role_editeur_scenario),
+):
+    est_proprietaire = permissions.est_proprietaire(session, scenario, user)
+    return verrou_service.acquerir(session, scenario, user, est_proprietaire)
+
+
+@router.post("/scenarios/{scenario_id}/verrou/battement", response_model=VerrouActionOut)
+def battement_verrou(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_role_editeur_scenario),
+):
+    return verrou_service.battre(session, scenario, user)
+
+
+@router.post("/scenarios/{scenario_id}/verrou/liberer", status_code=204)
+def liberer_verrou(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    verrou_service.liberer(session, scenario, user)

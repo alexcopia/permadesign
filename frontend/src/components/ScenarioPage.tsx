@@ -7,6 +7,7 @@ import { IsoCanvas } from '../canvas/IsoCanvas'
 import { editionPossible, palierPourZoom } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
+import { useVerrouEdition } from '../state/useVerrouEdition'
 import { DashboardPanel } from './DashboardPanel'
 import { ElementPanel } from './ElementPanel'
 import { FluxPanel } from './FluxPanel'
@@ -57,6 +58,7 @@ export function ScenarioPage() {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const camera = useUIStore((s) => s.camera)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
+  const edition = useVerrouEdition(scenario)
 
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
@@ -82,18 +84,35 @@ export function ScenarioPage() {
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
-  const peutEditer = editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
+  // Édition possible uniquement en mode design (droits + verrou), à l'esquisse
+  // et à un palier de zoom éditable.
+  const peutEditer =
+    edition.enDesign && editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
 
   return (
     <div className="scenario-layout">
-      <ScenarioHeader scenario={scenario} nbSignalements={scenario.nb_signalements_en_attente} />
+      <ScenarioHeader
+        scenario={scenario}
+        nbSignalements={scenario.nb_signalements_en_attente}
+        edition={edition}
+      />
+      {edition.message && (
+        <div className="bandeau-edition" role="status">
+          {edition.message}
+          <button type="button" onClick={edition.effacerMessage} aria-label="Fermer">
+            ×
+          </button>
+        </div>
+      )}
       <div className="scenario-body">
-        <Toolbar catalogue={catalogue} peutEditer={peutEditer} />
+        {/* Mode viewer épuré : pas de catalogue/outils de tracé hors mode design. */}
+        {edition.enDesign && <Toolbar catalogue={catalogue} peutEditer={peutEditer} />}
         <IsoCanvas
           scenario={scenario}
           catalogue={catalogue}
           signalements={signalements ?? []}
           onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
+          editable={edition.enDesign}
         />
         <aside className="panneau-lateral">
           <nav className="onglets">
@@ -119,9 +138,11 @@ export function ScenarioPage() {
               (fluxSelectionne ? (
                 <FluxPanel scenario={scenario} flux={fluxSelectionne} />
               ) : (
-                <ElementPanel scenario={scenario} catalogue={catalogue} />
+                <ElementPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
               ))}
-            {panneau === 'calques' && <LayersPanel scenario={scenario} catalogue={catalogue} />}
+            {panneau === 'calques' && (
+              <LayersPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
+            )}
             {panneau === 'signalements' && (
               <SignalementsPanel scenario={scenario} signalements={signalements ?? []} />
             )}
