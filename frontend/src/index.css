@@ -1143,11 +1143,16 @@ h3 {
   width: 100%;
 }
 
-/* Bouton de téléchargement du canvas en image (HUD haut-gauche). */
-.canvas-telecharger {
+/* Barre d'outils de vue du canvas (HUD haut-gauche) : image + vue plan. */
+.canvas-outils-vue {
   position: absolute;
   top: 12px;
   left: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.canvas-hud-btn {
   font-size: 0.78rem;
   padding: 0.25rem 0.6rem;
   background: rgba(253, 251, 245, 0.9);
@@ -1156,8 +1161,13 @@ h3 {
   box-shadow: 0 1px 3px rgba(58, 55, 47, 0.18);
 }
 
-.canvas-telecharger:hover {
+.canvas-hud-btn:hover {
   border-color: var(--vert);
+}
+
+.canvas-hud-btn[aria-pressed='true'] {
+  border-color: var(--vert);
+  background: rgba(93, 138, 84, 0.16);
 }
 
 /* --- Apparence (couleur + textures) dans le panneau élément --- */

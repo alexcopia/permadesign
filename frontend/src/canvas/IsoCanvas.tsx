@@ -911,7 +911,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
         scale: window.devicePixelRatio || 1,
         logging: false,
         ignoreElements: (el) =>
-          el.classList?.contains('canvas-telecharger') ||
+          el.classList?.contains('canvas-outils-vue') ||
           el.classList?.contains('canvas-bandeau') ||
           el.classList?.contains('coords-gps'),
       })
@@ -927,6 +927,29 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     } finally {
       setEnCapture(false)
     }
+  }
+
+  // Points d'emprise du terrain servant au cadrage (contour de parcelle, ou
+  // rectangle englobant par défaut).
+  const pointsEmprise = (): Point2D[] =>
+    (contourGrille ?? [
+      [emprise.minX, emprise.minY],
+      [emprise.maxX, emprise.minY],
+      [emprise.maxX, emprise.maxY],
+      [emprise.minX, emprise.maxY],
+    ]).map(([x, y]) => ({ x, y }))
+
+  // Bascule vue isométrique ↔ vue plan (orthographique, du dessus) et recadre
+  // sur le terrain (échelles différentes, rotation remise à zéro = plan nord en
+  // haut, comme un plan classique).
+  const basculerVuePlan = () => {
+    const plan = !camera.plan
+    const wrapper = wrapperRef.current
+    if (!wrapper?.clientWidth || !wrapper.clientHeight) {
+      setCamera({ ...camera, plan, rotation: 0 })
+      return
+    }
+    setCamera(cadrer(pointsEmprise(), wrapper.clientWidth, wrapper.clientHeight, plan))
   }
 
   // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
@@ -1063,13 +1086,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
     const largeur = wrapper.clientWidth
     const hauteur = wrapper.clientHeight
     if (!largeur || !hauteur) return
-    const pts = (contourGrille ?? [
-      [emprise.minX, emprise.minY],
-      [emprise.maxX, emprise.minY],
-      [emprise.maxX, emprise.maxY],
-      [emprise.minX, emprise.maxY],
-    ]).map(([x, y]) => ({ x, y }))
-    setCamera(cadrer(pts, largeur, hauteur))
+    setCamera(cadrer(pointsEmprise(), largeur, hauteur, camera.plan))
     cleCadrageRef.current = cle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
@@ -1465,14 +1482,29 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
             })}
         </pixiContainer>
       </Application>
-      <button
-        type="button"
-        className="canvas-telecharger"
-        onClick={() => void telechargerImage()}
-        title="Télécharger le canvas en image (PNG)"
-      >
-        ⤓ Image
-      </button>
+      <div className="canvas-outils-vue">
+        <button
+          type="button"
+          className="canvas-hud-btn"
+          onClick={() => void telechargerImage()}
+          title="Télécharger le canvas en image (PNG)"
+        >
+          ⤓ Image
+        </button>
+        <button
+          type="button"
+          className="canvas-hud-btn"
+          onClick={basculerVuePlan}
+          aria-pressed={Boolean(camera.plan)}
+          title={
+            camera.plan
+              ? 'Revenir à la vue en perspective (isométrique)'
+              : 'Vue du dessus (plan vertical, comme un plan classique)'
+          }
+        >
+          {camera.plan ? '⬔ Perspective' : '▦ Plan'}
+        </button>
+      </div>
       {!peutEditer && (
         <div className="canvas-bandeau">
           {vueTerrain
@@ -1526,6 +1558,7 @@ export function IsoCanvas({ scenario, catalogue, signalements, onExtremitesFlux 
           pas={pasGrille}
           tailleCelluleM={tailleCelluleM}
           unites={unites}
+          plan={camera.plan}
         />
       )}
       <BoussoleNord camera={camera} rotationTerrainDeg={terrain?.rotation_deg ?? 0} />
