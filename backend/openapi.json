@@ -5736,6 +5736,11 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "cree": {
+            "type": "boolean",
+            "title": "Cree",
+            "default": true
           }
         },
         "type": "object",

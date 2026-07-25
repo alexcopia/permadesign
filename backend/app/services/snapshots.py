@@ -28,6 +28,17 @@ def _git(*args: str) -> str:
     return resultat.stdout.strip()
 
 
+def _rien_a_committer() -> bool:
+    """Vrai si l'index ne contient aucune modification à committer (état
+    identique au dernier point de contrôle)."""
+    resultat = subprocess.run(
+        ["git", "-C", str(SNAPSHOTS_DIR), "diff", "--cached", "--quiet"],
+        capture_output=True,
+        text=True,
+    )
+    return resultat.returncode == 0
+
+
 def initialiser_depot() -> None:
     SNAPSHOTS_DIR.mkdir(exist_ok=True)
     if not (SNAPSHOTS_DIR / ".git").exists():
@@ -103,14 +114,21 @@ def creer_point_de_controle(session: Session, scenario_id: int, message: str | N
         json.dumps(etat, sort_keys=True, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     _git("add", fichier.name)
+    if _rien_a_committer():
+        # État identique au dernier point de contrôle : aucun nouveau commit
+        # (on renvoie `cree=False` pour que l'UI ne prétende pas le contraire).
+        commit = _git("rev-parse", "--short", "HEAD")
+        return {
+            "fichier": fichier.name,
+            "commit": commit,
+            "cree": False,
+            "message": "État inchangé depuis le dernier point de contrôle — aucun nouveau point créé.",
+        }
     horodatage = datetime.now(timezone.utc).isoformat(timespec="seconds")
     libelle = message or f"Point de contrôle scénario {scenario_id} — {horodatage}"
-    try:
-        _git("commit", "-q", "-m", libelle)
-    except subprocess.CalledProcessError:
-        pass  # rien à committer : état identique au dernier point de contrôle
+    _git("commit", "-q", "-m", libelle)
     commit = _git("rev-parse", "--short", "HEAD")
-    return {"fichier": fichier.name, "commit": commit, "message": libelle}
+    return {"fichier": fichier.name, "commit": commit, "cree": True, "message": libelle}
 
 
 def exporter_vers_erp(session: Session, scenario_id: int, port: ExportErpPort) -> dict:

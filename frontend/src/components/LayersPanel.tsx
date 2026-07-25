@@ -57,6 +57,17 @@ export function LayersPanel({
   const setSelection = useUIStore((s) => s.setSelection)
   const selectionFluxId = useUIStore((s) => s.selectionFluxId)
   const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
+  const demanderCentrage = useUIStore((s) => s.demanderCentrage)
+  // Sélection depuis le panneau Perspectives : sélectionne ET recentre le
+  // canevas sur la cible (contrairement au clic direct sur le canevas).
+  const selectionnerElement = (id: number) => {
+    setSelection([id])
+    demanderCentrage({ type: 'element', id })
+  }
+  const selectionnerFlux = (id: number) => {
+    setSelectionFlux(id)
+    demanderCentrage({ type: 'flux', id })
+  }
   const modifier = useModifierElement(scenario.id)
   const modifierFlux = useModifierFlux(scenario.id)
   const regrouper = useRegrouperElements(scenario.id)
@@ -151,7 +162,7 @@ export function LayersPanel({
       >
         {e.visible ? '●' : '○'}
       </button>
-      <button type="button" className="calque-nom" onClick={() => setSelection([e.id])}>
+      <button type="button" className="calque-nom" onClick={() => selectionnerElement(e.id)}>
         {libelleType(e)}
         {e.categorie_erp === 'ELT' && ' (ELT)'}
         {e.terrain_id != null && ' (préexistant)'}
@@ -171,7 +182,7 @@ export function LayersPanel({
       >
         {f.visible ? '●' : '○'}
       </button>
-      <button type="button" className="calque-nom" onClick={() => setSelectionFlux(f.id)}>
+      <button type="button" className="calque-nom" onClick={() => selectionnerFlux(f.id)}>
         {libelleFlux(f)} : {nomElement(f.source_id)} → {nomElement(f.destination_id)}
       </button>
     </div>
@@ -193,7 +204,7 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-nom"
-        onClick={() => setSelection([a.element_id])}
+        onClick={() => selectionnerElement(a.element_id)}
         title={`Annotation sur ${nomElement(a.element_id)}`}
       >
         {apercuAnnotation(a)}

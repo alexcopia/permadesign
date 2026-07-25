@@ -107,6 +107,23 @@ label {
   margin-bottom: 1.5rem;
 }
 
+/* Titre applicatif dans le bandeau (page des terrains). */
+.app-titre {
+  font-size: 1rem;
+  color: var(--encre, #3a372f);
+}
+
+.home-section-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.6rem;
+}
+.home-section-tete h2 {
+  margin: 0;
+}
+
 .terrain-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -284,16 +301,25 @@ label {
   border-left: 1px solid var(--bordure);
 }
 
+.toolbar-entries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
 .toolbar-entry {
   position: relative;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0;
 }
 
 .toolbar-btn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   width: 100%;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.4rem;
+  text-align: left;
 }
 
 .toolbar-btn.actif {
@@ -318,7 +344,11 @@ label {
 }
 
 .popover-primitives {
-  margin: 0.3rem 0 0.3rem 1.4rem;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 2px);
+  z-index: 20;
+  margin: 0;
   background: #fdfbf5;
   border: 1px solid var(--bordure);
   border-radius: 8px;
@@ -478,6 +508,17 @@ h3 {
   position: relative;
 }
 
+/* Épingle : garde la vue courante active malgré la sélection d'un élément. */
+.onglet-epingle {
+  margin-left: auto;
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.onglet-epingle.actif {
+  opacity: 1;
+  filter: none;
+}
+
 .pastille {
   background: #3d6b99;
   color: #fdfbf5;
@@ -497,20 +538,33 @@ h3 {
   margin: 0.2rem 0;
 }
 
-.toolbar-recherche {
+.toolbar-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
   margin-bottom: 0.5rem;
 }
 
-.toolbar-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-bottom: 0.7rem;
+.toolbar-tete h2 {
+  margin: 0;
 }
 
-.toolbar-categories button {
-  font-size: 0.72rem;
-  padding: 0.15rem 0.4rem;
+.toolbar-filtre-btn {
+  flex-shrink: 0;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.toolbar-cat-select {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+
+.toolbar-recherche {
+  width: 100%;
+  margin-bottom: 0.6rem;
 }
 
 .toolbar-fixe {
@@ -1170,6 +1224,48 @@ h3 {
   background: rgba(93, 138, 84, 0.16);
 }
 
+/* Menu « Vue » du canevas, placé à droite sous la boussole. */
+.canvas-outils-droite {
+  left: auto;
+  right: 12px;
+  top: 64px;
+}
+
+.canvas-vue-menu {
+  position: relative;
+}
+
+.canvas-vue-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  min-width: 210px;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px -14px rgba(58, 55, 47, 0.5);
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.canvas-vue-liste > button {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  width: 100%;
+}
+
+.canvas-vue-liste > button:hover {
+  background: #f1f4ec;
+}
+
 /* --- Apparence (couleur + textures) dans le panneau élément --- */
 .champ-couleur {
   display: flex;
@@ -1465,6 +1561,148 @@ h3 {
 }
 .menu-profil-liste button.danger {
   color: #a8342b;
+}
+
+/* Menu « ⋯ » des actions moins fréquentes de l'en-tête scénario. */
+.menu-actions {
+  position: relative;
+}
+.menu-actions-declencheur {
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.25rem 0.55rem;
+}
+.menu-actions-liste {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  min-width: 220px;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px -14px rgba(58, 55, 47, 0.5);
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.menu-actions-liste > button {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  width: 100%;
+}
+.menu-actions-liste > button:hover:not(:disabled) {
+  background: #f1f4ec;
+}
+.menu-actions-liste > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.menu-actions-vue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem 0.55rem;
+  border-bottom: 1px solid var(--bordure);
+  margin-bottom: 0.3rem;
+}
+.menu-actions-vue > span {
+  font-size: 0.78rem;
+  color: #6b776d;
+}
+.menu-actions-vue .bascule button {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.45rem;
+}
+
+/* Boutons-icônes de l'en-tête (hamburger, roue crantée, accueil) : même
+   gabarit que les boutons de barre, mais contenu agrandi pour mieux remplir. */
+.btn-icone {
+  font-size: 1.35rem;
+  line-height: 1;
+  height: 28px;
+  min-width: 34px;
+  padding: 0 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-icone[aria-pressed='true'] {
+  border-color: var(--vert-fonce);
+  background: #e6efe2;
+}
+
+/* Lien d'accueil rendu comme un bouton-icône (c'est un <a>, pas un <button>). */
+.btn-accueil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  background: #fff;
+  text-decoration: none;
+}
+.btn-accueil:hover {
+  border-color: var(--vert);
+}
+.btn-accueil svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Lanceur d'applications (grille 3×3 façon « gaufre »). */
+.menu-apps {
+  position: relative;
+}
+.menu-apps-declencheur {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.45rem;
+  color: var(--encre, #3a372f);
+}
+.menu-apps-grille {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  width: 224px;
+  background: #fff;
+  border: 1px solid var(--bordure);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px -14px rgba(58, 55, 47, 0.5);
+  padding: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.menu-apps-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.7rem 0.4rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: center;
+}
+.menu-apps-item:hover {
+  background: #f1f4ec;
+  border-color: var(--bordure);
+}
+.menu-apps-emoji {
+  font-size: 1.5rem;
+  line-height: 1;
 }
 .modal-fermer {
   align-self: flex-start;

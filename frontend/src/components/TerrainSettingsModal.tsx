@@ -16,6 +16,7 @@ export function TerrainSettingsModal({
   onClose: () => void
 }) {
   const unites = useUIStore((s) => s.unites)
+  const setUnites = useUIStore((s) => s.setUnites)
   const modifier = useModifierTerrain(terrain.id)
   const [nom, setNom] = useState(terrain.nom)
   const [taille, setTaille] = useState(terrain.taille_cellule_m)
@@ -59,6 +60,26 @@ export function TerrainSettingsModal({
             value={rotation}
             onChange={(e) => setRotation(Number(e.target.value))}
           />
+        </label>
+        <label>
+          Unités d'affichage
+          <div className="bascule">
+            <button
+              type="button"
+              className={unites === 'metrique' ? 'actif' : ''}
+              onClick={() => setUnites('metrique')}
+            >
+              Métrique (m)
+            </button>
+            <button
+              type="button"
+              className={unites === 'imperial' ? 'actif' : ''}
+              onClick={() => setUnites('imperial')}
+            >
+              Impérial (ft)
+            </button>
+          </div>
+          <span className="hint">Préférence d'affichage — le stockage interne reste métrique.</span>
         </label>
         <p className="hint">
           Ancrage GPS : {terrain.ancrage_lat.toFixed(5)}, {terrain.ancrage_lon.toFixed(5)} — la

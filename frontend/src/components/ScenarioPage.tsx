@@ -54,10 +54,13 @@ export function ScenarioPage() {
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const panneau = useUIStore((s) => s.panneau)
   const setPanneau = useUIStore((s) => s.setPanneau)
+  const panneauEpingle = useUIStore((s) => s.panneauEpingle)
+  const basculerEpingle = useUIStore((s) => s.basculerEpingle)
   const selectionFluxId = useUIStore((s) => s.selectionFluxId)
   const selectionIds = useUIStore((s) => s.selectionIds)
   const camera = useUIStore((s) => s.camera)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
+  const panneauxMasques = useUIStore((s) => s.panneauxMasques)
   const edition = useVerrouEdition(scenario)
 
   const [parametresOuverts, setParametresOuverts] = useState(false)
@@ -72,13 +75,13 @@ export function ScenarioPage() {
     useHistoriqueStore.getState().reinitialiser()
   }, [id, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
-  // Une sélection sur le canvas ramène le panneau Élément — sauf si l'on gère
-  // les calques, où l'on sélectionne tout en restant dans la perspective.
+  // Une sélection ramène le panneau « Élément » par défaut — sauf si le panneau
+  // courant est épinglé (l'utilisateur reste alors sur sa vue, ex. Perspectives).
   useEffect(() => {
-    if ((selectionFluxId !== null || selectionIds.length > 0) && panneau !== 'calques') {
+    if ((selectionFluxId !== null || selectionIds.length > 0) && !panneauEpingle) {
       setPanneau('element')
     }
-  }, [selectionFluxId, selectionIds, panneau, setPanneau])
+  }, [selectionFluxId, selectionIds, panneauEpingle, setPanneau])
 
   if (isLoading || !catalogue) return <p className="page-message">Chargement…</p>
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
@@ -95,6 +98,7 @@ export function ScenarioPage() {
         scenario={scenario}
         nbSignalements={scenario.nb_signalements_en_attente}
         edition={edition}
+        onOuvrirParametres={() => setParametresOuverts(true)}
       />
       {edition.message && (
         <div className="bandeau-edition" role="status">
@@ -105,8 +109,11 @@ export function ScenarioPage() {
         </div>
       )}
       <div className="scenario-body">
-        {/* Mode viewer épuré : pas de catalogue/outils de tracé hors mode design. */}
-        {edition.enDesign && <Toolbar catalogue={catalogue} peutEditer={peutEditer} />}
+        {/* Mode viewer épuré : pas de catalogue/outils de tracé hors mode design.
+            Panneaux latéraux masquables (hamburger) pour agrandir le canevas. */}
+        {edition.enDesign && !panneauxMasques && (
+          <Toolbar catalogue={catalogue} peutEditer={peutEditer} />
+        )}
         <IsoCanvas
           scenario={scenario}
           catalogue={catalogue}
@@ -114,6 +121,7 @@ export function ScenarioPage() {
           onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
           editable={edition.enDesign}
         />
+        {!panneauxMasques && (
         <aside className="panneau-lateral">
           <nav className="onglets">
             {ONGLETS.map((o) => (
@@ -129,8 +137,18 @@ export function ScenarioPage() {
                 )}
               </button>
             ))}
-            <button type="button" onClick={() => setParametresOuverts(true)} title="Paramètres du terrain">
-              ⚙
+            <button
+              type="button"
+              className={`onglet-epingle${panneauEpingle ? ' actif' : ''}`}
+              onClick={basculerEpingle}
+              aria-pressed={panneauEpingle}
+              title={
+                panneauEpingle
+                  ? 'Vue épinglée — la sélection ne rebascule pas sur « Élément »'
+                  : 'Épingler cette vue (rester dessus en sélectionnant)'
+              }
+            >
+              📌
             </button>
           </nav>
           <div className="panneau-contenu">
@@ -150,6 +168,7 @@ export function ScenarioPage() {
             {panneau === 'notation' && <NotationPanel scenario={scenario} />}
           </div>
         </aside>
+        )}
       </div>
 
       {parametresOuverts && terrain && (

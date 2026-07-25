@@ -1666,6 +1666,11 @@ export interface components {
             commit: string;
             /** Message */
             message: string;
+            /**
+             * Cree
+             * @default true
+             */
+            cree: boolean;
         };
         /** ProfilUpdate */
         ProfilUpdate: {

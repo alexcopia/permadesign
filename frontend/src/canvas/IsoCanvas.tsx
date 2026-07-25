@@ -208,6 +208,9 @@ export function IsoCanvas({
   const setFluxSource = useUIStore((s) => s.setFluxSource)
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
+  const setVueGeometrie = useUIStore((s) => s.setVueGeometrie)
+  const demandeCentrage = useUIStore((s) => s.demandeCentrage)
+  const effacerCentrage = useUIStore((s) => s.effacerCentrage)
   const unites = useUIStore((s) => s.unites)
   const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
   // Redessine quand une texture vectorielle finit de se rasteriser.
@@ -301,6 +304,7 @@ export function IsoCanvas({
       }
     : { minX: 0, maxX: TAILLE_GRILLE, minY: 0, maxY: TAILLE_GRILLE }
 
+  const [menuVueOuvert, setMenuVueOuvert] = useState(false)
   const [curseurMonde, setCurseurMonde] = useState<Point2D | null>(null)
   const [rectangleSelection, setRectangleSelection] = useState<{ a: Point2D; b: Point2D } | null>(null)
   const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(null)
@@ -961,6 +965,36 @@ export function IsoCanvas({
     setCamera(cadrer(pointsEmprise(), wrapper.clientWidth, wrapper.clientHeight, plan))
   }
 
+  // Dézoome/recadre pour afficher tout le terrain sur le canevas (sans changer
+  // de projection ni de rotation — juste le cadrage).
+  const ajusterAuTerrain = () => {
+    const wrapper = wrapperRef.current
+    if (!wrapper?.clientWidth || !wrapper.clientHeight) return
+    setCamera(cadrer(pointsEmprise(), wrapper.clientWidth, wrapper.clientHeight, camera.plan))
+  }
+
+  // Centre la vue sur la zone permacole dont le numéro est le plus proche de 0
+  // (cœur du design), en conservant le zoom courant.
+  const centrerSurZoneZero = () => {
+    const wrapper = wrapperRef.current
+    if (!wrapper?.clientWidth || !wrapper.clientHeight) return
+    const candidates = zonesPermacoles.filter((z) => z.attributs?.numero_zone != null)
+    const cible = candidates.reduce<ElementScenario | null>((meilleure, z) => {
+      if (!meilleure) return z
+      const dz = Math.abs(Number(z.attributs?.numero_zone))
+      const dMeilleure = Math.abs(Number(meilleure.attributs?.numero_zone))
+      return dz < dMeilleure ? z : meilleure
+    }, null)
+    if (!cible) return
+    const centreMonde = pointReference(cible.geometrie)
+    const ecran = mondeVersEcran(centreMonde, camera)
+    setCamera({
+      ...camera,
+      panX: camera.panX + (wrapper.clientWidth / 2 - ecran.x),
+      panY: camera.panY + (wrapper.clientHeight / 2 - ecran.y),
+    })
+  }
+
   // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
   // rectangle par défaut) ?
   const dansEmprise = (p: Point2D): boolean => {
@@ -1099,6 +1133,41 @@ export function IsoCanvas({
     cleCadrageRef.current = cle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
+
+  // Recentre le canevas sur l'élément/flux sélectionné depuis le panneau
+  // Perspectives (demande posée dans le store, consommée ici — on garde le zoom).
+  useEffect(() => {
+    if (!demandeCentrage) return
+    const wrapper = wrapperRef.current
+    if (!wrapper?.clientWidth || !wrapper.clientHeight) {
+      effacerCentrage()
+      return
+    }
+    let cible: Point2D | null = null
+    if (demandeCentrage.type === 'element') {
+      const el = scenario.elements.find((e) => e.id === demandeCentrage.id)
+      if (el) cible = pointReference(el.geometrie)
+    } else {
+      const f = scenario.flux.find((x) => x.id === demandeCentrage.id)
+      const src = f && scenario.elements.find((e) => e.id === f.source_id)
+      const dst = f && scenario.elements.find((e) => e.id === f.destination_id)
+      if (src && dst) {
+        const a = pointReference(src.geometrie)
+        const b = pointReference(dst.geometrie)
+        cible = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      }
+    }
+    if (cible) {
+      const ecran = mondeVersEcran(cible, camera)
+      setCamera({
+        ...camera,
+        panX: camera.panX + (wrapper.clientWidth / 2 - ecran.x),
+        panY: camera.panY + (wrapper.clientHeight / 2 - ecran.y),
+      })
+    }
+    effacerCentrage()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demandeCentrage])
 
   const drawZones = useCallback(
     (g: Graphics) => {
@@ -1491,6 +1560,70 @@ export function IsoCanvas({
             })}
         </pixiContainer>
       </Application>
+      <div className="canvas-outils-vue canvas-outils-droite">
+        <div className="canvas-vue-menu">
+          <button
+            type="button"
+            className="canvas-hud-btn"
+            onClick={() => setMenuVueOuvert((o) => !o)}
+            aria-haspopup="menu"
+            aria-expanded={menuVueOuvert}
+            title="Options d'affichage"
+          >
+            Vue ▾
+          </button>
+          {menuVueOuvert && (
+            <>
+              <div className="menu-profil-fond" onClick={() => setMenuVueOuvert(false)} />
+              <div className="canvas-vue-liste" role="menu">
+                <div className="menu-actions-vue">
+                  <span>Géométrie</span>
+                  <div className="bascule">
+                    <button
+                      type="button"
+                      className={vueGeometrie === 'esquisse' ? 'actif' : ''}
+                      onClick={() => setVueGeometrie('esquisse')}
+                      title="Géométrie de conception (dessin de l'esquisse)"
+                    >
+                      Conception
+                    </button>
+                    <button
+                      type="button"
+                      className={vueGeometrie === 'terrain' ? 'actif' : ''}
+                      onClick={() => setVueGeometrie('terrain')}
+                      title="Géométrie relevée / vérifiée sur le terrain"
+                    >
+                      Terrain
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuVueOuvert(false)
+                    ajusterAuTerrain()
+                  }}
+                  title="Dézoomer pour voir tout le terrain"
+                >
+                  ⤢ Ajuster au terrain
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuVueOuvert(false)
+                    centrerSurZoneZero()
+                  }}
+                  title="Centrer sur la zone la plus proche de 0 (cœur du design)"
+                >
+                  ⊙ Centrer sur la zone 0
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
       <div className="canvas-outils-vue">
         <button
           type="button"

@@ -58,6 +58,16 @@ interface UIState {
   panneau: PanneauLateral
   setPanneau: (panneau: PanneauLateral) => void
 
+  // Panneau épinglé : la sélection d'un élément ne rebascule pas
+  // automatiquement sur la vue « Élément » (comportement par défaut sinon).
+  panneauEpingle: boolean
+  basculerEpingle: () => void
+
+  // Panneaux latéraux (catalogue à gauche, panneau de propriétés à droite)
+  // masqués pour agrandir le canevas — bascule « hamburger » de l'en-tête.
+  panneauxMasques: boolean
+  basculerPanneaux: () => void
+
   // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
   // niveau (opt-in, masqué par défaut).
   afficherVecteursPente: boolean
@@ -67,6 +77,12 @@ interface UIState {
   // l'élément sélectionné ; le panneau élément l'ouvre puis remet à false.
   demandeTexture: boolean
   setDemandeTexture: (actif: boolean) => void
+
+  // Demande de recentrage du canevas sur un élément/flux (depuis le panneau
+  // Perspectives). IsoCanvas la consomme puis la remet à null.
+  demandeCentrage: { type: 'element' | 'flux'; id: number } | null
+  demanderCentrage: (cible: { type: 'element' | 'flux'; id: number }) => void
+  effacerCentrage: () => void
 }
 
 const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
@@ -126,9 +142,19 @@ export const useUIStore = create<UIState>((set) => ({
   panneau: 'element',
   setPanneau: (panneau) => set({ panneau }),
 
+  panneauEpingle: false,
+  basculerEpingle: () => set((s) => ({ panneauEpingle: !s.panneauEpingle })),
+
+  panneauxMasques: false,
+  basculerPanneaux: () => set((s) => ({ panneauxMasques: !s.panneauxMasques })),
+
   afficherVecteursPente: false,
   setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),
 
   demandeTexture: false,
   setDemandeTexture: (actif) => set({ demandeTexture: actif }),
+
+  demandeCentrage: null,
+  demanderCentrage: (cible) => set({ demandeCentrage: cible }),
+  effacerCentrage: () => set({ demandeCentrage: null }),
 }))

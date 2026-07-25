@@ -7,6 +7,9 @@ class PointDeControleOut(BaseModel):
     fichier: str
     commit: str
     message: str
+    # False quand l'état est identique au dernier point de contrôle : aucun
+    # nouveau commit n'a été créé (le `commit` renvoyé est le précédent HEAD).
+    cree: bool = True
 
 
 class ExportErpOut(BaseModel):

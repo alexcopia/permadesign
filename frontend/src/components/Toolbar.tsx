@@ -49,14 +49,21 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
   const modeFlux = useUIStore((s) => s.modeFlux)
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const [recherche, setRecherche] = useState('')
-  const [categorie, setCategorie] = useState<string | null>(null)
+  // Par défaut on n'affiche qu'une catégorie à la fois : le catalogue va grossir,
+  // on évite le mur d'éléments à plat. Filtres (recherche) repliés par défaut.
+  const [categorie, setCategorie] = useState<string | null>(
+    () => catalogue.categories[0]?.slug ?? null,
+  )
+  const [filtresOuverts, setFiltresOuverts] = useState(false)
   const [choixPrimitivePour, setChoixPrimitivePour] = useState<string | null>(null)
 
   // Barre d'outils avec recherche textuelle et filtrage par catégorie (spec 12.10).
+  // Une recherche active court-circuite la catégorie (recherche transverse).
+  const rechercheActive = recherche.trim().length > 0
   const typesVisibles = catalogue.types.filter((type) => {
     if (type.masque_toolbar || type.fixe_toolbar) return false
+    if (rechercheActive) return type.libelle.toLowerCase().includes(recherche.toLowerCase())
     if (categorie && !type.categories_menu.includes(categorie)) return false
-    if (recherche && !type.libelle.toLowerCase().includes(recherche.toLowerCase())) return false
     return true
   })
   const elementLibre = catalogue.types.find((type) => type.fixe_toolbar)
@@ -115,33 +122,43 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
 
   return (
     <aside className="toolbar">
-      <h2>Catalogue</h2>
-      <input
-        value={recherche}
-        onChange={(e) => setRecherche(e.target.value)}
-        placeholder="Rechercher un type…"
-        className="toolbar-recherche"
-      />
-      <div className="toolbar-categories">
+      <div className="toolbar-tete">
+        <h2>Catalogue</h2>
         <button
           type="button"
-          className={categorie === null ? 'actif' : ''}
-          onClick={() => setCategorie(null)}
+          className={`toolbar-filtre-btn${filtresOuverts ? ' actif' : ''}`}
+          onClick={() => setFiltresOuverts((o) => !o)}
+          title="Rechercher un type"
+          aria-label="Rechercher"
+          aria-expanded={filtresOuverts}
         >
-          Tout
+          🔍
         </button>
-        {catalogue.categories.map((c) => (
-          <button
-            key={c.slug}
-            type="button"
-            className={categorie === c.slug ? 'actif' : ''}
-            onClick={() => setCategorie(categorie === c.slug ? null : c.slug)}
-          >
-            {c.libelle}
-          </button>
-        ))}
       </div>
-      {typesVisibles.map(rendreEntree)}
+      <select
+        className="toolbar-cat-select"
+        value={rechercheActive ? '' : (categorie ?? '')}
+        onChange={(e) => setCategorie(e.target.value || null)}
+        disabled={rechercheActive}
+        title="Catégorie affichée"
+      >
+        <option value="">Toutes les catégories</option>
+        {catalogue.categories.map((c) => (
+          <option key={c.slug} value={c.slug}>
+            {c.libelle}
+          </option>
+        ))}
+      </select>
+      {filtresOuverts && (
+        <input
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+          placeholder="Rechercher un type…"
+          className="toolbar-recherche"
+          autoFocus
+        />
+      )}
+      <div className="toolbar-entries">{typesVisibles.map(rendreEntree)}</div>
       {typesVisibles.length === 0 && <p className="placeholder">Aucun type ne correspond.</p>}
 
       {/* Entrée fixe « élément libre », indépendante de la recherche (spec 12.10). */}
