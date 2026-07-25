@@ -68,6 +68,11 @@ interface UIState {
   panneauxMasques: boolean
   basculerPanneaux: () => void
 
+  // Fiche d'info au survol (avec surbrillance) activée à la demande. De toute
+  // façon automatique quand les panneaux sont masqués (plus de panneau Élément).
+  ficheSurvol: boolean
+  basculerFicheSurvol: () => void
+
   // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
   // niveau (opt-in, masqué par défaut).
   afficherVecteursPente: boolean
@@ -147,6 +152,9 @@ export const useUIStore = create<UIState>((set) => ({
 
   panneauxMasques: false,
   basculerPanneaux: () => set((s) => ({ panneauxMasques: !s.panneauxMasques })),
+
+  ficheSurvol: false,
+  basculerFicheSurvol: () => set((s) => ({ ficheSurvol: !s.ficheSurvol })),
 
   afficherVecteursPente: false,
   setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),

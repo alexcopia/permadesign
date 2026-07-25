@@ -1224,6 +1224,11 @@ h3 {
   background: rgba(93, 138, 84, 0.16);
 }
 
+.canvas-hud-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Menu « Vue » du canevas, placé à droite sous la boussole. */
 .canvas-outils-droite {
   left: auto;
@@ -1264,6 +1269,73 @@ h3 {
 
 .canvas-vue-liste > button:hover {
   background: #f1f4ec;
+}
+
+/* Fiche de survol suivant le pointeur (panneaux masqués). */
+.survol-carte {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  max-width: 230px;
+  background: rgba(253, 251, 245, 0.98);
+  border: 1px solid var(--bordure);
+  border-radius: 9px;
+  box-shadow: 0 8px 22px -10px rgba(58, 55, 47, 0.55);
+  padding: 0.5rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--encre, #3a372f);
+}
+.survol-carte::before {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: rgba(253, 251, 245, 0.98);
+  border-left: 1px solid var(--bordure);
+  border-top: 1px solid var(--bordure);
+  /* Défaut : fiche au-dessus-droite → flèche au coin bas-gauche, vers le pointeur. */
+  bottom: -5px;
+  left: 4px;
+  transform: rotate(315deg);
+}
+.survol-carte.flip-x::before {
+  /* Fiche au-dessus-gauche → flèche coin bas-droite. */
+  left: auto;
+  right: 4px;
+  transform: rotate(225deg);
+}
+.survol-carte.flip-y::before {
+  /* Fiche en dessous-droite → flèche coin haut-gauche. */
+  bottom: auto;
+  top: -5px;
+  left: 4px;
+  transform: rotate(45deg);
+}
+.survol-carte.flip-x.flip-y::before {
+  /* Fiche en dessous-gauche → flèche coin haut-droite. */
+  bottom: auto;
+  top: -5px;
+  left: auto;
+  right: 4px;
+  transform: rotate(135deg);
+}
+.survol-titre {
+  font-weight: 700;
+}
+.survol-sous {
+  color: #6b776d;
+  font-size: 0.74rem;
+  margin-bottom: 0.25rem;
+}
+.survol-ligne {
+  margin-top: 0.1rem;
+}
+.survol-desc {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--bordure);
+  color: #55605a;
+  white-space: pre-wrap;
 }
 
 /* --- Apparence (couleur + textures) dans le panneau élément --- */

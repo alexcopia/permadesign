@@ -106,6 +106,7 @@ import { EchelleCarre } from './EchelleCarre'
 import { MenuElement } from './MenuElement'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { formatterGps, grilleVersGps } from '../utils/geo'
+import { formatterLongueurM, formatterSurfaceM2 } from '../utils/unites'
 
 extend({ Container, Graphics, Text })
 
@@ -211,6 +212,9 @@ export function IsoCanvas({
   const setVueGeometrie = useUIStore((s) => s.setVueGeometrie)
   const demandeCentrage = useUIStore((s) => s.demandeCentrage)
   const effacerCentrage = useUIStore((s) => s.effacerCentrage)
+  const panneauxMasques = useUIStore((s) => s.panneauxMasques)
+  const ficheSurvol = useUIStore((s) => s.ficheSurvol)
+  const basculerFicheSurvol = useUIStore((s) => s.basculerFicheSurvol)
   const unites = useUIStore((s) => s.unites)
   const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
   // Redessine quand une texture vectorielle finit de se rasteriser.
@@ -305,6 +309,11 @@ export function IsoCanvas({
     : { minX: 0, maxX: TAILLE_GRILLE, minY: 0, maxY: TAILLE_GRILLE }
 
   const [menuVueOuvert, setMenuVueOuvert] = useState(false)
+  // Infobulle de survol (fiche élément suivant le pointeur), affichée quand les
+  // panneaux latéraux sont masqués — il n'y a alors plus de panneau « Élément ».
+  const [survol, setSurvol] = useState<{ element: ElementScenario; x: number; y: number } | null>(
+    null,
+  )
   const [curseurMonde, setCurseurMonde] = useState<Point2D | null>(null)
   const [rectangleSelection, setRectangleSelection] = useState<{ a: Point2D; b: Point2D } | null>(null)
   const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(null)
@@ -344,6 +353,8 @@ export function IsoCanvas({
   // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur
   // l'esquisse) ; le mode viewer / sans verrou aussi (`editable`).
   const peutEditer = editionPossible(palier) && !vueTerrain && editable
+  // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
+  const survolActif = ficheSurvol || panneauxMasques
 
   // Géométrie affichée : capture terrain si disponible en vue terrain, sinon
   // esquisse (repli automatique, trait pointillé) — spec 12.5.
@@ -792,6 +803,17 @@ export function IsoCanvas({
     const monde = ecranVersMonde(ecran, camera)
     if (outilArme || modeFlux) setCurseurMonde(monde)
 
+    // Fiche de survol suivant le pointeur (activée à la demande, ou d'office
+    // panneaux masqués ; hors interaction et hors outil de tracé).
+    if (survolActif && !interactionRef.current && !outilArme && !modeFlux) {
+      const cible =
+        elementSousCurseur(elementsTries, monde, ecran, camera) ??
+        elementSousCurseur(trierParProfondeur(zones), monde, ecran, camera)
+      setSurvol(cible ? { element: cible, x: ecran.x, y: ecran.y } : null)
+    } else {
+      setSurvol(null)
+    }
+
     const interaction = interactionRef.current
     if (!interaction) return
     switch (interaction.mode) {
@@ -1169,19 +1191,24 @@ export function IsoCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demandeCentrage])
 
+  // L'élément dont la fiche de survol est affichée est mis en surbrillance
+  // (même traitement visuel que la sélection).
+  const idSurvole = survol?.element.id ?? null
+  const enEvidence = (id: number) => selectionIds.includes(id) || id === idSurvole
+
   const drawZones = useCallback(
     (g: Graphics) => {
       g.clear()
       for (const zone of zonesPermacoles) {
         const numero = zone.attributs?.numero_zone != null ? Number(zone.attributs.numero_zone) : null
-        dessinerZone(g, geometrieAffichee(zone).geometrie, false, numero, camera, selectionIds.includes(zone.id))
+        dessinerZone(g, geometrieAffichee(zone).geometrie, false, numero, camera, enEvidence(zone.id))
       }
       for (const zone of zonesFonctionnelles) {
-        dessinerZone(g, geometrieAffichee(zone).geometrie, true, null, camera, selectionIds.includes(zone.id))
+        dessinerZone(g, geometrieAffichee(zone).geometrie, true, null, camera, enEvidence(zone.id))
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scenario.elements, camera, selectionIds, geoTemporaire, vueGeometrie],
+    [scenario.elements, camera, selectionIds, idSurvole, geoTemporaire, vueGeometrie],
   )
 
   // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
@@ -1482,6 +1509,7 @@ export function IsoCanvas({
       className={`canvas-wrapper${majEnfoncee ? ' rotation-vue' : ''}`}
       style={majEnfoncee ? undefined : { cursor: curseur }}
       onContextMenu={onContextMenu}
+      onPointerLeave={() => setSurvol(null)}
     >
       <Application
         resizeTo={wrapperRef}
@@ -1525,7 +1553,7 @@ export function IsoCanvas({
                 geometrie={geometrie}
                 icone={iconeDuType(typesParSlug.get(element.type_catalogue))}
                 camera={camera}
-                selectionnee={selectionIds.includes(element.id)}
+                selectionnee={enEvidence(element.id)}
                 traitEsquisse={vueTerrain && repli}
                 reduitEnPoint={formeReduiteEnPoint(palier, false)}
                 avecSprite={palier === 1}
@@ -1561,6 +1589,22 @@ export function IsoCanvas({
         </pixiContainer>
       </Application>
       <div className="canvas-outils-vue canvas-outils-droite">
+        <button
+          type="button"
+          className="canvas-hud-btn"
+          onClick={basculerFicheSurvol}
+          aria-pressed={survolActif}
+          disabled={panneauxMasques}
+          title={
+            panneauxMasques
+              ? 'Fiche au survol : automatique (panneaux masqués)'
+              : survolActif
+                ? 'Masquer la fiche au survol des éléments'
+                : 'Afficher une fiche au survol des éléments'
+          }
+        >
+          ⓘ
+        </button>
         <div className="canvas-vue-menu">
           <button
             type="button"
@@ -1663,6 +1707,52 @@ export function IsoCanvas({
             : 'Cliquez l’élément destination'}
         </div>
       )}
+      {survol &&
+        (() => {
+          const e = survol.element
+          const type = typesParSlug.get(e.type_catalogue)
+          const mesure = mesureGeometrie(e.geometrie)
+          const mesureTxt = mesure
+            ? mesure.type === 'aire'
+              ? `Surface : ${formatterSurfaceM2(mesure.valeur * tailleCelluleM ** 2, unites)}`
+              : `Longueur : ${formatterLongueurM(mesure.valeur * tailleCelluleM, unites)}`
+            : null
+          const numZone =
+            e.attributs?.numero_zone != null
+              ? Number(e.attributs.numero_zone)
+              : (() => {
+                  const z = scenario.elements.find((x) => x.id === e.zone_permacole_id)
+                  return z?.attributs?.numero_zone != null ? Number(z.attributs.numero_zone) : null
+                })()
+          const w = wrapperRef.current
+          const flipX = w ? survol.x > w.clientWidth - 250 : false
+          // Par défaut la fiche est AU-DESSUS du pointeur (meilleure lecture) ;
+          // on ne bascule en dessous que près du bord supérieur du canevas.
+          const flipY = w ? survol.y < 150 : false
+          return (
+            <div
+              className={`survol-carte${flipX ? ' flip-x' : ''}${flipY ? ' flip-y' : ''}`}
+              style={{
+                left: survol.x,
+                top: survol.y,
+                transform: `translate(${flipX ? 'calc(-100% - 6px)' : '6px'}, ${
+                  flipY ? '6px' : 'calc(-100% - 6px)'
+                })`,
+              }}
+            >
+              <div className="survol-titre">{e.nom || type?.libelle || e.type_catalogue}</div>
+              <div className="survol-sous">
+                {e.nom ? (type?.libelle ?? e.type_catalogue) : e.primitive_geometrique}
+                {e.terrain_id != null && ' · préexistant'}
+              </div>
+              {mesureTxt && <div className="survol-ligne">{mesureTxt}</div>}
+              <div className="survol-ligne">
+                Zone permacole : {numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}
+              </div>
+              {e.description && <div className="survol-desc">{e.description}</div>}
+            </div>
+          )
+        })()}
       <AnnotationsCouche
         annotations={scenario.annotations}
         elementsParId={elementsParId}
