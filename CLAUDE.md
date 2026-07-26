@@ -1,0 +1,136 @@
+# CLAUDE.md — Guide de reprise du projet PermaDesign
+
+Prototype web **standalone** de conception permacole. Domaine et code en
+**français** (noms de variables, fonctions, commentaires, UI). Spécification de
+référence : `permadesign-spec.md` (+ `01_synthese_methodologique_glossaire.md`,
+`02_entites_modele_donnees.md`, `03_ERP_guild_API.yaml`).
+
+Toutes les intégrations externes (évaluation permacole, référentiel de guildes,
+rendement, export ERP, capture PermaGuild, géocodage) sont **mockées** derrière
+des ports (`backend/app/ports/` → `backend/app/adapters/*_mock.py`).
+
+## Stack
+
+- **Backend** : FastAPI, SQLAlchemy 2.0 (typed `Mapped`), SQLite, Pydantic v2,
+  pytest. Python 3.12+ (venv actuelle : 3.14). Hexagonal ports/adapters.
+- **Frontend** : React 19 + TypeScript, PixiJS v8 (`@pixi/react`), Vite,
+  Zustand (état UI), React Query (état serveur), Vitest. TypeScript **figé en
+  5.9** (compat `openapi-typescript`).
+
+## Lancer le projet
+
+```bash
+# Backend (terminal 1) — depuis backend/
+cd backend
+.venv/bin/uvicorn app.main:app --port 8000        # ajouter --reload en dev
+# Premier lancement : crée+seed backend/permadesign.db et init le dépôt git
+# backend/snapshots/ (points de contrôle).
+
+# Frontend (terminal 2) — depuis frontend/
+cd frontend
+npm run dev                                         # Vite sur :5173
+```
+
+⚠️ **uvicorn n'est PAS lancé avec `--reload` par défaut** : après une
+modification backend, il faut le redémarrer pour la prendre en compte.
+
+### Comptes de démo (login obligatoire)
+
+- `demo@permacopia.fr` / `demo1234` — **propriétaire** du terrain+scénario démo.
+- `collab@permacopia.fr` / `collab1234` — **éditeur** partagé sur ce scénario.
+
+## Boucle de vérification (à lancer avant de conclure une tâche)
+
+```bash
+# Frontend (depuis frontend/)
+npx tsc -b            # typecheck (doit être silencieux)
+npx vitest run        # 45 tests
+npm run build         # tsc -b && vite build
+npm run lint          # oxlint (optionnel)
+
+# Backend (depuis backend/)
+.venv/bin/python -m pytest -q     # 90 tests
+```
+
+⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
+racine échouent (pas de package.json), et le cwd du shell persiste entre appels.
+
+## Régénérer les types (après tout changement de schéma/API backend)
+
+```bash
+cd backend  && .venv/bin/python scripts/export_openapi.py   # écrit backend/openapi.json
+cd frontend && npm run generate:types                       # → src/types/api.d.ts
+```
+
+## Gotchas importants
+
+- **Reset de base pour un changement de schéma** : `create_all` ne fait **pas**
+  d'`ALTER`. Une nouvelle colonne/table nécessite de supprimer
+  `backend/permadesign.db` puis de relancer le backend (reseed automatique).
+- **Points de contrôle** = snapshots JSON canoniques committés dans le dépôt git
+  séparé `backend/snapshots/`. `creer_point_de_controle` renvoie `cree=false` +
+  message si l'état est inchangé (aucun nouveau commit). Base de comparaison de
+  l'export ERP.
+- **`get_session` committe en succès** (`db.py`) : les **services ne font que
+  `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
+  logique d'autorisation dans les services.
+
+## Architecture — repères
+
+### Autorisation (identité + habilitation), centrée scénario
+
+- Modèles : `User`, `PartageScenario` (role `viewer`|`editor`), colonnes
+  `owner_id`/`visibilite` (`prive`|`public`) sur `Terrain`/`Scenario`.
+- JWT bearer HS256 (`config.py`, secret env `PERMADESIGN_SECRET`), bcrypt.
+  Token en `localStorage` (`permadesign.token`) + header `Authorization`.
+- **Rôle effectif** (`services/permissions.py`) : owner > editor/viewer (partage)
+  > viewer si public > sinon 403.
+- **Gardes** au niveau des dépendances API (`dependencies.py`), pas des services.
+- **Verrou d'édition** (`services/verrou.py`) : un seul éditeur actif
+  (`Scenario.editeur_actif_id`, TTL 30 s, heartbeat 10 s, poll 6 s). Le
+  propriétaire peut **préempter** ; le designer évincé repasse en lecture.
+  Côté front : `state/useVerrouEdition.ts`.
+
+### Frontend — état & conventions
+
+- **État serveur → React Query** (`api/hooks.ts`), **état UI → Zustand**
+  (`state/uiStore.ts`). L'utilisateur courant est en React Query (`['me']`),
+  pas dans uiStore.
+- `api/client.ts` : `request<T>` injecte le token, gère les 401 (purge + reload).
+- Historique annuler/rétablir : `state/historique.ts`.
+
+### Canvas isométrique (`canvas/`)
+
+- **Projection** (`projection.ts`) : iso 2:1 (`DEMI_LARGEUR_TUILE=24`,
+  `DEMI_HAUTEUR=12`) ou vue **plan** orthographique (`camera.plan`). Caméra =
+  `{panX, panY, zoom, rotation, plan}`, toujours passée explicitement.
+  `cadrer()` cadre une liste de points ; `tournerAutourPoint()` pivote autour
+  d'un point écran.
+- **LOD au zoom** (`lod.ts`) : 4 paliers. **Édition possible tant que la grille
+  est visible (paliers 1-3)** ; lecture seule au palier 4. Les lignes/courbes
+  (géométrie `ligne`) ne sont **pas** réduites en points tant qu'elles sont
+  visibles ; les autres éléments non-zone le sont au palier ≥ 3.
+- `IsoCanvas.tsx` est le gros composant : rendu Pixi, interactions (pan/zoom/
+  rotation, tracé, sélection), HUD (boussole cliquable « nord en haut » animée,
+  menu « Vue », échelle), fiche d'info au survol.
+- Zones permacoles : `attributs.numero_zone` ; échelle de couleurs par nature
+  (`iconRegistry.ts`). Un élément peut relever de plusieurs perspectives.
+
+### Panneaux
+
+- `ScenarioPage.tsx` orchestre : en-tête, catalogue (`Toolbar.tsx`), canvas,
+  panneau latéral (Élément / Perspectives / Signalements / Indicateurs /
+  Notation). Le hamburger masque les panneaux ; l'épingle 📌 fige la vue active.
+- En-tête (`ScenarioHeader.tsx`) : bandeau commun (accueil, hamburger, titre,
+  lanceur d'applications ⊞, profil), verrou d'édition, menu « ⋯ » des actions
+  rares.
+
+## Conventions de travail (rappel)
+
+- **Ne commiter/pousser que si demandé.** Ne jamais pousser sans demande
+  explicite. Vérifier (tsc + vitest + build + pytest) avant de conclure.
+- Vérification E2E possible via le navigateur (compte démo), mais le tab piloté
+  est souvent en arrière-plan → `requestAnimationFrame` en pause (les animations
+  ne défilent pas dans ce contexte de test seulement).
+- Domaine et code en français : suivre le style existant (nommage, densité de
+  commentaires, idiomes) dans chaque fichier modifié.
