@@ -7,9 +7,11 @@ import { type Camera, directionEcran } from './projection'
 export function BoussoleNord({
   camera,
   rotationTerrainDeg,
+  onOrienterNord,
 }: {
   camera: Camera
   rotationTerrainDeg: number
+  onOrienterNord?: () => void
 }) {
   const rot = (rotationTerrainDeg * Math.PI) / 180
   // Vecteur nord en coordonnées du monde (rotation_deg = 0 -> (0, -1)).
@@ -33,7 +35,13 @@ export function BoussoleNord({
   const label = { x: c + rLabel * cos, y: c + rLabel * sin }
 
   return (
-    <div className="boussole-nord" aria-label="Direction du nord">
+    <button
+      type="button"
+      className="boussole-nord"
+      onClick={onOrienterNord}
+      title="Orienter le canevas au nord (N en haut)"
+      aria-label="Orienter le canevas au nord"
+    >
       <svg width="44" height="44" role="presentation">
         <circle cx={c} cy={c} r="20" fill="rgba(253, 251, 245, 0.82)" stroke="#d9d2c0" strokeWidth="1" />
         {/* Demi-aiguille sud (neutre). */}
@@ -56,6 +64,6 @@ export function BoussoleNord({
           N
         </text>
       </svg>
-    </div>
+    </button>
   )
 }

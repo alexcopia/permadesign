@@ -791,12 +791,21 @@ h3 {
   text-shadow: 0 0 3px #f6f3ec, 0 0 3px #f6f3ec, 0 0 3px #f6f3ec;
 }
 
-/* Boussole du canvas : direction du nord (HUD haut-droite). */
+/* Boussole du canvas : direction du nord (HUD haut-droite). Cliquable pour
+   réorienter le canevas nord en haut. */
 .boussole-nord {
   position: absolute;
   top: 12px;
   right: 12px;
-  pointer-events: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.boussole-nord:hover svg circle {
+  stroke: var(--vert);
 }
 
 .boussole-nord svg {

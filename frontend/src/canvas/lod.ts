@@ -1,5 +1,6 @@
-// Niveaux de détail au zoom (spec 12.7) : quatre paliers, édition possible aux
-// paliers 1-2 seulement. Seuils empiriques, ajustables.
+// Niveaux de détail au zoom (spec 12.7) : quatre paliers. L'édition reste
+// possible tant que la grille (les carrés) est visible, c.-à-d. jusqu'au palier
+// 3 inclus ; au palier 4 (plus de grille), lecture seule. Seuils empiriques.
 
 export type PalierLOD = 1 | 2 | 3 | 4
 
@@ -15,7 +16,9 @@ export function palierPourZoom(zoom: number): PalierLOD {
 }
 
 export function editionPossible(palier: PalierLOD): boolean {
-  return palier <= 2
+  // Édition tant que la grille est affichée (paliers 1-3) ; palier 4 = sans
+  // grille visible → lecture seule.
+  return palier <= 3
 }
 
 // Palier 3 : chaque élément réduit à son point central. Palier 4 : seules les
@@ -29,6 +32,13 @@ export function elementVisibleAuPalier(
   return estZone || estGuilde
 }
 
-export function formeReduiteEnPoint(palier: PalierLOD, estZone: boolean): boolean {
-  return palier >= 3 && !estZone
+// Palier ≥ 3 : les éléments surfaciques/ponctuels sont réduits à leur point
+// central. On épargne les zones, et les lignes/courbes (géométrie « ligne »),
+// qui gardent leur tracé tant qu'elles sont visibles sur la carte.
+export function formeReduiteEnPoint(
+  palier: PalierLOD,
+  estZone: boolean,
+  estLigne = false,
+): boolean {
+  return palier >= 3 && !estZone && !estLigne
 }

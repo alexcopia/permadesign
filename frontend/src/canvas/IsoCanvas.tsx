@@ -192,6 +192,8 @@ export function IsoCanvas({
 }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
+  // Animation en cours de réorientation « nord en haut » (clic boussole).
+  const animationNordRef = useRef<number | null>(null)
 
   const camera = useUIStore((s) => s.camera)
   const setCamera = useUIStore((s) => s.setCamera)
@@ -663,6 +665,11 @@ export function IsoCanvas({
   const onPointerDown = (e: FederatedPointerEvent) => {
     // Le clic droit est réservé au menu contextuel (géré par onContextMenu).
     if (e.button === 2) return
+    // Une interaction interrompt l'animation « nord en haut » en cours.
+    if (animationNordRef.current !== null) {
+      cancelAnimationFrame(animationNordRef.current)
+      animationNordRef.current = null
+    }
     // Valide une saisie en cours dans le panneau avant de changer la sélection :
     // le blur natif du champ n'arriverait qu'après ce changement d'état (qui
     // démonte ou réinitialise le champ), et la valeur saisie serait perdue.
@@ -1017,6 +1024,41 @@ export function IsoCanvas({
     })
   }
 
+  // Réoriente la vue « nord en haut » (clic sur la boussole), en pivotant autour
+  // du centre du canevas. La cible de rotation dépend de la projection : en vue
+  // plan le nord (monde) doit pointer vers le haut, en iso la projection 2:1
+  // impose un décalage de −45°. L'animation (≈420 ms, ease-in-out) donne
+  // l'impression de tourner soi-même la carte.
+  const orienterNord = () => {
+    if (animationNordRef.current !== null) cancelAnimationFrame(animationNordRef.current)
+    const wrapper = wrapperRef.current
+    const t = ((terrain?.rotation_deg ?? 0) * Math.PI) / 180
+    // Angle (monde) du vecteur nord : (sin t, −cos t).
+    const angleNord = Math.atan2(-Math.cos(t), Math.sin(t))
+    const cible = (camera.plan ? -Math.PI / 2 : (-3 * Math.PI) / 4) - angleNord
+    // Delta ramené au chemin le plus court (∈ [−π, π]).
+    const delta = Math.atan2(Math.sin(cible - camera.rotation), Math.cos(cible - camera.rotation))
+    const centre = wrapper
+      ? { x: wrapper.clientWidth / 2, y: wrapper.clientHeight / 2 }
+      : { x: 0, y: 0 }
+    if (Math.abs(delta) < 1e-3) {
+      setCamera(tournerAutourPoint(camera, centre, delta))
+      return
+    }
+    const depart = camera
+    const duree = 420
+    const t0 = performance.now()
+    const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2)
+    const etape = (maintenant: number) => {
+      const p = Math.min(1, (maintenant - t0) / duree)
+      // On repart toujours de `depart` : le point-monde sous le centre reste fixe
+      // pendant toute la rotation (pas de dérive cumulée).
+      setCamera(tournerAutourPoint(depart, centre, delta * ease(p)))
+      animationNordRef.current = p < 1 ? requestAnimationFrame(etape) : null
+    }
+    animationNordRef.current = requestAnimationFrame(etape)
+  }
+
   // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
   // rectangle par défaut) ?
   const dansEmprise = (p: Point2D): boolean => {
@@ -1155,6 +1197,14 @@ export function IsoCanvas({
     cleCadrageRef.current = cle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
+
+  // Annule une éventuelle animation de boussole au démontage.
+  useEffect(
+    () => () => {
+      if (animationNordRef.current !== null) cancelAnimationFrame(animationNordRef.current)
+    },
+    [],
+  )
 
   // Recentre le canevas sur l'élément/flux sélectionné depuis le panneau
   // Perspectives (demande posée dans le store, consommée ici — on garde le zoom).
@@ -1555,7 +1605,7 @@ export function IsoCanvas({
                 camera={camera}
                 selectionnee={enEvidence(element.id)}
                 traitEsquisse={vueTerrain && repli}
-                reduitEnPoint={formeReduiteEnPoint(palier, false)}
+                reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne')}
                 avecSprite={palier === 1}
                 versionTextures={versionTextures}
               />
@@ -1795,7 +1845,11 @@ export function IsoCanvas({
           plan={camera.plan}
         />
       )}
-      <BoussoleNord camera={camera} rotationTerrainDeg={terrain?.rotation_deg ?? 0} />
+      <BoussoleNord
+        camera={camera}
+        rotationTerrainDeg={terrain?.rotation_deg ?? 0}
+        onOrienterNord={orienterNord}
+      />
       {coordsGps && (
         <div className="coords-gps" title="Coordonnées GPS approximatives du dernier clic">
           <span className="coords-gps-icone">⌖</span> {formatterGps(coordsGps)}

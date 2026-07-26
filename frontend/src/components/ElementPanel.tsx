@@ -35,7 +35,7 @@ const CATEGORIES_ERP: CategorieErp[] = ['GLD', 'WRK', 'CMP', 'ELT', 'GNR']
 const LIBELLES_ERP: Record<CategorieErp, string> = {
   GNR: 'Générique (GNR)',
   GLD: 'Guilde (GLD)',
-  WRK: 'Bâti (WRK)',
+  WRK: 'Ouvrage (WRK)',
   CMP: 'Préexistant (CMP)',
   ELT: 'Composite (ELT)',
 }
