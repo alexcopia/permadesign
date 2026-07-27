@@ -39,8 +39,8 @@ export function BoussoleNord({
       type="button"
       className="boussole-nord"
       onClick={onOrienterNord}
-      title="Orienter le canevas au nord (N en haut)"
-      aria-label="Orienter le canevas au nord"
+      title="Orienter le canevas au nord (re-cliquer : sud)"
+      aria-label="Orienter le canevas au nord (re-cliquer pour le sud)"
     >
       <svg width="44" height="44" role="presentation">
         <circle cx={c} cy={c} r="20" fill="rgba(253, 251, 245, 0.82)" stroke="#d9d2c0" strokeWidth="1" />

@@ -114,6 +114,11 @@ const ROTATION_PAR_PIXEL = 0.008
 const TAILLE_GRILLE = 24
 const HIT_AREA = new Rectangle(-1e5, -1e5, 2e5, 2e5)
 
+// Animations de caméra (clic boussole, double-clic de recentrage) : même durée
+// et même courbe pour une sensation homogène.
+const DUREE_ANIM_CAMERA = 420
+const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2)
+
 const STYLE_MESURE = {
   fontFamily: 'system-ui, sans-serif',
   fontSize: 13,
@@ -192,8 +197,9 @@ export function IsoCanvas({
 }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
-  // Animation en cours de réorientation « nord en haut » (clic boussole).
-  const animationNordRef = useRef<number | null>(null)
+  // Animation de caméra en cours (réorientation boussole ou recentrage
+  // double-clic) — une nouvelle animation annule la précédente.
+  const animationCameraRef = useRef<number | null>(null)
 
   const camera = useUIStore((s) => s.camera)
   const setCamera = useUIStore((s) => s.setCamera)
@@ -515,6 +521,59 @@ export function IsoCanvas({
           return
         }
       }
+      // Raccourcis de navigation (hors saisie de texte) : z = zoom avant,
+      // Maj+z = zoom arrière, f = ajuster au terrain, Maj+f = ajuster sur
+      // l'élément sélectionné.
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const touche = e.key.toLowerCase()
+        const wrapper = wrapperRef.current
+        if (touche === 'z' && wrapper?.clientWidth && wrapper.clientHeight) {
+          const cam = useUIStore.getState().camera
+          const facteur = e.shiftKey ? 1 / 1.3 : 1.3
+          setCamera(
+            zoomerVersPoint(cam, { x: wrapper.clientWidth / 2, y: wrapper.clientHeight / 2 }, facteur),
+          )
+          e.preventDefault()
+          return
+        }
+        if (touche === 'f' && wrapper?.clientWidth && wrapper.clientHeight) {
+          const cam = useUIStore.getState().camera
+          const largeur = wrapper.clientWidth
+          const hauteur = wrapper.clientHeight
+          if (e.shiftKey) {
+            const ids = useUIStore.getState().selectionIds
+            const el = scenario.elements.find((x) => x.id === ids[ids.length - 1])
+            if (el) {
+              const pts = pointsAffichage(el.geometrie)
+              const xs = pts.map((p) => p[0])
+              const ys = pts.map((p) => p[1])
+              const etendu =
+                Math.max(...xs) - Math.min(...xs) > 0.5 || Math.max(...ys) - Math.min(...ys) > 0.5
+              if (etendu) {
+                setCamera(cadrer(pts.map(([x, y]) => ({ x, y })), largeur, hauteur, cam.plan))
+              } else {
+                // Élément quasi ponctuel : recentrer sans changer le zoom.
+                const s = mondeVersEcran(pointReference(el.geometrie), cam)
+                setCamera({
+                  ...cam,
+                  panX: cam.panX + (largeur / 2 - s.x),
+                  panY: cam.panY + (hauteur / 2 - s.y),
+                })
+              }
+              e.preventDefault()
+              return
+            }
+          }
+          setCamera(cadrer(pointsEmprise(), largeur, hauteur, cam.plan))
+          e.preventDefault()
+          return
+        }
+        if (touche === '0') {
+          centrerSurZoneZero()
+          e.preventDefault()
+          return
+        }
+      }
       if (e.key === 'Enter') terminerTrace()
       if (e.key === 'Escape') {
         desarmerOutil()
@@ -556,6 +615,8 @@ export function IsoCanvas({
     collerPressePapier,
     annuler,
     refaire,
+    scenario,
+    setCamera,
   ])
 
   const poserClic = (mondeBrut: Point2D, terminer = false) => {
@@ -665,10 +726,10 @@ export function IsoCanvas({
   const onPointerDown = (e: FederatedPointerEvent) => {
     // Le clic droit est réservé au menu contextuel (géré par onContextMenu).
     if (e.button === 2) return
-    // Une interaction interrompt l'animation « nord en haut » en cours.
-    if (animationNordRef.current !== null) {
-      cancelAnimationFrame(animationNordRef.current)
-      animationNordRef.current = null
+    // Une interaction interrompt l'animation de caméra en cours.
+    if (animationCameraRef.current !== null) {
+      cancelAnimationFrame(animationCameraRef.current)
+      animationCameraRef.current = null
     }
     // Valide une saisie en cours dans le panneau avant de changer la sélection :
     // le blur natif du champ n'arriverait qu'après ce changement d'état (qui
@@ -909,24 +970,31 @@ export function IsoCanvas({
 
   // Double-clic sur une arête : insertion de sommet (spec 12.8).
   const onPointerTap = (e: FederatedPointerEvent) => {
-    if (e.detail !== 2 || !selectionPrincipale || !peutEditer) return
+    if (e.detail !== 2) return
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
-    const geometrie = selectionPrincipale.geometrie
-    const arete = areteSousCurseur(geometrie, ecran, camera)
-    if (arete !== null) {
-      const id = selectionPrincipale.id
-      const apres = ajouterSommet(geometrie, arete, monde)
-      modifierElement.mutate({ elementId: id, data: { geometrie: apres } })
-      enregistrerHistorique(
-        commandeModif(
-          'Ajout de sommet',
-          (g: Geometrie) => api.modifierElement(id, { geometrie: g }),
-          geometrie,
-          apres,
-        ),
-      )
+    // En édition, double-cliquer sur une arête de l'élément sélectionné ajoute
+    // un sommet (comportement prioritaire).
+    if (selectionPrincipale && peutEditer) {
+      const geometrie = selectionPrincipale.geometrie
+      const arete = areteSousCurseur(geometrie, ecran, camera)
+      if (arete !== null) {
+        const id = selectionPrincipale.id
+        const apres = ajouterSommet(geometrie, arete, monde)
+        modifierElement.mutate({ elementId: id, data: { geometrie: apres } })
+        enregistrerHistorique(
+          commandeModif(
+            'Ajout de sommet',
+            (g: Geometrie) => api.modifierElement(id, { geometrie: g }),
+            geometrie,
+            apres,
+          ),
+        )
+        return
+      }
     }
+    // Sinon : recentre le canevas sur le point double-cliqué (animé).
+    animerCentrageSurEcran(ecran)
   }
 
   const onWheel = (e: FederatedWheelEvent) => {
@@ -1015,27 +1083,35 @@ export function IsoCanvas({
       return dz < dMeilleure ? z : meilleure
     }, null)
     if (!cible) return
-    const centreMonde = pointReference(cible.geometrie)
-    const ecran = mondeVersEcran(centreMonde, camera)
+    // Caméra fraîche (aussi appelable via le raccourci clavier « 0 »).
+    const cam = useUIStore.getState().camera
+    const ecran = mondeVersEcran(pointReference(cible.geometrie), cam)
     setCamera({
-      ...camera,
-      panX: camera.panX + (wrapper.clientWidth / 2 - ecran.x),
-      panY: camera.panY + (wrapper.clientHeight / 2 - ecran.y),
+      ...cam,
+      panX: cam.panX + (wrapper.clientWidth / 2 - ecran.x),
+      panY: cam.panY + (wrapper.clientHeight / 2 - ecran.y),
     })
   }
 
-  // Réoriente la vue « nord en haut » (clic sur la boussole), en pivotant autour
-  // du centre du canevas. La cible de rotation dépend de la projection : en vue
-  // plan le nord (monde) doit pointer vers le haut, en iso la projection 2:1
-  // impose un décalage de −45°. L'animation (≈420 ms, ease-in-out) donne
-  // l'impression de tourner soi-même la carte.
+  // Réoriente la vue via la boussole, en pivotant autour du centre du canevas.
+  // La cible « nord en haut » dépend de la projection : en vue plan le nord
+  // (monde) doit pointer vers le haut, en iso la projection 2:1 impose un
+  // décalage de −45°. Si l'on est déjà orienté nord, un nouveau clic bascule au
+  // sud (demi-tour) : les clics successifs alternent nord ↔ sud. L'animation
+  // (≈420 ms, ease-in-out) donne l'impression de tourner soi-même la carte.
   const orienterNord = () => {
-    if (animationNordRef.current !== null) cancelAnimationFrame(animationNordRef.current)
+    if (animationCameraRef.current !== null) cancelAnimationFrame(animationCameraRef.current)
     const wrapper = wrapperRef.current
     const t = ((terrain?.rotation_deg ?? 0) * Math.PI) / 180
     // Angle (monde) du vecteur nord : (sin t, −cos t).
     const angleNord = Math.atan2(-Math.cos(t), Math.sin(t))
-    const cible = (camera.plan ? -Math.PI / 2 : (-3 * Math.PI) / 4) - angleNord
+    const cibleNord = (camera.plan ? -Math.PI / 2 : (-3 * Math.PI) / 4) - angleNord
+    // Déjà aligné au nord ? → viser le sud (demi-tour).
+    const ecartNord = Math.atan2(
+      Math.sin(camera.rotation - cibleNord),
+      Math.cos(camera.rotation - cibleNord),
+    )
+    const cible = Math.abs(ecartNord) < 1e-2 ? cibleNord + Math.PI : cibleNord
     // Delta ramené au chemin le plus court (∈ [−π, π]).
     const delta = Math.atan2(Math.sin(cible - camera.rotation), Math.cos(cible - camera.rotation))
     const centre = wrapper
@@ -1046,17 +1122,38 @@ export function IsoCanvas({
       return
     }
     const depart = camera
-    const duree = 420
     const t0 = performance.now()
-    const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2)
     const etape = (maintenant: number) => {
-      const p = Math.min(1, (maintenant - t0) / duree)
+      const p = Math.min(1, (maintenant - t0) / DUREE_ANIM_CAMERA)
       // On repart toujours de `depart` : le point-monde sous le centre reste fixe
       // pendant toute la rotation (pas de dérive cumulée).
-      setCamera(tournerAutourPoint(depart, centre, delta * ease(p)))
-      animationNordRef.current = p < 1 ? requestAnimationFrame(etape) : null
+      setCamera(tournerAutourPoint(depart, centre, delta * easeInOut(p)))
+      animationCameraRef.current = p < 1 ? requestAnimationFrame(etape) : null
     }
-    animationNordRef.current = requestAnimationFrame(etape)
+    animationCameraRef.current = requestAnimationFrame(etape)
+  }
+
+  // Recentre le canevas sur un point écran (double-clic), en animant le pan avec
+  // la même durée/courbe que la rotation de la boussole.
+  const animerCentrageSurEcran = (ecran: Point2D) => {
+    if (animationCameraRef.current !== null) cancelAnimationFrame(animationCameraRef.current)
+    const wrapper = wrapperRef.current
+    if (!wrapper?.clientWidth || !wrapper.clientHeight) return
+    // Pan cible pour amener le point sous le curseur au centre du canevas.
+    const panXCible = camera.panX + (wrapper.clientWidth / 2 - ecran.x)
+    const panYCible = camera.panY + (wrapper.clientHeight / 2 - ecran.y)
+    const depart = camera
+    const t0 = performance.now()
+    const etape = (maintenant: number) => {
+      const e = easeInOut(Math.min(1, (maintenant - t0) / DUREE_ANIM_CAMERA))
+      setCamera({
+        ...depart,
+        panX: depart.panX + (panXCible - depart.panX) * e,
+        panY: depart.panY + (panYCible - depart.panY) * e,
+      })
+      animationCameraRef.current = e < 1 ? requestAnimationFrame(etape) : null
+    }
+    animationCameraRef.current = requestAnimationFrame(etape)
   }
 
   // Le point cliqué est-il dans l'emprise du terrain (contour de parcelle, ou
@@ -1198,10 +1295,10 @@ export function IsoCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
 
-  // Annule une éventuelle animation de boussole au démontage.
+  // Annule une éventuelle animation de caméra au démontage.
   useEffect(
     () => () => {
-      if (animationNordRef.current !== null) cancelAnimationFrame(animationNordRef.current)
+      if (animationCameraRef.current !== null) cancelAnimationFrame(animationCameraRef.current)
     },
     [],
   )
