@@ -7,6 +7,7 @@ import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
 import { useQueryClient } from '@tanstack/react-query'
+import { AideModal } from './AideModal'
 import { ImportModal } from './ImportModal'
 import { MenuApplications } from './MenuApplications'
 import { MenuProfil } from './MenuProfil'
@@ -43,6 +44,7 @@ export function ScenarioHeader({
   const [rapportOuvert, setRapportOuvert] = useState(false)
   const [importOuvert, setImportOuvert] = useState(false)
   const [partageOuvert, setPartageOuvert] = useState(false)
+  const [aideOuverte, setAideOuverte] = useState(false)
   const [menuOuvert, setMenuOuvert] = useState(false)
 
   const signaler = (texte: string) => {
@@ -130,8 +132,17 @@ export function ScenarioHeader({
           👁 Édité par {edition.editeurActif.nom}
         </span>
       ) : (
-        <button type="button" className="primaire" onClick={() => void edition.prendreLaMain()}>
-          {edition.editeurActif ? 'Reprendre la main' : 'Prendre la main'}
+        <button
+          type="button"
+          className={edition.editeurActif ? 'rouge' : 'primaire'}
+          title={
+            edition.editeurActif
+              ? `Reprendre le stylo à ${edition.editeurActif.nom} (préemption propriétaire)`
+              : undefined
+          }
+          onClick={() => void edition.prendreLaMain()}
+        >
+          {edition.editeurActif ? 'Préempter' : 'Éditer'}
         </button>
       )}
 
@@ -235,6 +246,18 @@ export function ScenarioHeader({
               >
                 ⤓ Rapport (ODT)
               </button>
+              <span className="menu-actions-separateur" />
+              <button
+                type="button"
+                role="menuitem"
+                title="Commandes souris/clavier et bonnes pratiques de conception"
+                onClick={() => {
+                  setMenuOuvert(false)
+                  setAideOuverte(true)
+                }}
+              >
+                Aide
+              </button>
             </div>
           </>
         )}
@@ -257,6 +280,7 @@ export function ScenarioHeader({
       {importOuvert && <ImportModal scenario={scenario} onFermer={() => setImportOuvert(false)} />}
       {rapportOuvert && <RapportModal scenario={scenario} onFermer={() => setRapportOuvert(false)} />}
       {partageOuvert && <PartageModal scenario={scenario} onFermer={() => setPartageOuvert(false)} />}
+      {aideOuverte && <AideModal onFermer={() => setAideOuverte(false)} />}
     </header>
   )
 }

@@ -216,13 +216,6 @@ export function Toolbar({ catalogue, peutEditer }: { catalogue: Catalogue; peutE
           </button>
         </div>
       )}
-      {!outilArme && (
-        <div className="aide-pose aide-passive">
-          <p>Clic : sélectionner. Ctrl+clic ou Ctrl+glisser : sélection multiple.</p>
-          <p>Glisser le fond : déplacer la vue. Molette : zoom. Maj+glisser : rotation.</p>
-          <p>Double-clic sur une arête : ajouter un sommet. Alt+clic sur un sommet : le supprimer.</p>
-        </div>
-      )}
     </aside>
   )
 }

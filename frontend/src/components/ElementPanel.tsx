@@ -10,7 +10,6 @@ import {
   type ScenarioDetail,
 } from '../api/client'
 import {
-  useCreerElement,
   useGuildesModeles,
   useModifierElement,
   useSupprimerElement,
@@ -19,14 +18,8 @@ import {
 import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
 import { iconeDuType } from '../canvas/iconRegistry'
 import { texture as definitionTexture } from '../canvas/textures/textures'
-import {
-  commandeCreation,
-  commandeModif,
-  commandeSuppression,
-  useHistoriqueStore,
-} from '../state/historique'
+import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
-import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { TextureModal } from './TextureModal'
 
@@ -185,7 +178,6 @@ function DetailElement({
   const unites = useUIStore((s) => s.unites)
   const modifier = useModifierElement(scenario.id)
   const supprimer = useSupprimerElement(scenario.id)
-  const creer = useCreerElement(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: terrain } = useTerrain(scenario.terrain_id)
 
@@ -198,18 +190,6 @@ function DetailElement({
     enregistrer(commandeModif(label, (d) => api.modifierElement(element.id, d), avant, apres))
   }
 
-  const dupliquer = async () => {
-    // Copie indépendante et immédiate, décalée et sélectionnée.
-    const cree = await creer.mutateAsync(proprietesCopie(element, DECALAGE_COPIE, DECALAGE_COPIE))
-    setSelection([cree.id])
-    enregistrer(
-      commandeCreation(
-        'Duplication',
-        () => api.supprimerElement(cree.id),
-        () => api.restaurerElement(scenario.id, cree),
-      ),
-    )
-  }
   const queryClient = useQueryClient()
 
   const type = catalogue.types.find((t) => t.slug === element.type_catalogue)
@@ -621,12 +601,6 @@ function DetailElement({
       {peutEditer && (
         <>
           <h3>Actions</h3>
-          <button type="button" onClick={dupliquer} disabled={creer.isPending}>
-            Dupliquer
-          </button>
-          <p className="hint">
-            Ou Ctrl+C / Ctrl+V pour copier-coller la sélection (copies indépendantes).
-          </p>
           <button
             type="button"
             className="danger"
