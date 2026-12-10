@@ -171,6 +171,9 @@ export function IsoCanvas({
   const [rectangleSelection, setRectangleSelection] = useState<{ a: Point2D; b: Point2D } | null>(null)
   const [geoTemporaire, setGeoTemporaire] = useState<{ id: number; geometrie: Geometrie } | null>(null)
   const { altRef, majEnfoncee } = useTouchesModificatrices()
+  // Rotation de la vue en cours au bouton du milieu (clic molette + glisser).
+  const [rotationMolette, setRotationMolette] = useState(false)
+  const curseurRotation = majEnfoncee || rotationMolette
   // Coordonnées GPS du dernier clic (HUD) et repère « + » posé en terrain vide.
   const [coordsGps, setCoordsGps] = useState<{ lat: number; lon: number } | null>(null)
   const [marqueurMonde, setMarqueurMonde] = useState<Point2D | null>(null)
@@ -342,6 +345,15 @@ export function IsoCanvas({
     if (e.button === 2) return
     // Une interaction interrompt l'animation de caméra en cours.
     vueCamera.annulerAnimation()
+    const ecranDown = { x: e.global.x, y: e.global.y }
+    // Bouton du milieu (clic molette) : rotation de la vue, comme Maj+glisser —
+    // jamais un clic de sélection ou de pose.
+    if (e.button === 1) {
+      setMenu(null)
+      interactionRef.current = { mode: 'rotation', ecranDepart: ecranDown, cameraDepart: camera }
+      setRotationMolette(true)
+      return
+    }
     // Valide une saisie en cours dans le panneau avant de changer la sélection :
     // le blur natif du champ n'arriverait qu'après ce changement d'état (qui
     // démonte ou réinitialise le champ), et la valeur saisie serait perdue.
@@ -349,7 +361,7 @@ export function IsoCanvas({
     if (actif instanceof HTMLElement && (actif.tagName === 'INPUT' || actif.tagName === 'TEXTAREA')) {
       actif.blur()
     }
-    const ecran = { x: e.global.x, y: e.global.y }
+    const ecran = ecranDown
     const monde = ecranVersMonde(ecran, camera)
     setMenu(null)
 
@@ -499,6 +511,7 @@ export function IsoCanvas({
   const onPointerUp = async () => {
     const interaction = interactionRef.current
     interactionRef.current = null
+    setRotationMolette(false)
     if (!interaction) return
     if (interaction.mode === 'rectangle') {
       const rect = rectangleSelection
@@ -534,7 +547,8 @@ export function IsoCanvas({
   // Double-clic : sur une arête de l'élément sélectionné (en édition), insère
   // un sommet (spec 12.8) ; ailleurs, recentre le canevas sur le point (animé).
   const onPointerTap = (e: FederatedPointerEvent) => {
-    if (e.detail !== 2) return
+    // Bouton principal uniquement (le clic molette est réservé à la rotation).
+    if (e.button !== 0 || e.detail !== 2) return
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
     if (selectionPrincipale && peutEditer) {
@@ -774,7 +788,7 @@ export function IsoCanvas({
     })
     .filter((e) => e.texte)
 
-  const curseur = majEnfoncee
+  const curseur = curseurRotation
     ? undefined
     : outilArme || modeFlux
       ? 'crosshair'
@@ -785,9 +799,13 @@ export function IsoCanvas({
   return (
     <div
       ref={wrapperRef}
-      className={`canvas-wrapper${majEnfoncee ? ' rotation-vue' : ''}`}
-      style={majEnfoncee ? undefined : { cursor: curseur }}
+      className={`canvas-wrapper${curseurRotation ? ' rotation-vue' : ''}`}
+      style={curseurRotation ? undefined : { cursor: curseur }}
       onContextMenu={onContextMenu}
+      // Empêche le défilement automatique natif du clic molette (Windows/Chrome).
+      onMouseDown={(e) => {
+        if (e.button === 1) e.preventDefault()
+      }}
       onPointerLeave={() => setSurvol(null)}
     >
       <Application resizeTo={wrapperRef} background={COULEUR_FOND} antialias preserveDrawingBuffer>

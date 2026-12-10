@@ -13,7 +13,7 @@ const RUBRIQUES: Rubrique[] = [
     commandes: [
       { geste: 'Glisser le fond', effet: 'Déplacer la vue' },
       { geste: 'Molette', effet: 'Zoom avant / arrière au pointeur' },
-      { geste: 'Maj + glisser', effet: 'Faire pivoter la vue' },
+      { geste: 'Maj + glisser, ou clic molette + glisser', effet: 'Faire pivoter la vue' },
       { geste: 'Double-clic sur le fond', effet: 'Recentrer la vue sur ce point' },
       { geste: 'Z / Maj+Z', effet: 'Zoom avant / arrière' },
       { geste: 'F', effet: 'Ajuster la vue au terrain entier' },

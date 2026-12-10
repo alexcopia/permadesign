@@ -54,7 +54,7 @@ cd ../frontend && npm run generate:types
 
 ## Fonctionnalités
 
-**Canvas** — pan (glisser), zoom (molette), rotation (Maj+glisser), 4 paliers de
+**Canvas** — pan (glisser), zoom (molette), rotation (Maj+glisser ou clic molette+glisser), 4 paliers de
 niveau de détail au zoom (paliers éloignés en lecture seule), accrochage à la
 grille et aux contours de zones (Alt pour déroger), sélection multiple
 (Ctrl+clic, Ctrl+glisser), mesure temps réel (surface/longueur), édition par
