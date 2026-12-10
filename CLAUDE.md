@@ -44,7 +44,7 @@ modification backend, il faut le redémarrer pour la prendre en compte.
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 45 tests
+npx vitest run        # 53 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
@@ -118,9 +118,20 @@ cd frontend && npm run generate:types                       # → src/types/api.
   est visible (paliers 1-3)** ; lecture seule au palier 4. Les lignes/courbes
   (géométrie `ligne`) ne sont **pas** réduites en points tant qu'elles sont
   visibles ; les autres éléments non-zone le sont au palier ≥ 3.
-- `IsoCanvas.tsx` est le gros composant : rendu Pixi, interactions (pan/zoom/
-  rotation, tracé, sélection), HUD (boussole cliquable « nord en haut » animée,
-  menu « Vue », échelle), fiche d'info au survol.
+- `IsoCanvas.tsx` : préparation des données, rendu Pixi (couches) et
+  interactions pointeur (pan/rotation, sélection, poignées, déplacement). Le
+  reste est découpé :
+  - `useCameraCanvas.ts` : cadrages, vue plan, zoom, animations (boussole,
+    recentrage double-clic), demandes de centrage du store ;
+  - `useActionsCanvas.ts` : toutes les mutations **historisées** (création,
+    suppression, collage, géométrie, annotations, perspectives) ;
+  - `usePose.ts` + `poseGeometrie.ts` (pur) : pose d'éléments outil armé ;
+  - `useRaccourcisClavier.ts` : raccourcis (via ref à jour, écoute posée une
+    fois) et touches modificatrices (Alt/Maj) ;
+  - `couchesDessin.ts` (pur) : sol/grille, poignées, aperçu, rectangle, repère ;
+  - `emprise.ts` (pur) : emprise du terrain ; `captureImage.ts` : export PNG ;
+  - `HudCanvas.tsx` (boutons de vue, bandeaux), `FicheSurvol.tsx`,
+    `MenuContextuelCanvas.tsx` (branche `MenuElement` sur les actions).
 - Zones permacoles : `attributs.numero_zone` ; échelle de couleurs par nature
   (`iconRegistry.ts`). Un élément peut relever de plusieurs perspectives.
 

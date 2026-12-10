@@ -1,0 +1,82 @@
+import type { ScenarioDetail } from '../api/client'
+import { useUIStore } from '../state/uiStore'
+import { MenuElement } from './MenuElement'
+import type { Point2D } from './projection'
+import type { ActionsCanvas } from './useActionsCanvas'
+
+// Cible du menu contextuel (clic droit dans l'emprise), positionné dans le
+// wrapper du canvas. elementId/fluxId null = clic sur terrain vide (coller).
+export interface CibleMenu {
+  x: number
+  y: number
+  monde: Point2D
+  elementId: number | null
+  fluxId: number | null
+}
+
+// Relie le menu contextuel aux actions historisées du canvas.
+export function MenuContextuelCanvas({
+  menu,
+  scenario,
+  actions,
+  onFermer,
+}: {
+  menu: CibleMenu
+  scenario: ScenarioDetail
+  actions: ActionsCanvas
+  onFermer: () => void
+}) {
+  const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
+  const { elementId, fluxId } = menu
+  const element = elementId != null ? scenario.elements.find((e) => e.id === elementId) : undefined
+  // Annotations de l'élément visé (bascule affichage).
+  const annotations =
+    elementId != null ? scenario.annotations.filter((a) => a.element_id === elementId) : []
+  const typeGeo = element?.geometrie.type
+  // Action réservée à un clic sur un élément.
+  const surElement = (action: (id: number) => void) => () => {
+    if (elementId != null) action(elementId)
+  }
+
+  return (
+    <MenuElement
+      x={menu.x}
+      y={menu.y}
+      elementId={elementId}
+      fluxId={fluxId}
+      perspectives={scenario.perspectives}
+      pressePapierVide={pressePapierVide}
+      onCopier={() => {
+        if (element) useUIStore.getState().copier([element])
+      }}
+      onColler={() => actions.collerA(menu.monde)}
+      onAnnoter={surElement(actions.annoter)}
+      onTexture={surElement((id) => {
+        const store = useUIStore.getState()
+        store.setSelection([id])
+        store.setPanneau('element')
+        store.setDemandeTexture(true)
+      })}
+      estSurface={typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse'}
+      aAnnotation={annotations.length > 0}
+      annotationAffichee={annotations.some((a) => a.visible)}
+      onBasculerAnnotation={() => actions.basculerAnnotations(annotations)}
+      onAjouter={(perspectiveId) => {
+        if (elementId != null) actions.ajouterAPerspective(perspectiveId, elementId)
+      }}
+      onRetirer={(perspectiveId) => {
+        if (elementId != null) actions.retirerDePerspective(perspectiveId, elementId)
+      }}
+      onSupprimer={surElement((id) => {
+        actions.supprimer([id])
+        useUIStore.getState().setSelection([])
+      })}
+      onSupprimerFlux={() => {
+        if (fluxId == null) return
+        actions.supprimerUnFlux(fluxId)
+        useUIStore.getState().setSelectionFlux(null)
+      }}
+      onFermer={onFermer}
+    />
+  )
+}
