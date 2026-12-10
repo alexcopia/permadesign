@@ -49,7 +49,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 90 tests
+.venv/bin/python -m pytest -q     # 94 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -64,9 +64,17 @@ cd frontend && npm run generate:types                       # → src/types/api.
 
 ## Gotchas importants
 
-- **Reset de base pour un changement de schéma** : `create_all` ne fait **pas**
-  d'`ALTER`. Une nouvelle colonne/table nécessite de supprimer
-  `backend/permadesign.db` puis de relancer le backend (reseed automatique).
+- **Changement de schéma → migration Alembic** (plus de `create_all` au
+  démarrage : `app/migrations.py` fait `upgrade head`, et marque au schéma
+  initial une base créée avant Alembic). Après modification de `models.py` :
+  `cd backend && .venv/bin/alembic revision --autogenerate -m "<message>"`,
+  relire le fichier généré dans `migrations/versions/`, puis redémarrer le
+  backend. `tests/test_infra.py` échoue si une migration manque. (Les tests
+  gardent `create_all` sur SQLite en mémoire.)
+- **Secret JWT** : `PERMADESIGN_ENV=production` exige `PERMADESIGN_SECRET`
+  (≥ 32 caractères, ≠ défaut de dev), sinon le backend refuse de démarrer.
+- **CI** (`.github/workflows/ci.yml`) : pytest, fraîcheur de `openapi.json` et
+  `api.d.ts`, vitest, build, lint.
 - **Points de contrôle** = snapshots JSON canoniques committés dans le dépôt git
   séparé `backend/snapshots/`. `creer_point_de_controle` renvoie `cree=false` +
   message si l'état est inchangé (aucun nouveau commit). Base de comparaison de

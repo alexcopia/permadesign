@@ -1,8 +1,35 @@
+import logging
 import os
+from collections.abc import Mapping
 
-# Secret de signature JWT. Défaut de développement ; à surcharger par l'env en
-# production (et remplacé par OIDC à terme).
-SECRET_KEY = os.environ.get("PERMADESIGN_SECRET", "dev-secret-permadesign-change-me")
+# Environnement d'exécution : « dev » (défaut) ou « production ».
+ENVIRONNEMENT = os.environ.get("PERMADESIGN_ENV", "dev")
+
+# Secret de signature JWT (remplacé par OIDC à terme). Obligatoire en
+# production : un défaut connu permettrait de forger des jetons. En dev, on
+# tolère un secret par défaut avec un avertissement.
+SECRET_DEV = "dev-secret-permadesign-change-me"
+LONGUEUR_MIN_SECRET = 32
+
+
+def charger_secret(env: Mapping[str, str] = os.environ) -> str:
+    secret = env.get("PERMADESIGN_SECRET")
+    if env.get("PERMADESIGN_ENV", "dev") == "production":
+        if not secret or secret == SECRET_DEV or len(secret) < LONGUEUR_MIN_SECRET:
+            raise RuntimeError(
+                "PERMADESIGN_SECRET doit être défini en production "
+                f"(au moins {LONGUEUR_MIN_SECRET} caractères, différent du défaut de dev)."
+            )
+        return secret
+    if not secret:
+        logging.getLogger(__name__).warning(
+            "PERMADESIGN_SECRET absent : secret de développement utilisé."
+        )
+        return SECRET_DEV
+    return secret
+
+
+SECRET_KEY = charger_secret()
 JWT_ALGO = "HS256"
 TOKEN_TTL_JOURS = 7
 
