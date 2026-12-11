@@ -223,6 +223,8 @@ export function IsoCanvas({
     creer: actions.creer,
   })
 
+  // Projection monde → écran de la caméra courante (tests de clic en pixels).
+  const projeter = (p: Point2D) => mondeVersEcran(p, camera)
   const palier = palierPourZoom(camera.zoom)
   // Pas de la grille visible, en cellules par rectangle dessiné (0 = pas de
   // grille au palier le plus éloigné). Partagé par le rendu et l'échelle.
@@ -285,8 +287,8 @@ export function IsoCanvas({
 
   // Élément (hors zones d'abord, puis zones) sous le pointeur.
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D) =>
-    elementSousCurseur(elementsTries, monde, ecran, camera) ??
-    elementSousCurseur(zonesTriees, monde, ecran, camera)
+    elementSousCurseur(elementsTries, monde, ecran, projeter) ??
+    elementSousCurseur(zonesTriees, monde, ecran, projeter)
 
   // --- Clavier ------------------------------------------------------------
 
@@ -399,7 +401,7 @@ export function IsoCanvas({
     // 1. Poignées d'édition de la sélection courante (Alt+clic = suppression de sommet).
     if (selectionPrincipale && peutEditer) {
       const geometrie = geometrieAffichee(selectionPrincipale).geometrie
-      const poignee = poigneeSousCurseur(geometrie, ecran, camera)
+      const poignee = poigneeSousCurseur(geometrie, ecran, projeter)
       if (poignee) {
         if (e.altKey && poignee.type === 'sommet') {
           const nouvelle = supprimerSommet(geometrie, poignee.index)
@@ -427,13 +429,13 @@ export function IsoCanvas({
       return
     }
 
-    const cible = elementSousCurseur(elementsTries, monde, ecran, camera)
+    const cible = elementSousCurseur(elementsTries, monde, ecran, projeter)
     if (cible) {
       selectionnerCible(cible.id, geometrieAffichee(elementsParId.get(cible.id)!).geometrie, monde, ctrl)
       return
     }
 
-    const zoneTouchee = elementSousCurseur(zonesTriees, monde, ecran, camera)
+    const zoneTouchee = elementSousCurseur(zonesTriees, monde, ecran, projeter)
     if (zoneTouchee) {
       selectionnerCible(zoneTouchee.id, zoneTouchee.geometrie, monde, ctrl)
       return
@@ -553,7 +555,7 @@ export function IsoCanvas({
     const monde = ecranVersMonde(ecran, camera)
     if (selectionPrincipale && peutEditer) {
       const geometrie = selectionPrincipale.geometrie
-      const arete = areteSousCurseur(geometrie, ecran, camera)
+      const arete = areteSousCurseur(geometrie, ecran, projeter)
       if (arete !== null) {
         const apres = ajouterSommet(geometrie, arete, monde)
         actions.modifierGeometrie(selectionPrincipale.id, geometrie, apres, 'Ajout de sommet')

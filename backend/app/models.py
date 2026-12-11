@@ -7,6 +7,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
 )
@@ -60,6 +61,40 @@ class Terrain(Base):
     elements: Mapped[list["Element"]] = relationship(
         back_populates="terrain", cascade="all, delete-orphan"
     )
+    # Modèle numérique de terrain importé (relief réel), un au plus par terrain.
+    mnt: Mapped["MntTerrain | None"] = relationship(
+        back_populates="terrain", cascade="all, delete-orphan", uselist=False
+    )
+
+
+class MntTerrain(Base):
+    """Modèle numérique de terrain (altitudes du sol nu) d'un Terrain.
+
+    Grille régulière dans le repère **local** du terrain (mètres est/nord depuis
+    l'ancrage, voir services/reperes.py) : indépendante de la taille de cellule et
+    de la rotation de la grille de conception. Le nœud (i, j) est situé à
+    est = origine_est_m + j·pas_m, nord = origine_nord_m − i·pas_m (ligne 0 au
+    nord). `altitudes` : float32 little-endian, nb_lignes × nb_colonnes, en mètres.
+    """
+
+    __tablename__ = "mnt_terrains"
+
+    terrain_id: Mapped[int] = mapped_column(
+        ForeignKey("terrains.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Jeu de données : lidar_hd | rge_alti | mixte (LiDAR complété) | mock.
+    source: Mapped[str] = mapped_column(String)
+    pas_m: Mapped[float] = mapped_column(Float)
+    origine_est_m: Mapped[float] = mapped_column(Float)
+    origine_nord_m: Mapped[float] = mapped_column(Float)
+    nb_colonnes: Mapped[int] = mapped_column(Integer)
+    nb_lignes: Mapped[int] = mapped_column(Integer)
+    altitudes: Mapped[bytes] = mapped_column(LargeBinary)
+    alt_min: Mapped[float] = mapped_column(Float)
+    alt_max: Mapped[float] = mapped_column(Float)
+    importe_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    terrain: Mapped["Terrain"] = relationship(back_populates="mnt")
 
 
 class Scenario(Base):

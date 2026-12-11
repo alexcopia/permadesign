@@ -127,6 +127,25 @@ export function useTerrain(terrainId: number) {
   })
 }
 
+// Relief réel (MNT) du terrain ; null tant qu'il n'est pas importé.
+export function useRelief(terrainId: number) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'relief'],
+    queryFn: () => api.obtenirRelief(terrainId),
+    enabled: terrainId > 0,
+    staleTime: Infinity,
+  })
+}
+
+// Importe (ou réimporte) le relief réel depuis l'IGN.
+export function useImporterRelief(terrainId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.importerRelief(terrainId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['terrains', terrainId, 'relief'] }),
+  })
+}
+
 export function useCatalogue() {
   return useQuery({ queryKey: ['catalogue'], queryFn: api.obtenirCatalogue, staleTime: Infinity })
 }

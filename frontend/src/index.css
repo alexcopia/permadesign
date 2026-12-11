@@ -826,6 +826,11 @@ h3 {
   pointer-events: none;
 }
 
+/* Bandeau portant une action (ex. import du relief en 3D) : cliquable. */
+.canvas-bandeau.interactif {
+  pointer-events: auto;
+}
+
 .canvas-bandeau.flux {
   top: 2.6rem;
   border-color: #3d6b99;
@@ -2002,4 +2007,17 @@ input:disabled {
   color: var(--encre-douce);
   cursor: not-allowed;
   opacity: 0.75;
+}
+
+/* Carte 3D (branche carte-3d) : légende du relief en bas à gauche. */
+.carte3d-legende {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.55rem;
+  background: rgba(253, 251, 245, 0.88);
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  color: #5a554a;
 }

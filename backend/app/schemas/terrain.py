@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -39,3 +41,21 @@ class TerrainOut(BaseModel):
     rotation_deg: float
     contour: list[tuple[float, float]] | None
     owner_id: int | None
+
+
+class MntOut(BaseModel):
+    """Métadonnées du MNT d'un terrain ; les altitudes (float32 LE, ligne 0 au
+    nord) se lisent à part, en binaire (GET /terrains/{id}/mnt/altitudes)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    terrain_id: int
+    source: str
+    pas_m: float
+    origine_est_m: float
+    origine_nord_m: float
+    nb_colonnes: int
+    nb_lignes: int
+    alt_min: float
+    alt_max: float
+    importe_le: datetime

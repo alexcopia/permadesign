@@ -168,3 +168,47 @@ export function contourPolygoneArrondi(
   }
   return resultat
 }
+
+// Contour d'une ellipse (rotation en radians), en coordonnées monde.
+export function contourEllipse(
+  centre: Point2D,
+  rayonX: number,
+  rayonY: number,
+  rotation: number,
+  segments = 40,
+): Point2D[] {
+  const cos = Math.cos(rotation)
+  const sin = Math.sin(rotation)
+  const points: Point2D[] = []
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2
+    const lx = Math.cos(angle) * rayonX
+    const ly = Math.sin(angle) * rayonY
+    points.push({ x: centre.x + lx * cos - ly * sin, y: centre.y + lx * sin + ly * cos })
+  }
+  return points
+}
+
+// Contour effectivement dessiné d'une géométrie, en coordonnées monde : un
+// point, le pourtour échantillonné d'un cercle/ellipse, le polygone avec ses
+// angles arrondis, ou la ligne (courbe échantillonnée). Base de tout rendu
+// (projection iso, drapage 3D).
+export function contourMonde(geometrie: Geometrie): Point2D[] {
+  switch (geometrie.type) {
+    case 'point':
+      return [{ x: geometrie.x, y: geometrie.y }]
+    case 'cercle':
+      return contourEllipse({ x: geometrie.centre_x, y: geometrie.centre_y }, geometrie.rayon, geometrie.rayon, 0)
+    case 'ellipse':
+      return contourEllipse(
+        { x: geometrie.centre_x, y: geometrie.centre_y },
+        geometrie.rayon_x,
+        geometrie.rayon_y,
+        geometrie.rotation ?? 0,
+      )
+    case 'polygone':
+      return contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0)
+    case 'ligne':
+      return pointsAffichage(geometrie).map(([x, y]) => ({ x, y }))
+  }
+}

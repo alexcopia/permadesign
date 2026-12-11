@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { api, type FluxCreate } from '../api/client'
@@ -17,6 +17,9 @@ import { ScenarioHeader } from './ScenarioHeader'
 import { SignalementsPanel } from './SignalementsPanel'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
 import { Toolbar } from './Toolbar'
+
+// Carte 3D (Three.js) chargée à la demande : pas de coût pour la carte 2D.
+const Carte3D = lazy(() => import('../carte3d/Carte3D').then((m) => ({ default: m.Carte3D })))
 
 const ONGLETS: { cle: PanneauLateral; libelle: string }[] = [
   { cle: 'element', libelle: 'Élément' },
@@ -61,6 +64,7 @@ export function ScenarioPage() {
   const camera = useUIStore((s) => s.camera)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const panneauxMasques = useUIStore((s) => s.panneauxMasques)
+  const moteur3D = useUIStore((s) => s.moteur3D)
   const edition = useVerrouEdition(scenario)
 
   const [parametresOuverts, setParametresOuverts] = useState(false)
@@ -88,9 +92,11 @@ export function ScenarioPage() {
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
   // Édition possible uniquement en mode design (droits + verrou), à l'esquisse
-  // et à un palier de zoom éditable.
+  // et à un palier de zoom éditable. Carte 3D : lecture seule jusqu'au jalon J4.
   const peutEditer =
-    edition.enDesign && editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
+    !moteur3D &&
+    edition.enDesign &&
+    editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
 
   return (
     <div className="scenario-layout">
@@ -114,13 +120,19 @@ export function ScenarioPage() {
         {edition.enDesign && !panneauxMasques && (
           <Toolbar catalogue={catalogue} peutEditer={peutEditer} />
         )}
-        <IsoCanvas
-          scenario={scenario}
-          catalogue={catalogue}
-          signalements={signalements ?? []}
-          onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
-          editable={edition.enDesign}
-        />
+        {moteur3D ? (
+          <Suspense fallback={<div className="canvas-wrapper" />}>
+            <Carte3D scenario={scenario} catalogue={catalogue} />
+          </Suspense>
+        ) : (
+          <IsoCanvas
+            scenario={scenario}
+            catalogue={catalogue}
+            signalements={signalements ?? []}
+            onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
+            editable={edition.enDesign}
+          />
+        )}
         {!panneauxMasques && (
         <aside className="panneau-lateral">
           <nav className="onglets">

@@ -1,7 +1,7 @@
 import { type Graphics, Matrix } from 'pixi.js'
 
 import type { Geometrie } from '../api/client'
-import { contourPolygoneArrondi, pointReference, pointsAffichage } from './geometrieUtils'
+import { contourEllipse, contourMonde, pointReference, pointsAffichage } from './geometrieUtils'
 import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
 import {
@@ -30,18 +30,7 @@ export function projeterEllipse(
   camera: Camera,
   segments = 40,
 ): Point2D[] {
-  const cos = Math.cos(rotation)
-  const sin = Math.sin(rotation)
-  const points: Point2D[] = []
-  for (let i = 0; i < segments; i++) {
-    const angle = (i / segments) * Math.PI * 2
-    const lx = Math.cos(angle) * rayonX
-    const ly = Math.sin(angle) * rayonY
-    points.push(
-      mondeVersEcran({ x: centre.x + lx * cos - ly * sin, y: centre.y + lx * sin + ly * cos }, camera),
-    )
-  }
-  return points
+  return contourEllipse(centre, rayonX, rayonY, rotation, segments).map((p) => mondeVersEcran(p, camera))
 }
 
 export function projeterCercle(centre: Point2D, rayon: number, camera: Camera, segments = 40) {
@@ -74,27 +63,7 @@ export function tracerPolylignePointillee(g: Graphics, points: Point2D[], dash =
 }
 
 export function contourEcran(geometrie: Geometrie, camera: Camera): Point2D[] {
-  switch (geometrie.type) {
-    case 'point': {
-      return [mondeVersEcran({ x: geometrie.x, y: geometrie.y }, camera)]
-    }
-    case 'cercle':
-      return projeterCercle({ x: geometrie.centre_x, y: geometrie.centre_y }, geometrie.rayon, camera)
-    case 'ellipse':
-      return projeterEllipse(
-        { x: geometrie.centre_x, y: geometrie.centre_y },
-        geometrie.rayon_x,
-        geometrie.rayon_y,
-        geometrie.rotation ?? 0,
-        camera,
-      )
-    case 'polygone':
-      return contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0).map((p) =>
-        mondeVersEcran(p, camera),
-      )
-    case 'ligne':
-      return pointsAffichage(geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
-  }
+  return contourMonde(geometrie).map((p) => mondeVersEcran(p, camera))
 }
 
 export interface OptionsDessin {

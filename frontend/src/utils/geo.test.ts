@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Terrain } from '../api/client'
-import { formatterGps, grilleVersGps } from './geo'
+import { formatterGps, grilleVersGps, grilleVersLocal, localVersGrille } from './geo'
 
 const TERRAIN: Terrain = {
   id: 1,
@@ -38,5 +38,18 @@ describe('grille -> GPS (spec 3.2)', () => {
 
   it('formate en décimal signé à 5 décimales', () => {
     expect(formatterGps({ lat: 47.686601, lon: -0.87243 })).toBe('47.68660, -0.87243')
+  })
+
+  it('rotation : convention de la boussole (nord de grille = (sin t, −cos t))', () => {
+    const l = grilleVersLocal({ x: 1, y: 0 }, { taille_cellule_m: 1, rotation_deg: 90 })
+    expect(l.est).toBeCloseTo(0, 12)
+    expect(l.nord).toBeCloseTo(1, 12)
+  })
+
+  it.each([0, 30, -75, 180])('aller-retour grille ↔ local (rotation %s°)', (rotation_deg) => {
+    const repere = { taille_cellule_m: 0.4, rotation_deg }
+    const p = localVersGrille(grilleVersLocal({ x: 12.3, y: -4.5 }, repere), repere)
+    expect(p.x).toBeCloseTo(12.3, 9)
+    expect(p.y).toBeCloseTo(-4.5, 9)
   })
 })

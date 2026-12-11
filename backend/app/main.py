@@ -24,6 +24,7 @@ from .db import SessionLocal, engine
 from .dependencies import get_current_user
 from .migrations import appliquer_migrations
 from .seed import seed_si_vide
+from .ports.altimetrie import AltimetrieErreur
 from .services.erreurs import IntrouvableError, ValidationMetierError
 from .services.snapshots import initialiser_depot
 
@@ -50,6 +51,12 @@ app.add_middleware(
 @app.exception_handler(IntrouvableError)
 async def introuvable_handler(request: Request, exc: IntrouvableError):
     return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(AltimetrieErreur)
+async def altimetrie_handler(request: Request, exc: AltimetrieErreur):
+    # Fournisseur externe indisponible / sans donnée : passerelle en erreur.
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.exception_handler(ValidationMetierError)

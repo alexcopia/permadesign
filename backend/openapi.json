@@ -372,6 +372,181 @@
         }
       }
     },
+    "/terrains/{terrain_id}/mnt": {
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Importer Mnt",
+        "description": "Importe (ou réimporte) le relief réel du terrain (LiDAR HD / RGE ALTI).",
+        "operationId": "importer_mnt_terrains__terrain_id__mnt_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MntOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Obtenir Mnt",
+        "operationId": "obtenir_mnt_terrains__terrain_id__mnt_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MntOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Supprimer Mnt",
+        "operationId": "supprimer_mnt_terrains__terrain_id__mnt_delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/mnt/altitudes": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Altitudes Mnt",
+        "description": "Altitudes brutes : float32 little-endian, nb_lignes × nb_colonnes (ligne 0\nau nord). Métadonnées : GET /terrains/{id}/mnt.",
+        "operationId": "altitudes_mnt_terrains__terrain_id__mnt_altitudes_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/scenarios": {
       "post": {
         "tags": [
@@ -5464,6 +5639,66 @@
           "mot_de_passe"
         ],
         "title": "LoginRequest"
+      },
+      "MntOut": {
+        "properties": {
+          "terrain_id": {
+            "type": "integer",
+            "title": "Terrain Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "pas_m": {
+            "type": "number",
+            "title": "Pas M"
+          },
+          "origine_est_m": {
+            "type": "number",
+            "title": "Origine Est M"
+          },
+          "origine_nord_m": {
+            "type": "number",
+            "title": "Origine Nord M"
+          },
+          "nb_colonnes": {
+            "type": "integer",
+            "title": "Nb Colonnes"
+          },
+          "nb_lignes": {
+            "type": "integer",
+            "title": "Nb Lignes"
+          },
+          "alt_min": {
+            "type": "number",
+            "title": "Alt Min"
+          },
+          "alt_max": {
+            "type": "number",
+            "title": "Alt Max"
+          },
+          "importe_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Importe Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terrain_id",
+          "source",
+          "pas_m",
+          "origine_est_m",
+          "origine_nord_m",
+          "nb_colonnes",
+          "nb_lignes",
+          "alt_min",
+          "alt_max",
+          "importe_le"
+        ],
+        "title": "MntOut",
+        "description": "Métadonnées du MNT d'un terrain ; les altitudes (float32 LE, ligne 0 au\nnord) se lisent à part, en binaire (GET /terrains/{id}/mnt/altitudes)."
       },
       "MotDePasseUpdate": {
         "properties": {

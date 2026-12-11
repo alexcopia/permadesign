@@ -109,6 +109,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/{terrain_id}/mnt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtenir Mnt */
+        get: operations["obtenir_mnt_terrains__terrain_id__mnt_get"];
+        put?: never;
+        /**
+         * Importer Mnt
+         * @description Importe (ou réimporte) le relief réel du terrain (LiDAR HD / RGE ALTI).
+         */
+        post: operations["importer_mnt_terrains__terrain_id__mnt_post"];
+        /** Supprimer Mnt */
+        delete: operations["supprimer_mnt_terrains__terrain_id__mnt_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/mnt/altitudes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Altitudes Mnt
+         * @description Altitudes brutes : float32 little-endian, nb_lignes × nb_colonnes (ligne 0
+         *     au nord). Métadonnées : GET /terrains/{id}/mnt.
+         */
+        get: operations["altitudes_mnt_terrains__terrain_id__mnt_altitudes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}/scenarios": {
         parameters: {
             query?: never;
@@ -1557,6 +1600,36 @@ export interface components {
             /** Mot De Passe */
             mot_de_passe: string;
         };
+        /**
+         * MntOut
+         * @description Métadonnées du MNT d'un terrain ; les altitudes (float32 LE, ligne 0 au
+         *     nord) se lisent à part, en binaire (GET /terrains/{id}/mnt/altitudes).
+         */
+        MntOut: {
+            /** Terrain Id */
+            terrain_id: number;
+            /** Source */
+            source: string;
+            /** Pas M */
+            pas_m: number;
+            /** Origine Est M */
+            origine_est_m: number;
+            /** Origine Nord M */
+            origine_nord_m: number;
+            /** Nb Colonnes */
+            nb_colonnes: number;
+            /** Nb Lignes */
+            nb_lignes: number;
+            /** Alt Min */
+            alt_min: number;
+            /** Alt Max */
+            alt_max: number;
+            /**
+             * Importe Le
+             * Format: date-time
+             */
+            importe_le: string;
+        };
         /** MotDePasseUpdate */
         MotDePasseUpdate: {
             /** Ancien */
@@ -2312,6 +2385,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerrainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_mnt_terrains__terrain_id__mnt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MntOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importer_mnt_terrains__terrain_id__mnt_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MntOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_mnt_terrains__terrain_id__mnt_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    altitudes_mnt_terrains__terrain_id__mnt_altitudes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

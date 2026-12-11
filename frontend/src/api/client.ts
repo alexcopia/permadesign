@@ -43,6 +43,23 @@ export type Ecart = components['schemas']['EcartOut']
 export type ExportErp = components['schemas']['ExportErpOut']
 export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
+export type Mnt = components['schemas']['MntOut']
+
+// Relief réel d'un terrain : métadonnées + altitudes (m), ligne 0 au nord,
+// nb_lignes × nb_colonnes, dans le repère local du terrain (voir utils/geo.ts).
+export interface ReliefTerrain {
+  mnt: Mnt
+  altitudes: Float32Array
+}
+
+// Erreur d'API portant le statut HTTP (ex. 404 = ressource absente).
+export class ErreurApi extends Error {
+  readonly statut: number
+  constructor(message: string, statut: number) {
+    super(message)
+    this.statut = statut
+  }
+}
 
 export interface RapportConfig {
   entete: string
@@ -64,7 +81,8 @@ function entetesAuth(supplementaires?: HeadersInit): HeadersInit {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+// Appel authentifié ; lève ErreurApi si la réponse n'est pas OK.
+async function envoyer(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`${BASE}${path}`, {
     ...init,
     headers: entetesAuth(init?.headers),
@@ -79,12 +97,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     const corps = await response.json().catch(() => null)
     const detail = corps?.detail
-    throw new Error(
+    throw new ErreurApi(
       typeof detail === 'string' ? detail : (JSON.stringify(detail) ?? `Erreur API ${response.status}`),
+      response.status,
     )
   }
+  return response
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await envoyer(path, init)
   if (response.status === 204) return undefined as T
   return response.json()
+}
+
+// Relief du terrain, ou null s'il n'a pas encore été importé (404).
+async function obtenirRelief(terrainId: number): Promise<ReliefTerrain | null> {
+  try {
+    const [mnt, binaire] = await Promise.all([
+      request<Mnt>(`/terrains/${terrainId}/mnt`),
+      envoyer(`/terrains/${terrainId}/mnt/altitudes`).then((r) => r.arrayBuffer()),
+    ])
+    // Float32 little-endian côté serveur : ordre natif de toutes les plateformes
+    // navigateur courantes (x86, ARM).
+    return { mnt, altitudes: new Float32Array(binaire) }
+  } catch (e) {
+    if (e instanceof ErreurApi && e.statut === 404) return null
+    throw e
+  }
 }
 
 const post = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corps) })
@@ -120,6 +160,8 @@ export const api = {
   listerTerrains: () => request<Terrain[]>('/terrains'),
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
+  obtenirRelief,
+  importerRelief: (terrainId: number) => request<Mnt>(`/terrains/${terrainId}/mnt`, { method: 'POST' }),
   modifierTerrain: (terrainId: number, data: TerrainUpdate) =>
     request<Terrain>(`/terrains/${terrainId}`, put(data)),
 

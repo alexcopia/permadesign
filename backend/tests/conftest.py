@@ -1,3 +1,8 @@
+import os
+
+# Jamais d'appel réseau au fournisseur d'altimétrie IGN dans les tests.
+os.environ["PERMADESIGN_ALTIMETRIE"] = "mock"
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

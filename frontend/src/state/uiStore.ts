@@ -16,6 +16,13 @@ export type PanneauLateral = 'element' | 'calques' | 'signalements' | 'tableau_b
 interface UIState {
   camera: Camera
   setCamera: (camera: Camera) => void
+  // Branche carte-3d : moteur de rendu (Pixi isométrique ou Three.js avec
+  // relief réel), basculable pendant la transition ; mémorisé localement.
+  moteur3D: boolean
+  basculerMoteur3D: () => void
+  // Exagération verticale du relief en 3D (1 = réel).
+  exagerationRelief: number
+  setExagerationRelief: (facteur: number) => void
   resetCamera: () => void
 
   outilArme: OutilArme | null
@@ -100,6 +107,14 @@ const unitesInitiales = (): SystemeUnites =>
 export const useUIStore = create<UIState>((set) => ({
   camera: CAMERA_INITIALE,
   setCamera: (camera) => set({ camera }),
+  moteur3D: typeof localStorage !== 'undefined' && localStorage.getItem('permadesign.moteur3d') === '1',
+  basculerMoteur3D: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.moteur3d', s.moteur3D ? '0' : '1')
+      return { moteur3D: !s.moteur3D }
+    }),
+  exagerationRelief: 1,
+  setExagerationRelief: (facteur) => set({ exagerationRelief: facteur }),
   resetCamera: () => set({ camera: CAMERA_INITIALE }),
 
   outilArme: null,

@@ -1,14 +1,12 @@
-import math
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Terrain
 from ..schemas.terrain import TerrainCreate, TerrainUpdate
 from .erreurs import IntrouvableError
+from .reperes import gps_vers_local, grille_vers_local, local_vers_gps, local_vers_grille
 
 TAILLE_CELLULE_DEFAUT = 0.4
-M_PAR_DEG_LAT = 110540.0  # mètres par degré de latitude (approx.)
 
 
 def gps_vers_grille(
@@ -16,33 +14,31 @@ def gps_vers_grille(
 ) -> tuple[float, float, list[list[float]]]:
     """Convertit un polygone GPS en contour de grille (spec 3.2).
 
-    Projection locale équirectangulaire autour du centroïde (ancrage) : est ->
-    +x, nord -> -y. Le contour est ainsi centré sur l'ancrage (grille (0,0)).
+    L'ancrage est la moyenne des sommets ; la grille d'un terrain neuf n'est pas
+    tournée (est -> +x, nord -> -y), voir services/reperes.py.
     Retourne (ancrage_lat, ancrage_lon, contour en cellules de grille).
     """
-    lats = [p[0] for p in contour_gps]
-    lons = [p[1] for p in contour_gps]
-    lat0 = sum(lats) / len(lats)
-    lon0 = sum(lons) / len(lons)
-    m_par_deg_lon = 111320.0 * math.cos(math.radians(lat0))
+    lat0 = sum(p[0] for p in contour_gps) / len(contour_gps)
+    lon0 = sum(p[1] for p in contour_gps) / len(contour_gps)
     contour = []
     for lat, lon in contour_gps:
-        est_m = (lon - lon0) * m_par_deg_lon
-        nord_m = (lat - lat0) * M_PAR_DEG_LAT
-        contour.append([round(est_m / taille_cellule_m, 2), round(-nord_m / taille_cellule_m, 2)])
+        x, y = local_vers_grille(*gps_vers_local(lat, lon, lat0, lon0), taille_cellule_m)
+        contour.append([round(x, 2), round(y, 2)])
     return lat0, lon0, contour
 
 
 def gps_point_vers_grille(lat: float, lon: float, terrain: Terrain) -> list[float]:
-    """Inverse de gps_vers_grille pour un point : GPS -> coordonnées de grille du
-    terrain (autour de son ancrage). Utilisé à l'import d'éléments par GPS."""
-    m_par_deg_lon = 111320.0 * math.cos(math.radians(terrain.ancrage_lat))
-    est_m = (lon - terrain.ancrage_lon) * m_par_deg_lon
-    nord_m = (lat - terrain.ancrage_lat) * M_PAR_DEG_LAT
-    return [
-        round(est_m / terrain.taille_cellule_m, 2),
-        round(-nord_m / terrain.taille_cellule_m, 2),
-    ]
+    """GPS -> coordonnées de grille du terrain (rotation comprise). Utilisé à
+    l'import d'éléments par GPS."""
+    est, nord = gps_vers_local(lat, lon, terrain.ancrage_lat, terrain.ancrage_lon)
+    x, y = local_vers_grille(est, nord, terrain.taille_cellule_m, terrain.rotation_deg)
+    return [round(x, 2), round(y, 2)]
+
+
+def grille_vers_gps(x: float, y: float, terrain: Terrain) -> tuple[float, float]:
+    """Coordonnées de grille -> (lat, lon), rotation comprise."""
+    est, nord = grille_vers_local(x, y, terrain.taille_cellule_m, terrain.rotation_deg)
+    return local_vers_gps(est, nord, terrain.ancrage_lat, terrain.ancrage_lon)
 
 
 def creer_terrain(session: Session, data: TerrainCreate, owner_id: int | None = None) -> Terrain:

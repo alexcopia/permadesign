@@ -1,23 +1,37 @@
-from fastapi import APIRouter, Depends, HTTPException
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..dependencies import get_current_user
-from ..models import User
-from ..schemas.terrain import TerrainCreate, TerrainOut, TerrainUpdate
+from ..dependencies import get_altimetrie_port, get_current_user
+from ..models import Terrain, User
+from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
+from ..schemas.terrain import MntOut, TerrainCreate, TerrainOut, TerrainUpdate
+from ..services import mnt as service_mnt
 from ..services import permissions
 from ..services import terrains as service
+
+journal = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/terrains", tags=["terrains"])
 
 
 @router.post("", response_model=TerrainOut, status_code=201)
-def creer_terrain(
+async def creer_terrain(
     data: TerrainCreate,
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
+    altimetrie: AltimetriePort = Depends(get_altimetrie_port),
 ):
-    return service.creer_terrain(session, data, owner_id=user.id)
+    terrain = service.creer_terrain(session, data, owner_id=user.id)
+    # Relief réel importé d'office, sans bloquer la création si le fournisseur
+    # est indisponible (réimport possible ensuite : POST /terrains/{id}/mnt).
+    try:
+        await service_mnt.importer_mnt(session, terrain, altimetrie)
+    except AltimetrieErreur as exc:
+        journal.warning("MNT non importé pour le terrain %s : %s", terrain.id, exc)
+    return terrain
 
 
 @router.get("", response_model=list[TerrainOut])
@@ -52,3 +66,74 @@ def modifier_terrain(
     if not permissions.peut_editer_terrain(session, terrain, user):
         raise HTTPException(status_code=403, detail="Terrain non modifiable")
     return service.modifier_terrain(session, terrain_id, data)
+
+
+# --- Modèle numérique de terrain (relief réel) ------------------------------
+
+
+def _terrain_visible(session: Session, terrain_id: int, user: User) -> Terrain:
+    terrain = service.obtenir_terrain(session, terrain_id)
+    if not permissions.terrain_visible(session, terrain, user):
+        raise HTTPException(status_code=403, detail="Accès au terrain refusé")
+    return terrain
+
+
+def _terrain_editable(session: Session, terrain_id: int, user: User) -> Terrain:
+    terrain = service.obtenir_terrain(session, terrain_id)
+    if not permissions.peut_editer_terrain(session, terrain, user):
+        raise HTTPException(status_code=403, detail="Terrain non modifiable")
+    return terrain
+
+
+def _mnt_ou_404(terrain: Terrain):
+    if terrain.mnt is None:
+        raise HTTPException(status_code=404, detail="Aucun relief importé pour ce terrain")
+    return terrain.mnt
+
+
+@router.post("/{terrain_id}/mnt", response_model=MntOut)
+async def importer_mnt(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    altimetrie: AltimetriePort = Depends(get_altimetrie_port),
+):
+    """Importe (ou réimporte) le relief réel du terrain (LiDAR HD / RGE ALTI)."""
+    terrain = _terrain_editable(session, terrain_id, user)
+    return await service_mnt.importer_mnt(session, terrain, altimetrie)
+
+
+@router.get("/{terrain_id}/mnt", response_model=MntOut)
+def obtenir_mnt(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    return _mnt_ou_404(_terrain_visible(session, terrain_id, user))
+
+
+@router.get(
+    "/{terrain_id}/mnt/altitudes",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+def altitudes_mnt(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Altitudes brutes : float32 little-endian, nb_lignes × nb_colonnes (ligne 0
+    au nord). Métadonnées : GET /terrains/{id}/mnt."""
+    mnt = _mnt_ou_404(_terrain_visible(session, terrain_id, user))
+    return Response(content=mnt.altitudes, media_type="application/octet-stream")
+
+
+@router.delete("/{terrain_id}/mnt", status_code=204)
+def supprimer_mnt(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    terrain.mnt = None
+    session.flush()

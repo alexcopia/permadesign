@@ -1,8 +1,13 @@
 import type { ElementScenario, FluxScenario, Geometrie } from '../api/client'
 import { arrondir, deplacerSommet, distance, pointsAffichage } from './geometrieUtils'
-import { type Camera, mondeVersEcran, type Point2D } from './projection'
+import type { Point2D } from './projection'
 
 const SEUIL_ECRAN_PX = 12
+
+// Projection monde (grille) → écran (px) fournie par le moteur de rendu : les
+// tests à seuil en pixels (points, traits, poignées) en dépendent, les tests de
+// surface (cercle, ellipse, polygone) se font en coordonnées monde.
+export type Projecteur = (monde: Point2D) => Point2D
 
 export function pointDansPolygone(p: Point2D, points: [number, number][]): boolean {
   let dedans = false
@@ -28,11 +33,11 @@ export function geometrieTouchee(
   geometrie: Geometrie,
   monde: Point2D,
   ecran: Point2D,
-  camera: Camera,
+  projeter: Projecteur,
 ): boolean {
   switch (geometrie.type) {
     case 'point': {
-      const p = mondeVersEcran({ x: geometrie.x, y: geometrie.y }, camera)
+      const p = projeter({ x: geometrie.x, y: geometrie.y })
       return distance(ecran, p) <= SEUIL_ECRAN_PX + 4
     }
     case 'cercle':
@@ -49,7 +54,7 @@ export function geometrieTouchee(
     case 'polygone':
       return pointDansPolygone(monde, geometrie.points)
     case 'ligne': {
-      const points = pointsAffichage(geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
+      const points = pointsAffichage(geometrie).map(([x, y]) => projeter({ x, y }))
       for (let i = 1; i < points.length; i++) {
         if (distanceAuSegment(ecran, points[i - 1], points[i]) <= SEUIL_ECRAN_PX) return true
       }
@@ -63,10 +68,10 @@ export function elementSousCurseur(
   elementsTries: ElementScenario[],
   monde: Point2D,
   ecran: Point2D,
-  camera: Camera,
+  projeter: Projecteur,
 ): ElementScenario | null {
   for (let i = elementsTries.length - 1; i >= 0; i--) {
-    if (geometrieTouchee(elementsTries[i].geometrie, monde, ecran, camera)) {
+    if (geometrieTouchee(elementsTries[i].geometrie, monde, ecran, projeter)) {
       return elementsTries[i]
     }
   }
@@ -91,10 +96,10 @@ export function fluxSousCurseur(
 export function areteSousCurseur(
   geometrie: Geometrie,
   ecran: Point2D,
-  camera: Camera,
+  projeter: Projecteur,
 ): number | null {
   if (geometrie.type !== 'polygone' && geometrie.type !== 'ligne') return null
-  const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  const points = geometrie.points.map(([x, y]) => projeter({ x, y }))
   const nb = geometrie.type === 'polygone' ? points.length : points.length - 1
   for (let i = 0; i < nb; i++) {
     if (distanceAuSegment(ecran, points[i], points[(i + 1) % points.length]) <= SEUIL_ECRAN_PX) {
@@ -154,10 +159,10 @@ export function poigneesPour(geometrie: Geometrie): { poignee: Poignee; position
 export function poigneeSousCurseur(
   geometrie: Geometrie,
   ecran: Point2D,
-  camera: Camera,
+  projeter: Projecteur,
 ): Poignee | null {
   for (const { poignee, position } of poigneesPour(geometrie)) {
-    if (distance(ecran, mondeVersEcran(position, camera)) <= SEUIL_ECRAN_PX) return poignee
+    if (distance(ecran, projeter(position)) <= SEUIL_ECRAN_PX) return poignee
   }
   return null
 }

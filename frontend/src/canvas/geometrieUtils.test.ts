@@ -93,3 +93,22 @@ describe('mesures', () => {
     expect(formatterMesure({ type: 'longueur', valeur: 10 }, 0.4)).toBe('4 m')
   })
 })
+
+describe('contourMonde', () => {
+  it('cercle échantillonné à rayon constant, point et ligne', async () => {
+    const { contourMonde } = await import('./geometrieUtils')
+    const cercle = contourMonde({ type: 'cercle', centre_x: 1, centre_y: 1, rayon: 2 })
+    expect(cercle).toHaveLength(40)
+    for (const p of cercle) expect(Math.hypot(p.x - 1, p.y - 1)).toBeCloseTo(2, 9)
+    expect(contourMonde({ type: 'point', x: 3, y: 4 })).toEqual([{ x: 3, y: 4 }])
+    const courbe = contourMonde({ type: 'ligne', points: [[0, 0], [5, 5], [10, 0]], mode: 'courbe' })
+    expect(courbe.length).toBeGreaterThan(3)
+  })
+
+  it('ellipse tournée : demi-grand axe suivant la rotation', async () => {
+    const { contourMonde } = await import('./geometrieUtils')
+    const pts = contourMonde({ type: 'ellipse', centre_x: 0, centre_y: 0, rayon_x: 3, rayon_y: 1, rotation: Math.PI / 2 })
+    expect(pts[0].x).toBeCloseTo(0, 9)
+    expect(pts[0].y).toBeCloseTo(3, 9)
+  })
+})
