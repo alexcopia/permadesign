@@ -109,6 +109,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/{terrain_id}/limites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modifier Limites
+         * @description Ajuste le contour et/ou déplace le terrain entier (propriétaire seul).
+         */
+        put: operations["modifier_limites_terrains__terrain_id__limites_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}/mnt": {
         parameters: {
             query?: never;
@@ -1590,6 +1610,33 @@ export interface components {
             /** Sequence */
             sequence: number;
         };
+        /**
+         * LimitesUpdate
+         * @description Ajustement des limites d'un terrain (vue « Limites du terrain »).
+         *
+         *     `translation_*_m` : déplacement du polygone entier (mètres, est/nord). Il est
+         *     appliqué en déplaçant le point d'ancrage : les éléments, flux et annotations
+         *     (en coordonnées de grille relatives à l'ancrage) suivent donc la même
+         *     translation, dans tous les scénarios. `contour` : sommets en coordonnées de
+         *     grille, exprimés **après** translation.
+         */
+        LimitesUpdate: {
+            /** Contour */
+            contour: [
+                number,
+                number
+            ][];
+            /**
+             * Translation Est M
+             * @default 0
+             */
+            translation_est_m: number;
+            /**
+             * Translation Nord M
+             * @default 0
+             */
+            translation_nord_m: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -2375,6 +2422,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TerrainUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerrainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_limites_terrains__terrain_id__limites_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitesUpdate"];
             };
         };
         responses: {

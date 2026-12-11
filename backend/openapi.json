@@ -372,6 +372,64 @@
         }
       }
     },
+    "/terrains/{terrain_id}/limites": {
+      "put": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Modifier Limites",
+        "description": "Ajuste le contour et/ou déplace le terrain entier (propriétaire seul).",
+        "operationId": "modifier_limites_terrains__terrain_id__limites_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerrainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/mnt": {
       "post": {
         "tags": [
@@ -5620,6 +5678,44 @@
         ],
         "title": "IndicateursRequest",
         "description": "Appel debounce : numéro de séquence côté client, modèle+version au contrat (spec 11)."
+      },
+      "LimitesUpdate": {
+        "properties": {
+          "contour": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 3,
+            "title": "Contour"
+          },
+          "translation_est_m": {
+            "type": "number",
+            "title": "Translation Est M",
+            "default": 0.0
+          },
+          "translation_nord_m": {
+            "type": "number",
+            "title": "Translation Nord M",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "contour"
+        ],
+        "title": "LimitesUpdate",
+        "description": "Ajustement des limites d'un terrain (vue « Limites du terrain »).\n\n`translation_*_m` : déplacement du polygone entier (mètres, est/nord). Il est\nappliqué en déplaçant le point d'ancrage : les éléments, flux et annotations\n(en coordonnées de grille relatives à l'ancrage) suivent donc la même\ntranslation, dans tous les scénarios. `contour` : sommets en coordonnées de\ngrille, exprimés **après** translation."
       },
       "LoginRequest": {
         "properties": {

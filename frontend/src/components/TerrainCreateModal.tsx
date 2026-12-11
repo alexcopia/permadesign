@@ -1,6 +1,7 @@
 import 'leaflet/dist/leaflet.css'
 
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CircleMarker,
   MapContainer,
@@ -38,6 +39,7 @@ function RecentrerCarte({ cible }: { cible: PositionCible | null }) {
 
 export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
   const creerTerrain = useCreerTerrain()
+  const navigate = useNavigate()
 
   const [nom, setNom] = useState('')
   const [mode, setMode] = useState<Mode>('parcelle')
@@ -93,7 +95,11 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
         ? { nom: nom.trim(), contour_gps: sommets }
         : { nom: nom.trim(), ancrage_lat: lat, ancrage_lon: lon }
     creerTerrain.mutate(data, {
-      onSuccess: onClose,
+      // Terrain créé (relief importé) : ajustement des limites sur la 3D.
+      onSuccess: (terrain) => {
+        onClose()
+        navigate(`/terrains/${terrain.id}/limites`)
+      },
       onError: (e) => setErreur(e instanceof Error ? e.message : 'Erreur de création'),
     })
   }

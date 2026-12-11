@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import { useMe } from './api/hooks'
@@ -7,6 +7,11 @@ import { HomePage } from './components/HomePage'
 import { LoginPage } from './components/LoginPage'
 import { ScenarioPage } from './components/ScenarioPage'
 import { useUIStore } from './state/uiStore'
+
+// Vue 3D des limites du terrain, chargée à la demande (Three.js).
+const LimitesTerrainPage = lazy(() =>
+  import('./carte3d/LimitesTerrainPage').then((m) => ({ default: m.LimitesTerrainPage })),
+)
 
 export default function App() {
   const aJeton = getToken() !== null
@@ -27,6 +32,14 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/scenarios/:scenarioId" element={<ScenarioPage />} />
+      <Route
+        path="/terrains/:terrainId/limites"
+        element={
+          <Suspense fallback={<p className="page-message">Chargement…</p>}>
+            <LimitesTerrainPage />
+          </Suspense>
+        }
+      />
     </Routes>
   )
 }

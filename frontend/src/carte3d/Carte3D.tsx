@@ -1,34 +1,26 @@
-import { CameraControls, CameraControlsImpl, Line } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import type { CameraControls } from '@react-three/drei'
+import { Line } from '@react-three/drei'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Box3, type BufferGeometry, Sphere, Vector3 } from 'three'
 
 import type { Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
 import { useImporterRelief, useRelief, useTerrain } from '../api/hooks'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { contourMonde } from '../canvas/geometrieUtils'
 import { pointDansPolygone } from '../canvas/hitTest'
-import { COULEUR_CONTOUR_ZONE, COULEUR_FOND, iconeDuType } from '../canvas/iconRegistry'
+import { COULEUR_CONTOUR_ZONE, iconeDuType } from '../canvas/iconRegistry'
 import type { Point2D } from '../canvas/projection'
 import { useUIStore } from '../state/uiStore'
-import { grilleVersLocal } from '../utils/geo'
 import { BasculeMoteur } from './BasculeMoteur'
-import { creerMateriauSol } from './materiauSol'
+import { altitudeGrille, draperPolyligne, grilleVersScene, type PointScene, type RepereScene } from './relief'
 import {
-  altitudeGrille,
-  draperPolyligne,
-  grilleVersScene,
-  maillagePlat,
-  maillageRelief,
-  type PointScene,
-  type RepereScene,
-} from './relief'
-
-// Inclinaison par défaut de la caméra (angle depuis la verticale) et marge
-// d'emprise du sol plat affiché sans relief importé.
-const INCLINAISON_DEFAUT = 0.85
-const MARGE_SOL_PLAT_M = 20
-const ACTION = CameraControlsImpl.ACTION
+  CanvasCarte,
+  INCLINAISON_DEFAUT,
+  LegendeRelief,
+  SelecteurExageration,
+  SolRelief,
+  type TailleCanvas,
+} from './sceneCommune'
+import { cadrerSurPoints, versTuples } from './camera'
 
 interface Props {
   scenario: ScenarioDetail
@@ -37,8 +29,7 @@ interface Props {
 
 // Carte 3D (branche carte-3d, jalon J2) : relief réel du terrain (MNT IGN),
 // grille de conception drapée, parcelle et contours des éléments drapés.
-// Navigation : glisser = déplacer, molette = zoom vers le curseur, clic molette
-// ou Maj+glisser = rotation / inclinaison. Édition : jalon J4 (moteur 2D).
+// Navigation : voir CanvasCarte. Édition : jalon J4 (moteur 2D en attendant).
 export function Carte3D({ scenario, catalogue }: Props) {
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const { data: relief, isLoading } = useRelief(scenario.terrain_id)
@@ -46,8 +37,12 @@ export function Carte3D({ scenario, catalogue }: Props) {
   const exageration = useUIStore((s) => s.exagerationRelief)
   const controlsRef = useRef<CameraControls>(null)
   const [plan, setPlan] = useState(false)
+  const [tailleCanvas, setTailleCanvas] = useState<TailleCanvas>({ largeur: 0, hauteur: 0 })
 
-  const [tailleCanvas, setTailleCanvas] = useState({ largeur: 0, hauteur: 0 })
+  const sommets: Point2D[] = useMemo(() => {
+    const contour = contourParcelle(terrain?.contour)
+    return sommetsSol(contour, calculerEmprise(contour)).map(([x, y]) => ({ x, y }))
+  }, [terrain?.contour])
 
   // Altitude de référence (Y = 0) : celle du centre de la parcelle, qui reste
   // ainsi en place quand l'exagération verticale change.
@@ -62,34 +57,13 @@ export function Carte3D({ scenario, catalogue }: Props) {
     }
   }, [terrain, relief, exageration])
 
-  // Maj enfoncée : le glisser gauche fait pivoter la vue (comme en 2D).
-  useEffect(() => {
-    const maj = (e: KeyboardEvent) => {
-      const c = controlsRef.current
-      if (c) c.mouseButtons.left = e.shiftKey ? ACTION.ROTATE : ACTION.SCREEN_PAN
-    }
-    window.addEventListener('keydown', maj)
-    window.addEventListener('keyup', maj)
-    return () => {
-      window.removeEventListener('keydown', maj)
-      window.removeEventListener('keyup', maj)
-    }
-  }, [])
-
   const cadrer = (transition: boolean) => {
-    const c = controlsRef.current
-    if (!c || !terrain || !rs) return
-    const sommets = sommetsSol(contourParcelle(terrain.contour), calculerEmprise(contourParcelle(terrain.contour)))
-    const boite = new Box3()
-    for (const [x, y] of sommets) {
-      const s = grilleVersScene({ x, y }, relief, rs)
-      boite.expandByPoint(new Vector3(s.x, s.y, s.z))
-    }
-    // fitToSphere conserve l'azimut et l'inclinaison (fitToBox les aligne sur
-    // les faces de la boîte, d'où une vue rasante).
-    const sphere = boite.getBoundingSphere(new Sphere())
-    sphere.radius *= 1.1
-    void c.fitToSphere(sphere, transition)
+    if (!rs) return
+    cadrerSurPoints(
+      controlsRef.current,
+      sommets.map((p) => grilleVersScene(p, relief, rs)),
+      transition,
+    )
   }
 
   // Cadrage initial (une fois le canvas dimensionné) : nord en haut, vue
@@ -114,37 +88,14 @@ export function Carte3D({ scenario, catalogue }: Props) {
 
   return (
     <div className="canvas-wrapper carte3d">
-      <Canvas
-        flat
-        linear
-        camera={{ fov: 40, near: 0.1, far: 10000, position: [0, 40, 40] }}
-        onContextMenu={(e) => e.preventDefault()}
-        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-      >
-        <color attach="background" args={[COULEUR_FOND]} />
-        <SuiviTaille onTaille={setTailleCanvas} />
-        <CameraControls
-          ref={controlsRef}
-          makeDefault
-          dollyToCursor
-          minDistance={2}
-          maxDistance={3000}
-          maxPolarAngle={Math.PI / 2 - 0.08}
-          smoothTime={0.15}
-          mouseButtons={{
-            left: ACTION.SCREEN_PAN,
-            middle: ACTION.ROTATE,
-            right: ACTION.NONE,
-            wheel: ACTION.DOLLY,
-          }}
-        />
+      <CanvasCarte controlsRef={controlsRef} onTaille={setTailleCanvas}>
         {terrain && rs && (
           <>
-            <Sol terrain={terrain} relief={relief ?? null} rs={rs} />
+            <Sol terrain={terrain} relief={relief ?? null} rs={rs} sommets={sommets} />
             <Elements scenario={scenario} catalogue={catalogue} relief={relief ?? null} rs={rs} />
           </>
         )}
-      </Canvas>
+      </CanvasCarte>
 
       <div className="canvas-outils-vue">
         <BasculeMoteur />
@@ -176,98 +127,31 @@ export function Carte3D({ scenario, catalogue }: Props) {
   )
 }
 
-// Remonte la taille du canvas (le cadrage dépend du rapport largeur/hauteur).
-function SuiviTaille({ onTaille }: { onTaille: (t: { largeur: number; hauteur: number }) => void }) {
-  const { width, height } = useThree((s) => s.size)
-  useEffect(() => onTaille({ largeur: width, hauteur: height }), [width, height, onTaille])
-  return null
-}
+// --- Sol : relief (ou plat), parcelle claire et grille ------------------------
 
-function SelecteurExageration() {
-  const exageration = useUIStore((s) => s.exagerationRelief)
-  const setExageration = useUIStore((s) => s.setExagerationRelief)
-  return (
-    <select
-      className="canvas-hud-btn"
-      value={exageration}
-      onChange={(e) => setExageration(Number(e.target.value))}
-      title="Exagération verticale du relief"
-    >
-      {[1, 2, 3, 5].map((f) => (
-        <option key={f} value={f}>
-          Relief ×{f}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-const LIBELLE_SOURCE: Record<string, string> = {
-  lidar_hd: 'IGN LiDAR HD (50 cm)',
-  rge_alti: 'IGN RGE ALTI (1 m)',
-  mixte: 'IGN LiDAR HD + RGE ALTI',
-  mock: 'relief simulé',
-}
-
-function LegendeRelief({ relief }: { relief: ReliefTerrain }) {
-  const { mnt } = relief
-  return (
-    <div className="carte3d-legende">
-      Altitudes {mnt.alt_min.toFixed(1)} – {mnt.alt_max.toFixed(1)} m · isolignes 1 m ·{' '}
-      {LIBELLE_SOURCE[mnt.source] ?? mnt.source}
-    </div>
-  )
-}
-
-// --- Sol : relief (ou plat), parcelle -----------------------------------------
-
-function Sol({ terrain, relief, rs }: { terrain: Terrain; relief: ReliefTerrain | null; rs: RepereScene }) {
-  const contour = contourParcelle(terrain.contour)
-  const emprise = calculerEmprise(contour)
-  const sommets = sommetsSol(contour, emprise)
-
-  const geometrie: BufferGeometry = useMemo(() => {
-    const masque = (g: Point2D) => (pointDansPolygone(g, sommets) ? 1 : 0)
-    if (relief) return maillageRelief(relief, rs, masque)
-    const locaux = sommets.map(([x, y]) => grilleVersLocal({ x, y }, rs.repere))
-    return maillagePlat(
-      {
-        estMin: Math.min(...locaux.map((p) => p.est)) - MARGE_SOL_PLAT_M,
-        estMax: Math.max(...locaux.map((p) => p.est)) + MARGE_SOL_PLAT_M,
-        nordMin: Math.min(...locaux.map((p) => p.nord)) - MARGE_SOL_PLAT_M,
-        nordMax: Math.max(...locaux.map((p) => p.nord)) + MARGE_SOL_PLAT_M,
-      },
-      rs,
-      masque,
-      0.5,
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relief, rs, terrain.contour])
-  useEffect(() => () => geometrie.dispose(), [geometrie])
-
-  const materiau = useMemo(
-    () =>
-      creerMateriauSol({
-        tailleCellule: terrain.taille_cellule_m,
-        rotationDeg: terrain.rotation_deg,
-        altitudeReference: rs.altitudeReference,
-        exageration: rs.exageration,
-        pasIsolignes: relief ? 1 : 0,
-      }),
-    [terrain.taille_cellule_m, terrain.rotation_deg, rs, relief],
-  )
-  useEffect(() => () => materiau.dispose(), [materiau])
-
+function Sol({
+  terrain,
+  relief,
+  rs,
+  sommets,
+}: {
+  terrain: Terrain
+  relief: ReliefTerrain | null
+  rs: RepereScene
+  sommets: Point2D[]
+}) {
+  const masque = useMemo(() => {
+    const polygone = sommets.map((p) => [p.x, p.y] as [number, number])
+    return (g: Point2D) => (pointDansPolygone(g, polygone) ? 1 : 0)
+  }, [sommets])
   const pointsContour = useMemo(
-    () => versTuples(draperPolyligne(sommets.map(([x, y]) => ({ x, y })), relief, rs, true, 0.5, 0.06)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relief, rs, terrain.contour],
+    () => versTuples(draperPolyligne(sommets, relief, rs, true, 0.5, 0.06)),
+    [sommets, relief, rs],
   )
-
   return (
     <>
-      <mesh geometry={geometrie} material={materiau} />
-      {contour && <Line points={pointsContour} color={COULEUR_CONTOUR_ZONE} lineWidth={2.5} />}
+      <SolRelief terrain={terrain} relief={relief} rs={rs} sommets={sommets} masque={masque} />
+      {terrain.contour && <Line points={pointsContour} color={COULEUR_CONTOUR_ZONE} lineWidth={2.5} />}
     </>
   )
 }
@@ -322,7 +206,3 @@ function Elements({
 type Trace =
   | { id: number; points: [number, number, number][]; couleur: number }
   | { id: number; point: PointScene; couleur: number }
-
-function versTuples(points: PointScene[]): [number, number, number][] {
-  return points.map((p) => [p.x, p.y, p.z])
-}

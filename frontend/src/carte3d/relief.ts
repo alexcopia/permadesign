@@ -20,6 +20,15 @@ export interface RepereScene {
   repere: RepereTerrain
   altitudeReference: number // altitude (m) placée à Y = 0
   exageration: number // facteur vertical (1 = réel)
+  // Déplacement d'ensemble (m) appliqué aux points de grille, en cours
+  // d'ajustement des limites du terrain ; absent = aucun.
+  translation?: PointLocal
+}
+
+// Point de grille → repère local de la scène (translation comprise).
+export function grilleVersLocalScene(p: Point2D, rs: RepereScene): PointLocal {
+  const l = grilleVersLocal(p, rs.repere)
+  return rs.translation ? { est: l.est + rs.translation.est, nord: l.nord + rs.translation.nord } : l
 }
 
 export interface PointScene {
@@ -74,15 +83,16 @@ export function grilleVersScene(
   rs: RepereScene,
   decalage = 0,
 ): PointScene {
-  const local = grilleVersLocal(p, rs.repere)
+  const local = grilleVersLocalScene(p, rs)
   const alt = relief ? altitudeLocale(relief, local) : rs.altitudeReference
   const s = localVersScene(local, alt, rs)
   return { ...s, y: s.y + decalage }
 }
 
 // Point de scène (X, Z) → coordonnées de grille (l'altitude est ignorée).
-export function sceneVersGrille(x: number, z: number, repere: RepereTerrain): Point2D {
-  return localVersGrille({ est: x, nord: -z }, repere)
+export function sceneVersGrille(x: number, z: number, rs: Pick<RepereScene, 'repere' | 'translation'>): Point2D {
+  const t = rs.translation ?? { est: 0, nord: 0 }
+  return localVersGrille({ est: x - t.est, nord: -z - t.nord }, rs.repere)
 }
 
 // --- Maillage --------------------------------------------------------------

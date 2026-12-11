@@ -7,7 +7,7 @@ from ..db import get_session
 from ..dependencies import get_altimetrie_port, get_current_user
 from ..models import Terrain, User
 from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
-from ..schemas.terrain import MntOut, TerrainCreate, TerrainOut, TerrainUpdate
+from ..schemas.terrain import LimitesUpdate, MntOut, TerrainCreate, TerrainOut, TerrainUpdate
 from ..services import mnt as service_mnt
 from ..services import permissions
 from ..services import terrains as service
@@ -66,6 +66,27 @@ def modifier_terrain(
     if not permissions.peut_editer_terrain(session, terrain, user):
         raise HTTPException(status_code=403, detail="Terrain non modifiable")
     return service.modifier_terrain(session, terrain_id, data)
+
+
+@router.put("/{terrain_id}/limites", response_model=TerrainOut)
+async def modifier_limites(
+    terrain_id: int,
+    data: LimitesUpdate,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    altimetrie: AltimetriePort = Depends(get_altimetrie_port),
+):
+    """Ajuste le contour et/ou déplace le terrain entier (propriétaire seul)."""
+    terrain = service.obtenir_terrain(session, terrain_id)
+    if not permissions.peut_editer_terrain(session, terrain, user):
+        raise HTTPException(status_code=403, detail="Seul le propriétaire peut modifier les limites du terrain")
+    service.modifier_limites(session, terrain, data)
+    # Relief réimporté sur la nouvelle emprise ; à défaut, l'ancien (décalé) reste.
+    try:
+        await service_mnt.importer_mnt(session, terrain, altimetrie)
+    except AltimetrieErreur as exc:
+        journal.warning("MNT non réimporté pour le terrain %s : %s", terrain.id, exc)
+    return terrain
 
 
 # --- Modèle numérique de terrain (relief réel) ------------------------------

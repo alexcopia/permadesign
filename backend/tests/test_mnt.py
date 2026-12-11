@@ -242,3 +242,63 @@ def test_api_fournisseur_indisponible(api):
     # … et l'import explicite remonte une erreur de passerelle.
     r = api.post(f"/terrains/{tid}/mnt", headers=h)
     assert r.status_code == 502 and "IGN" in r.json()["detail"]
+
+
+# --- Limites du terrain --------------------------------------------------------
+
+
+def test_api_limites_translation_deplace_l_ancrage(api):
+    from app.services.reperes import gps_vers_local
+
+    h = _auth(api, "p@x.y")
+    t = api.post("/terrains", json={"nom": "T", "ancrage_lat": 47.6866, "ancrage_lon": -0.8724}, headers=h).json()
+    contour = [[0, 0], [10, 0], [10, 10], [0, 10]]
+    r = api.put(
+        f"/terrains/{t['id']}/limites",
+        json={"contour": contour, "translation_est_m": 12.0, "translation_nord_m": -5.0},
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    t2 = r.json()
+    assert t2["contour"] == [[0, 0], [10, 0], [10, 10], [0, 10]]
+    # Le nouvel ancrage est à (12 m est, 5 m sud) de l'ancien.
+    est, nord = gps_vers_local(t2["ancrage_lat"], t2["ancrage_lon"], 47.6866, -0.8724)
+    assert est == pytest.approx(12.0, abs=1e-6) and nord == pytest.approx(-5.0, abs=1e-6)
+    # Relief réimporté autour de la nouvelle emprise.
+    assert api.get(f"/terrains/{t['id']}/mnt", headers=h).status_code == 200
+
+
+def test_api_limites_elements_suivent_la_translation(api):
+    from app.services.reperes import gps_vers_local
+
+    h = _auth(api, "p@x.y")
+    t = api.post("/terrains", json={"nom": "T", "ancrage_lat": 47.6866, "ancrage_lon": -0.8724}, headers=h).json()
+    sc = api.post(f"/terrains/{t['id']}/scenarios", json={"nom": "S"}, headers=h).json()
+    api.post(f"/scenarios/{sc['id']}/verrou/acquerir", headers=h)
+    el = api.post(
+        f"/scenarios/{sc['id']}/elements",
+        json={"type_catalogue": "element_libre", "primitive_geometrique": "point", "geometrie": {"type": "point", "x": 5, "y": 5}},
+        headers=h,
+    )
+    assert el.status_code == 201, el.text
+    api.put(
+        f"/terrains/{t['id']}/limites",
+        json={"contour": [[0, 0], [10, 0], [10, 10]], "translation_est_m": 20.0, "translation_nord_m": 0.0},
+        headers=h,
+    )
+    # Coordonnées de grille inchangées → position réelle décalée de 20 m vers l'est.
+    detail = api.get(f"/scenarios/{sc['id']}", headers=h).json()
+    geo = next(e for e in detail["elements"] if e["id"] == el.json()["id"])["geometrie"]
+    assert (geo["x"], geo["y"]) == (5, 5)
+    t2 = api.get(f"/terrains/{t['id']}", headers=h).json()
+    est, _ = gps_vers_local(t2["ancrage_lat"], t2["ancrage_lon"], 47.6866, -0.8724)
+    assert est == pytest.approx(20.0, abs=1e-6)
+
+
+def test_api_limites_reservees_au_proprietaire(api):
+    h = _auth(api, "p@x.y")
+    autre = _auth(api, "a@x.y")
+    t = api.post("/terrains", json={"nom": "T", "ancrage_lat": 47.0, "ancrage_lon": -0.8}, headers=h).json()
+    corps = {"contour": [[0, 0], [1, 0], [1, 1]]}
+    assert api.put(f"/terrains/{t['id']}/limites", json=corps, headers=autre).status_code == 403
+    assert api.put(f"/terrains/{t['id']}/limites", json={"contour": [[0, 0], [1, 0]]}, headers=h).status_code == 422

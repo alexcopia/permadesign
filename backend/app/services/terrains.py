@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Terrain
-from ..schemas.terrain import TerrainCreate, TerrainUpdate
+from ..schemas.terrain import LimitesUpdate, TerrainCreate, TerrainUpdate
 from .erreurs import IntrouvableError
 from .reperes import gps_vers_local, grille_vers_local, local_vers_gps, local_vers_grille
 
@@ -78,5 +78,24 @@ def modifier_terrain(session: Session, terrain_id: int, data: TerrainUpdate) -> 
     for champ, valeur in data.model_dump(exclude_unset=True).items():
         if valeur is not None:
             setattr(terrain, champ, valeur)
+    session.flush()
+    return terrain
+
+
+def modifier_limites(session: Session, terrain: Terrain, data: LimitesUpdate) -> Terrain:
+    """Contour et position du terrain. Une translation déplace l'ancrage : tout
+    ce qui est en coordonnées de grille (éléments, flux, annotations de tous les
+    scénarios) suit le polygone, sans réécriture des géométries. Le MNT, exprimé
+    dans le repère local de l'ancrage, est décalé d'autant (à réimporter pour
+    couvrir la nouvelle emprise)."""
+    de, dn = data.translation_est_m, data.translation_nord_m
+    if de or dn:
+        terrain.ancrage_lat, terrain.ancrage_lon = local_vers_gps(
+            de, dn, terrain.ancrage_lat, terrain.ancrage_lon
+        )
+        if terrain.mnt is not None:
+            terrain.mnt.origine_est_m -= de
+            terrain.mnt.origine_nord_m -= dn
+    terrain.contour = [[round(x, 2), round(y, 2)] for x, y in data.contour]
     session.flush()
     return terrain

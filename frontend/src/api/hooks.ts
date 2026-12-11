@@ -7,6 +7,7 @@ import {
   type ElementUpdate,
   type FluxCreate,
   type FluxUpdate,
+  type LimitesUpdate,
   type MotDePasseUpdate,
   type ProfilUpdate,
   type RegisterRequest,
@@ -134,6 +135,16 @@ export function useRelief(terrainId: number) {
     queryFn: () => api.obtenirRelief(terrainId),
     enabled: terrainId > 0,
     staleTime: Infinity,
+  })
+}
+
+// Limites du terrain (contour, déplacement d'ensemble) : propriétaire seul.
+// Le relief est réimporté côté serveur → tout le cache du terrain est périmé.
+export function useModifierLimites(terrainId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: LimitesUpdate) => api.modifierLimites(terrainId, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['terrains'] }),
   })
 }
 

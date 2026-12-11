@@ -50,10 +50,20 @@ describe('relief', () => {
     expect(s.x).toBeCloseTo(1, 9)
     expect(s.z).toBeCloseTo(-1, 9)
     expect(s.y).toBeCloseTo((11 - 10) * 2 + 0.1, 6)
-    const g = sceneVersGrille(s.x, s.z, RS.repere)
+    const g = sceneVersGrille(s.x, s.z, RS)
     expect(g.x).toBeCloseTo(2, 9)
     expect(g.y).toBeCloseTo(-2, 9)
     expect(altitudeGrille(null, RS.repere, { x: 0, y: 0 })).toBeNull()
+  })
+
+  it('translation d’ensemble : grille → scène décalée, et retour', () => {
+    const rs = { ...RS, translation: { est: 3, nord: -1 } }
+    const s = grilleVersScene({ x: 2, y: -2 }, null, rs)
+    expect(s.x).toBeCloseTo(1 + 3, 9)
+    expect(s.z).toBeCloseTo(-(1 - 1), 9)
+    const g = sceneVersGrille(s.x, s.z, rs)
+    expect(g.x).toBeCloseTo(2, 9)
+    expect(g.y).toBeCloseTo(-2, 9)
   })
 
   it('maillage : un nœud par point du MNT, normales vers le haut sur un plan', () => {

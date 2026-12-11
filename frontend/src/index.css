@@ -2021,3 +2021,102 @@ input:disabled {
   border-radius: 6px;
   color: #5a554a;
 }
+
+/* Limites du terrain (vue 3D hors design) : poignées et panneau. */
+.limites-terrain.mode-deplacer canvas {
+  cursor: move;
+}
+
+.poignee-limite {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fdfbf5;
+  border: 3px solid var(--vert-fonce, #2f5a2a);
+  box-shadow: 0 1px 3px rgba(58, 55, 47, 0.4);
+  cursor: grab;
+}
+
+.poignee-limite:hover {
+  border-color: #c07b3a;
+}
+
+.poignee-milieu {
+  width: 16px;
+  height: 16px;
+  line-height: 14px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 50%;
+  background: rgba(253, 251, 245, 0.85);
+  border: 1px solid var(--vert-fonce, #2f5a2a);
+  color: var(--vert-fonce, #2f5a2a);
+  cursor: copy;
+  user-select: none;
+  opacity: 0.75;
+}
+
+.poignee-milieu:hover {
+  opacity: 1;
+}
+
+.limites-panneau {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+  width: 300px;
+  padding: 0.8rem 0.9rem;
+  background: rgba(253, 251, 245, 0.96);
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(58, 55, 47, 0.18);
+  font-size: 0.85rem;
+}
+
+.limites-panneau h3 {
+  margin: 0 0 0.4rem;
+}
+
+.limites-panneau p {
+  margin: 0.4rem 0;
+}
+
+.limites-modes {
+  margin: 0.5rem 0;
+}
+
+.limites-aide,
+.limites-mesures {
+  color: var(--encre-douce);
+}
+
+.limites-alerte {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #c07b3a;
+  border-radius: 6px;
+  background: rgba(192, 123, 58, 0.1);
+  color: #7a4a1d;
+}
+
+.limites-alerte .lien {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.limites-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.limites-terrain.mode-deplacer .poignee-limite,
+.limites-terrain.mode-deplacer .poignee-milieu {
+  display: none;
+}

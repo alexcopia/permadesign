@@ -20,6 +20,7 @@ export interface ParametresSol {
   altitudeReference: number
   exageration: number
   pasIsolignes: number // m ; 0 = masquées
+  grille?: boolean // grille de conception (défaut : oui)
 }
 
 const VERTEX = /* glsl */ `
@@ -47,6 +48,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uAltRef;
   uniform float uExag;
   uniform float uPasIso;
+  uniform float uGrille;
   varying vec3 vNormale;
   varying vec3 vPosition;
   varying float vMasque;
@@ -70,7 +72,7 @@ const FRAGMENT = /* glsl */ `
     vec2 g = vec2(est * uCos + nord * uSin, est * uSin - nord * uCos) / uTaille;
     float densite = max(fwidth(g).x, fwidth(g).y);
     float fondu = 1.0 - smoothstep(0.12, 0.3, densite);
-    couleur = mix(couleur, uCouleurGrille * 0.92, lignes(g) * fondu * vMasque * 0.9);
+    couleur = mix(couleur, uCouleurGrille * 0.92, lignes(g) * fondu * vMasque * 0.9 * uGrille);
 
     if (uPasIso > 0.0) {
       float altitude = vPosition.y / uExag + uAltRef;
@@ -100,6 +102,7 @@ export function creerMateriauSol(p: ParametresSol): ShaderMaterial {
       uAltRef: { value: p.altitudeReference },
       uExag: { value: p.exageration },
       uPasIso: { value: p.pasIsolignes },
+      uGrille: { value: p.grille === false ? 0 : 1 },
     },
   })
 }

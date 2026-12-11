@@ -21,6 +21,15 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
       <p className="coords">
         {terrain.ancrage_lat.toFixed(4)}, {terrain.ancrage_lon.toFixed(4)} · cellule{' '}
         {terrain.taille_cellule_m} m
+        {monTerrain && (
+          <Link
+            to={`/terrains/${terrain.id}/limites`}
+            className="lien-partager"
+            title="Ajuster le contour de la parcelle sur le relief réel (propriétaire)"
+          >
+            Limites du terrain
+          </Link>
+        )}
       </p>
       <ul className="scenario-list">
         {(scenarios ?? []).map((scenario) => (

@@ -30,6 +30,21 @@ class TerrainUpdate(BaseModel):
     rotation_deg: float | None = None
 
 
+class LimitesUpdate(BaseModel):
+    """Ajustement des limites d'un terrain (vue « Limites du terrain »).
+
+    `translation_*_m` : déplacement du polygone entier (mètres, est/nord). Il est
+    appliqué en déplaçant le point d'ancrage : les éléments, flux et annotations
+    (en coordonnées de grille relatives à l'ancrage) suivent donc la même
+    translation, dans tous les scénarios. `contour` : sommets en coordonnées de
+    grille, exprimés **après** translation.
+    """
+
+    contour: list[tuple[float, float]] = Field(min_length=3)
+    translation_est_m: float = 0.0
+    translation_nord_m: float = 0.0
+
+
 class TerrainOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
