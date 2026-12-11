@@ -371,8 +371,33 @@ function DetailElement({
         {element.zones_fonctionnelles_ids.length > 0 &&
           ` · ${element.zones_fonctionnelles_ids.length} zone(s) fonctionnelle(s)`}
       </p>
+      {element.source_externe && (
+        <p className="hint" title="Objet lié dans le système source : un réimport de cette source met à jour cet élément">
+          Lié à « {element.source_externe} » :{' '}
+          {element.id_source_externe}
+          {element.coords_gps_source?.[0] && (
+            <>
+              {' '}
+              · GPS {element.coords_gps_source[0][0].toFixed(6)}, {element.coords_gps_source[0][1].toFixed(6)}
+              {element.coords_gps_source[0].length > 2 && ` · alt. ${element.coords_gps_source[0][2].toFixed(2)} m`}
+            </>
+          )}
+        </p>
+      )}
       {element.reference_externe && (
-        <p className="hint">Réf. ERP : {element.reference_externe}</p>
+        <p
+          className="hint"
+          title="Identité de l’objet dans l’écosystème (ERP, PermaGuild) : export et synchronisation des relevés"
+        >
+          Réf. ERP : {element.reference_externe}
+          {!element.source_externe && element.coords_gps_source?.[0] && (
+            <>
+              {' '}
+              · GPS {element.coords_gps_source[0][0].toFixed(6)}, {element.coords_gps_source[0][1].toFixed(6)}
+              {element.coords_gps_source[0].length > 2 && ` · alt. ${element.coords_gps_source[0][2].toFixed(2)} m`}
+            </>
+          )}
+        </p>
       )}
 
       <label>

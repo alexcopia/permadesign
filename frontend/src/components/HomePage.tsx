@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { Scenario, Terrain } from '../api/client'
-import { useCreerScenario, useMe, useScenarios, useTerrains } from '../api/hooks'
+import {
+  useCreerScenario,
+  useDefinirScenarioReference,
+  useMe,
+  useScenarios,
+  useTerrains,
+} from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 import { MenuApplications } from './MenuApplications'
 import { MenuProfil } from './MenuProfil'
@@ -12,6 +18,7 @@ import { TerrainCreateModal } from './TerrainCreateModal'
 function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: boolean }) {
   const { data: scenarios } = useScenarios(terrain.id)
   const creerScenario = useCreerScenario(terrain.id)
+  const definirReference = useDefinirScenarioReference()
   const [nomScenario, setNomScenario] = useState('')
   const [partage, setPartage] = useState<Scenario | null>(null)
 
@@ -36,6 +43,21 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
           <li key={scenario.id}>
             <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
             {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
+            {scenario.est_reference && (
+              <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
+                référence
+              </span>
+            )}
+            {monTerrain && !scenario.est_reference && (
+              <button
+                type="button"
+                className="lien-partager"
+                onClick={() => definirReference.mutate(scenario.id)}
+                title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
+              >
+                Définir comme référence
+              </button>
+            )}
             {monTerrain && (
               <button
                 type="button"

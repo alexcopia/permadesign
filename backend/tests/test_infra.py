@@ -1,16 +1,15 @@
 """Garde-fous d'infrastructure : migrations Alembic et secret JWT."""
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, text
 
 from app.config import SECRET_DEV, charger_secret
-from app.migrations import appliquer_migrations
+from app.migrations import appliquer_migrations, config_alembic
 from app.models import Base
 
-# Tables créées par les migrations postérieures au schéma initial.
-TABLES_APRES_0001 = {"mnt_terrains"}
 
 
 def test_migrations_alignees_sur_les_modeles():
@@ -24,15 +23,18 @@ def test_migrations_alignees_sur_les_modeles():
 
 
 def test_base_anterieure_a_alembic_est_marquee():
-    # Base créée par create_all avant Alembic, donc au schéma initial (0001) :
-    # sans les tables ajoutées par les migrations suivantes.
+    # Base au schéma initial (0001) mais sans suivi Alembic, comme celles créées
+    # par create_all avant l'introduction des migrations.
     engine = create_engine("sqlite://")
-    tables_0001 = [t for t in Base.metadata.sorted_tables if t.name not in TABLES_APRES_0001]
-    Base.metadata.create_all(engine, tables=tables_0001)
+    cfg = config_alembic()
+    with engine.begin() as connexion:
+        cfg.attributes["connection"] = connexion
+        command.upgrade(cfg, "0001")
+        connexion.execute(text("DROP TABLE alembic_version"))
     appliquer_migrations(engine)  # marque 0001 puis applique les suivantes
-    tables = inspect(engine).get_table_names()
-    assert "alembic_version" in tables
-    assert TABLES_APRES_0001 <= set(tables)
+    with engine.connect() as connexion:
+        ecarts = compare_metadata(MigrationContext.configure(connexion), Base.metadata)
+    assert ecarts == []
 
 
 def test_secret_obligatoire_en_production():

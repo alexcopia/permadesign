@@ -224,6 +224,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Definir Reference
+         * @description Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :
+         *     décision du propriétaire du terrain.
+         */
+        put: operations["definir_reference_scenarios__scenario_id__reference_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/visibilite": {
         parameters: {
             query?: never;
@@ -916,9 +937,72 @@ export interface paths {
         put?: never;
         /**
          * Importer Depuis Permaguild
-         * @description Importe des éléments depuis une application de type PermaGuild (adaptateur).
+         * @description Synchronise les guildes implantées suivies dans PermaGuild (adaptateur).
+         *     Mise à jour externe : appliquée sans verrou d'édition, même si un designer
+         *     a la main (il en est notifié).
          */
         post: operations["importer_depuis_permaguild_scenarios__scenario_id__elements_import_permaguild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Jetons Integration */
+        get: operations["lister_jetons_integration_scenarios__scenario_id__integrations_get"];
+        put?: never;
+        /**
+         * Creer Jeton Integration
+         * @description Jeton permettant à une application externe de synchroniser ce scénario
+         *     (propriétaire seul). Le jeton en clair n'est renvoyé qu'ici.
+         */
+        post: operations["creer_jeton_integration_scenarios__scenario_id__integrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/integrations/{jeton_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoquer Jeton Integration */
+        delete: operations["revoquer_jeton_integration_scenarios__scenario_id__integrations__jeton_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importer Par Integration
+         * @description Point d'entrée des applications externes (ex. PermaGuild) : import
+         *     idempotent (`source` + `id_source` obligatoires pour ne pas dupliquer)
+         *     dans le scénario du jeton. Appliqué sans verrou d'édition.
+         */
+        post: operations["importer_par_integration_integrations_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1166,6 +1250,12 @@ export interface components {
             references_competences: string[];
             /** Origine Id */
             origine_id?: number | null;
+            /** Source Externe */
+            source_externe?: string | null;
+            /** Id Source Externe */
+            id_source_externe?: string | null;
+            /** Coords Gps Source */
+            coords_gps_source?: number[][] | null;
             /** Couleur */
             couleur?: string | null;
             /** Texture */
@@ -1499,6 +1589,8 @@ export interface components {
             geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
             /** Source */
             source: string;
+            /** Coords Gps */
+            coords_gps?: number[][] | null;
             /**
              * Timestamp
              * Format: date-time
@@ -1531,11 +1623,16 @@ export interface components {
         };
         /**
          * ImportElementIn
-         * @description Un élément à importer. `coords` = liste de paires : [lat, lon] si le
-         *     système est 'gps', [x, y] (grille) sinon. 1 paire = point ; ≥3 = polygone ;
-         *     2 = ligne (sauf si `primitive` est fournie). `type` = slug de catalogue
-         *     (défaut : element_libre) ; s'il est incompatible avec la primitive, l'élément
-         *     est importé en élément libre avec un avertissement.
+         * @description Un élément à importer. `coords` = liste de points : [lat, lon] (altitude
+         *     facultative : [lat, lon, alt]) si le système est 'gps', [x, y] (grille)
+         *     sinon. 1 point = point ; ≥3 = polygone ; 2 = ligne (sauf si `primitive` est
+         *     fournie). `type` = slug de catalogue (défaut : element_libre) ; s'il est
+         *     incompatible avec la primitive, l'élément est importé en élément libre avec
+         *     un avertissement.
+         *
+         *     `id_source` : identifiant de l'objet dans le système source (ex. guilde
+         *     implantée PermaGuild, n° de point d'un relevé). Avec `ImportRequest.source`,
+         *     il rend l'import idempotent : un réimport met à jour l'élément lié.
          */
         ImportElementIn: {
             /** Type */
@@ -1549,10 +1646,16 @@ export interface components {
             /** Primitive */
             primitive?: ("point" | "cercle" | "ellipse" | "polygone" | "ligne") | null;
             /** Coords */
-            coords?: [
+            coords?: ([
                 number,
                 number
-            ][];
+            ] | [
+                number,
+                number,
+                number
+            ])[];
+            /** Id Source */
+            id_source?: string | null;
             /** Reference Externe */
             reference_externe?: string | null;
             /** Reference Produit */
@@ -1568,6 +1671,14 @@ export interface components {
             systeme: "gps" | "grille";
             /** Elements */
             elements?: components["schemas"]["ImportElementIn"][];
+            /** Source */
+            source?: string | null;
+            /**
+             * Mode
+             * @default esquisse
+             * @enum {string}
+             */
+            mode: "esquisse" | "releve_terrain";
             /** Perspective Nom */
             perspective_nom?: string | null;
         };
@@ -1575,6 +1686,18 @@ export interface components {
         ImportResultat: {
             /** Crees */
             crees?: components["schemas"]["ElementOut"][];
+            /** Mis A Jour */
+            mis_a_jour?: components["schemas"]["ElementOut"][];
+            /**
+             * Inchanges
+             * @default 0
+             */
+            inchanges: number;
+            /**
+             * Releves
+             * @default 0
+             */
+            releves: number;
             /** Avertissements */
             avertissements?: string[];
             /** Perspective */
@@ -1609,6 +1732,45 @@ export interface components {
         IndicateursRequest: {
             /** Sequence */
             sequence: number;
+        };
+        /** JetonIntegrationCreate */
+        JetonIntegrationCreate: {
+            /** Nom */
+            nom: string;
+        };
+        /** JetonIntegrationCree */
+        JetonIntegrationCree: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Prefixe */
+            prefixe: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Dernier Usage Le */
+            dernier_usage_le: string | null;
+            /** Jeton */
+            jeton: string;
+        };
+        /** JetonIntegrationOut */
+        JetonIntegrationOut: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Prefixe */
+            prefixe: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Dernier Usage Le */
+            dernier_usage_le: string | null;
         };
         /**
          * LimitesUpdate
@@ -1961,6 +2123,11 @@ export interface components {
             owner_id: number | null;
             /** Visibilite */
             visibilite: string;
+            /**
+             * Est Reference
+             * @default false
+             */
+            est_reference: boolean;
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
             /** Flux */
@@ -1995,6 +2162,11 @@ export interface components {
             owner_id: number | null;
             /** Visibilite */
             visibilite: string;
+            /**
+             * Est Reference
+             * @default false
+             */
+            est_reference: boolean;
         };
         /** SignalementOut */
         SignalementOut: {
@@ -2151,6 +2323,10 @@ export interface components {
             editeur_actif: components["schemas"]["EditeurActif"] | null;
             /** Je Suis Editeur */
             je_suis_editeur: boolean;
+            /** Maj Externe Le */
+            maj_externe_le?: string | null;
+            /** Maj Externe Resume */
+            maj_externe_resume?: string | null;
             /** Accorde */
             accorde?: boolean | null;
             /** Detenu */
@@ -2161,6 +2337,10 @@ export interface components {
             editeur_actif: components["schemas"]["EditeurActif"] | null;
             /** Je Suis Editeur */
             je_suis_editeur: boolean;
+            /** Maj Externe Le */
+            maj_externe_le?: string | null;
+            /** Maj Externe Resume */
+            maj_externe_resume?: string | null;
         };
         /** VisibiliteUpdate */
         VisibiliteUpdate: {
@@ -2716,6 +2896,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    definir_reference_scenarios__scenario_id__reference_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4276,6 +4487,138 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResultat"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_jetons_integration_scenarios__scenario_id__integrations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JetonIntegrationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_jeton_integration_scenarios__scenario_id__integrations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JetonIntegrationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JetonIntegrationCree"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoquer_jeton_integration_scenarios__scenario_id__integrations__jeton_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jeton_id: number;
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importer_par_integration_integrations_import_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Jeton d'intégration du scénario */
+                "x-jeton-integration": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

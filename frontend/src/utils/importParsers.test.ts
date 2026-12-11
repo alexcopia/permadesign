@@ -83,3 +83,25 @@ describe('modèles téléchargeables', () => {
     expect(a.elements.map((e) => e.primitive)).toEqual(['point', 'point', 'ligne', 'polygone'])
   })
 })
+
+describe('identifiants et altitude (import idempotent)', () => {
+  it('GeoJSON : id de feature ou propriété, altitude conservée', () => {
+    const geo = JSON.stringify({
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [-0.87, 47.68, 43.5] }, properties: {} },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [-0.87, 47.68] }, properties: { ref: 'B2' } },
+      ],
+    })
+    const a = parserGeoJSON(geo)
+    expect(a.elements[0]).toMatchObject({ id_source: '7', coords: [[47.68, -0.87, 43.5]] })
+    expect(a.elements[1]).toMatchObject({ id_source: 'B2', coords: [[47.68, -0.87]] })
+  })
+
+  it('CSV : colonnes id et altitude', () => {
+    const a = parserCSV('id,lat,lon,altitude\nP1,47.68,-0.87,43.2\nP2,47.69,-0.88,')
+    expect(a.elements.map((e) => e.id_source)).toEqual(['P1', 'P2'])
+    expect(a.elements[0].coords).toEqual([[47.68, -0.87, 43.2]])
+    expect(a.elements[1].coords).toEqual([[47.69, -0.88]])
+  })
+})

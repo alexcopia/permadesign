@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from .annotation import AnnotationOut
@@ -25,6 +27,8 @@ class ScenarioOut(BaseModel):
     version_evaluation: str | None
     owner_id: int | None
     visibilite: str
+    # Scénario de référence du terrain : le seul exportable vers l'ERP.
+    est_reference: bool = False
 
 
 class ScenarioDetailOut(ScenarioOut):
@@ -64,6 +68,10 @@ class PartageOut(BaseModel):
 class VerrouOut(BaseModel):
     editeur_actif: EditeurActif | None
     je_suis_editeur: bool
+    # Dernière mise à jour externe appliquée (ex. synchronisation PermaGuild) :
+    # les clients la détectent pour se rafraîchir.
+    maj_externe_le: datetime | None = None
+    maj_externe_resume: str | None = None
 
 
 class VerrouActionOut(VerrouOut):

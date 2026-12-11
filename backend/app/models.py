@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -115,6 +116,14 @@ class Scenario(Base):
     verrou_battement: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Dernière mise à jour appliquée par une source externe (ex. PermaGuild),
+    # même pendant l'édition d'un designer : signalée aux clients connectés.
+    maj_externe_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    maj_externe_resume: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Scénario de référence du terrain (un seul) : le seul exportable vers
+    # l'ERP. Les variantes gardent les références ERP de leurs éléments (pour
+    # être synchronisées) mais ne peuvent pas écraser les objets ERP.
+    est_reference: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
@@ -140,6 +149,31 @@ class Scenario(Base):
     annotations: Mapped[list["Annotation"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    jetons_integration: Mapped[list["JetonIntegration"]] = relationship(
+        back_populates="scenario", cascade="all, delete-orphan"
+    )
+
+
+class JetonIntegration(Base):
+    """Jeton d'une application externe (ex. PermaGuild) autorisée à synchroniser
+    un scénario (import idempotent), sans compte utilisateur ni verrou
+    d'édition. Seule l'empreinte SHA-256 est stockée ; le jeton en clair n'est
+    montré qu'une fois, à la création. Révocation = suppression."""
+
+    __tablename__ = "jetons_integration"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"))
+    nom: Mapped[str] = mapped_column(String)
+    empreinte: Mapped[str] = mapped_column(String, unique=True)
+    prefixe: Mapped[str] = mapped_column(String)  # début du jeton, pour l'identifier
+    cree_par_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    dernier_usage_le: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    scenario: Mapped["Scenario"] = relationship(back_populates="jetons_integration")
 
 
 class PartageScenario(Base):
@@ -227,9 +261,25 @@ class Element(Base):
     zone_permacole_id: Mapped[int | None] = mapped_column(ForeignKey("elements.id"), nullable=True)
     zones_fonctionnelles_ids: Mapped[list] = mapped_column(JSON, default=list)
 
+    # Identité de l'objet dans l'écosystème ERP, typée « type_objet:id » (ex.
+    # « guild_implantation:42 ») : partagée par l'ERP et PermaGuild, elle sert à
+    # l'export (mise à jour plutôt que création) comme à la synchronisation des
+    # relevés (spec 10.2). Conservée à la duplication ; seul le scénario de
+    # référence est exporté.
     reference_externe: Mapped[str | None] = mapped_column(String, nullable=True)
     reference_produit: Mapped[str | None] = mapped_column(String, nullable=True)
     references_competences: Mapped[list] = mapped_column(JSON, default=list)
+
+    # Liaison à un objet d'une source HORS écosystème ERP (fichier de relevé
+    # RTK, outil tiers) : nom de la source et identifiant de l'objet dans
+    # celle-ci. Les objets de l'écosystème (ERP, PermaGuild) se lient par
+    # reference_externe. Un réimport de la même source met à jour l'élément
+    # lié au lieu d'en créer un autre.
+    source_externe: Mapped[str | None] = mapped_column(String, nullable=True)
+    id_source_externe: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Coordonnées GPS brutes du dernier import ([[lat, lon(, alt)], ...]) :
+    # traçabilité et recalage si l'ancrage du terrain est déplacé.
+    coords_gps_source: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
     scenario: Mapped[Scenario | None] = relationship(
         back_populates="elements", foreign_keys=[scenario_id]
@@ -245,6 +295,14 @@ class Element(Base):
     )
 
 
+Index(
+    "ix_elements_liaison_source",
+    Element.scenario_id,
+    Element.source_externe,
+    Element.id_source_externe,
+)
+
+
 class GeometrieSnapshot(Base):
     """Historique de géométrie : stades esquisse / vérifié terrain, jamais écrasés (spec 6.2)."""
 
@@ -255,6 +313,9 @@ class GeometrieSnapshot(Base):
     stade: Mapped[str] = mapped_column(String)  # 'esquisse' | 'verifie_terrain'
     geometrie: Mapped[dict] = mapped_column(JSON)
     source: Mapped[str] = mapped_column(String, default="permadesign")
+    # Relevé GPS brut ([[lat, lon(, alt)], ...]) quand la capture vient d'un
+    # import géoréférencé ; la géométrie, elle, est en coordonnées de grille.
+    coords_gps: Mapped[list | None] = mapped_column(JSON, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     element: Mapped[Element] = relationship(back_populates="geometrie_snapshots")

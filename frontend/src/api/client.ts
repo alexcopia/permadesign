@@ -45,6 +45,8 @@ export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type LimitesUpdate = components['schemas']['LimitesUpdate']
+export type JetonIntegration = components['schemas']['JetonIntegrationOut']
+export type JetonIntegrationCree = components['schemas']['JetonIntegrationCree']
 
 // Relief réel d'un terrain : métadonnées + altitudes (m), ligne 0 au nord,
 // nb_lignes × nb_colonnes, dans le repère local du terrain (voir utils/geo.ts).
@@ -158,6 +160,14 @@ export const api = {
   libererVerrou: (scenarioId: number) =>
     request<void>(`/scenarios/${scenarioId}/verrou/liberer`, { method: 'POST' }),
 
+  // --- Intégrations externes (jetons d'application, propriétaire) ---
+  listerJetonsIntegration: (scenarioId: number) =>
+    request<JetonIntegration[]>(`/scenarios/${scenarioId}/integrations`),
+  creerJetonIntegration: (scenarioId: number, nom: string) =>
+    request<JetonIntegrationCree>(`/scenarios/${scenarioId}/integrations`, post({ nom })),
+  revoquerJetonIntegration: (scenarioId: number, jetonId: number) =>
+    request<void>(`/scenarios/${scenarioId}/integrations/${jetonId}`, { method: 'DELETE' }),
+
   listerTerrains: () => request<Terrain[]>('/terrains'),
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
@@ -174,6 +184,9 @@ export const api = {
   obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),
   dupliquerScenario: (scenarioId: number, nom: string) =>
     request<Scenario>(`/scenarios/${scenarioId}/dupliquer`, post({ nom })),
+  // Scénario de référence du terrain (seul exportable vers l'ERP).
+  definirScenarioReference: (scenarioId: number) =>
+    request<Scenario>(`/scenarios/${scenarioId}/reference`, { method: 'PUT' }),
   obtenirRapportConfig: () => request<RapportConfig>('/rapport-config'),
   // Rapport ODT : renvoie le fichier binaire (l'arbre de document est composé côté client).
   genererRapportOdt: async (payload: unknown): Promise<Blob> => {

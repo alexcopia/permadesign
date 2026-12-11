@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { api, type ScenarioDetail } from '../api/client'
-import { useDupliquerScenario, useScenarios } from '../api/hooks'
+import { useDefinirScenarioReference, useDupliquerScenario, useScenarios } from '../api/hooks'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
@@ -34,6 +34,7 @@ export function ScenarioHeader({
   const queryClient = useQueryClient()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
   const dupliquer = useDupliquerScenario(scenario.id)
+  const definirReference = useDefinirScenarioReference()
   const { annuler, refaire, peutAnnuler, peutRefaire } = useHistorique(scenario.id)
 
   const panneauxMasques = useUIStore((s) => s.panneauxMasques)
@@ -107,7 +108,7 @@ export function ScenarioHeader({
       >
         {(scenarios ?? [{ id: scenario.id, nom: scenario.nom }]).map((s) => (
           <option key={s.id} value={s.id}>
-            {s.nom}
+            {'est_reference' in s && s.est_reference ? `★ ${s.nom}` : s.nom}
           </option>
         ))}
       </select>
@@ -215,7 +216,12 @@ export function ScenarioHeader({
               <button
                 type="button"
                 role="menuitem"
-                disabled={!edition.enDesign}
+                disabled={!edition.enDesign || !scenario.est_reference}
+                title={
+                  scenario.est_reference
+                    ? 'Créer / mettre à jour les objets ERP de ce scénario'
+                    : 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
+                }
                 onClick={() => {
                   setMenuOuvert(false)
                   void exporterErp()
@@ -223,6 +229,22 @@ export function ScenarioHeader({
               >
                 Exporter vers l'ERP
               </button>
+              {edition.estProprietaire && !scenario.est_reference && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  title="Le scénario de référence est le seul exporté vers l’ERP ; les variantes restent synchronisées avec PermaGuild"
+                  onClick={() => {
+                    setMenuOuvert(false)
+                    definirReference.mutate(scenario.id, {
+                      onSuccess: () => signaler('Ce scénario est désormais la référence du terrain'),
+                      onError: (e) => signaler(e instanceof Error ? e.message : 'Action refusée'),
+                    })
+                  }}
+                >
+                  Définir comme scénario de référence
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"

@@ -75,6 +75,7 @@ class GeometrieSnapshotOut(BaseModel):
     stade: StadeGeometrie
     geometrie: Geometrie
     source: str
+    coords_gps: list[list[float]] | None = None
     timestamp: datetime
 
 
@@ -113,6 +114,11 @@ class ElementOut(BaseModel):
     # Élément source (autre scénario) dont celui-ci est une variante, pour le
     # diff du rapport ODT ; None si créé de novo.
     origine_id: int | None = None
+    # Liaison à l'objet du système source (import idempotent, ex. guilde
+    # implantée PermaGuild) et dernières coordonnées GPS brutes importées.
+    source_externe: str | None = None
+    id_source_externe: str | None = None
+    coords_gps_source: list[list[float]] | None = None
     # Apparence des formes surfaciques.
     couleur: str | None = None
     texture: str | None = None

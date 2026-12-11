@@ -75,6 +75,7 @@ def obtenir_scenario(
         "version_evaluation": scenario.version_evaluation,
         "owner_id": scenario.owner_id,
         "visibilite": scenario.visibilite,
+        "est_reference": scenario.est_reference,
         "elements": [
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],
@@ -100,6 +101,23 @@ def dupliquer_scenario(
     _: Scenario = Depends(exiger_lecture_scenario),
 ):
     return service.dupliquer_scenario(session, scenario_id, data.nom, owner_id=user.id)
+
+
+@router.put("/scenarios/{scenario_id}/reference", response_model=ScenarioOut)
+def definir_reference(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    """Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :
+    décision du propriétaire du terrain."""
+    if not permissions.peut_editer_terrain(session, scenario.terrain, user):
+        raise HTTPException(
+            status_code=403,
+            detail="Seul le propriétaire du terrain désigne le scénario de référence",
+        )
+    return service.definir_reference(session, scenario)
 
 
 # --- Partage & visibilité (propriétaire) -------------------------------------

@@ -2,9 +2,12 @@ import { type FormEvent, useState } from 'react'
 
 import {
   useAjouterPartage,
+  useCreerJetonIntegration,
   useDefinirVisibilite,
+  useJetonsIntegration,
   usePartages,
   useRetirerPartage,
+  useRevoquerJetonIntegration,
 } from '../api/hooks'
 
 export function PartageModal({
@@ -77,10 +80,75 @@ export function PartageModal({
           {partages?.length === 0 && <li className="placeholder">Aucun partage individuel.</li>}
         </ul>
 
+        <Integrations scenarioId={scenario.id} />
+
         <button type="button" className="lien-reset modal-fermer" onClick={onFermer}>
           Fermer
         </button>
       </div>
     </div>
+  )
+}
+
+// Applications externes (ex. PermaGuild) autorisées à synchroniser le scénario
+// via POST /integrations/import (en-tête X-Jeton-Integration). Leurs mises à
+// jour s'appliquent directement, même pendant l'édition d'un designer.
+function Integrations({ scenarioId }: { scenarioId: number }) {
+  const { data: jetons } = useJetonsIntegration(scenarioId)
+  const creer = useCreerJetonIntegration(scenarioId)
+  const revoquer = useRevoquerJetonIntegration(scenarioId)
+  const [nom, setNom] = useState('')
+  const [nouveau, setNouveau] = useState<string | null>(null)
+
+  const soumettre = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!nom.trim()) return
+    const cree = await creer.mutateAsync(nom.trim())
+    setNouveau(cree.jeton)
+    setNom('')
+  }
+
+  return (
+    <>
+      <h3>Applications externes</h3>
+      <p className="hint">
+        Un jeton permet à une application (ex. PermaGuild) de synchroniser ce scénario. Ses mises à
+        jour s’appliquent directement, même pendant l’édition.
+      </p>
+      <form className="partage-ajout" onSubmit={soumettre}>
+        <input placeholder="Nom (ex. PermaGuild)" value={nom} onChange={(e) => setNom(e.target.value)} />
+        <button type="submit" disabled={!nom.trim() || creer.isPending}>
+          Créer un jeton
+        </button>
+      </form>
+      {nouveau && (
+        <p className="jeton-nouveau">
+          Copiez ce jeton maintenant, il ne sera plus affiché :
+          <br />
+          <code>{nouveau}</code>{' '}
+          <button type="button" className="lien-reset" onClick={() => navigator.clipboard?.writeText(nouveau)}>
+            Copier
+          </button>
+        </p>
+      )}
+      <ul className="partage-liste">
+        {(jetons ?? []).map((j) => (
+          <li key={j.id}>
+            <span>
+              {j.nom} <span className="hint">{j.prefixe}…</span>
+            </span>
+            <span className="hint">
+              {j.dernier_usage_le
+                ? `utilisé le ${new Date(j.dernier_usage_le).toLocaleDateString('fr-FR')}`
+                : 'jamais utilisé'}
+            </span>
+            <button type="button" className="lien-reset" onClick={() => revoquer.mutate(j.id)}>
+              Révoquer
+            </button>
+          </li>
+        ))}
+        {jetons?.length === 0 && <li className="placeholder">Aucune application autorisée.</li>}
+      </ul>
+    </>
   )
 }

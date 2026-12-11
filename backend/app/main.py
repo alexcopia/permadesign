@@ -83,3 +83,5 @@ app.include_router(evaluation.router, dependencies=AUTH)
 app.include_router(export.router, dependencies=AUTH)
 app.include_router(rapport.router, dependencies=AUTH)
 app.include_router(import_elements.router, dependencies=AUTH)
+# Applications externes : authentifiées par jeton d'intégration (pas de JWT).
+app.include_router(import_elements.router_integrations)

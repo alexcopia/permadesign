@@ -11,8 +11,31 @@ def creer_scenario(
     session: Session, terrain_id: int, data: ScenarioCreate, owner_id: int | None = None
 ) -> Scenario:
     obtenir_terrain(session, terrain_id)
-    scenario = Scenario(terrain_id=terrain_id, nom=data.nom, owner_id=owner_id)
+    # Le premier scénario d'un terrain en devient la référence (export ERP).
+    premier = scenario_de_reference(session, terrain_id) is None
+    scenario = Scenario(
+        terrain_id=terrain_id, nom=data.nom, owner_id=owner_id, est_reference=premier
+    )
     session.add(scenario)
+    session.flush()
+    return scenario
+
+
+def scenario_de_reference(session: Session, terrain_id: int) -> Scenario | None:
+    return session.scalars(
+        select(Scenario).where(Scenario.terrain_id == terrain_id, Scenario.est_reference)
+    ).first()
+
+
+def definir_reference(session: Session, scenario: Scenario) -> Scenario:
+    """Désigne le scénario de référence du terrain (un seul) : le seul exporté
+    vers l'ERP. Les éléments des autres scénarios gardent leurs références ERP
+    (synchronisation des relevés) mais ne peuvent plus écraser les objets ERP."""
+    for autre in session.scalars(
+        select(Scenario).where(Scenario.terrain_id == scenario.terrain_id, Scenario.est_reference)
+    ):
+        autre.est_reference = False
+    scenario.est_reference = True
     session.flush()
     return scenario
 
@@ -59,8 +82,11 @@ def dupliquer_scenario(
     session: Session, scenario_id: int, nom: str, owner_id: int | None = None
 ) -> Scenario:
     """Duplication ponctuelle (spec 12.15) : copie l'état courant, sans historique
-    (unique stade esquisse), sans rendements, sans notation, et réinitialise
-    systématiquement reference_externe. Le duplicata appartient au duplicateur."""
+    (unique stade esquisse), sans rendements, sans notation. Les références ERP
+    sont conservées : la variante reste liée aux mêmes objets réels (ex. guildes
+    implantées suivies par PermaGuild) et reçoit leurs relevés ; elle n'est pas
+    le scénario de référence, donc jamais exportée vers l'ERP (pas d'écrasement
+    des objets du scénario de référence). Le duplicata appartient au duplicateur."""
     original = obtenir_scenario(session, scenario_id)
     copie = Scenario(terrain_id=original.terrain_id, nom=nom, owner_id=owner_id)
     session.add(copie)
@@ -81,7 +107,12 @@ def dupliquer_scenario(
             nom=element.nom,
             description=element.description,
             visible=element.visible,
-            reference_externe=None,  # jamais copié (spec 12.15)
+            # Même objet réel, même identité : chaque scénario peut ensuite
+            # être synchronisé avec l'écosystème ou la source de relevé.
+            reference_externe=element.reference_externe,
+            source_externe=element.source_externe,
+            id_source_externe=element.id_source_externe,
+            coords_gps_source=element.coords_gps_source,
             reference_produit=element.reference_produit,
             references_competences=list(element.references_competences or []),
             couleur=element.couleur,

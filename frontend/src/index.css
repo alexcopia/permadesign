@@ -2120,3 +2120,39 @@ input:disabled {
 .limites-terrain.mode-deplacer .poignee-milieu {
   display: none;
 }
+
+/* Import : options (source, mode) et bilan. */
+.import-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+}
+
+.import-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.import-bilan {
+  margin: 0.4rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+
+.jeton-nouveau {
+  padding: 0.45rem 0.55rem;
+  border: 1px dashed var(--vert);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+.badge-reference {
+  font-size: 0.68rem;
+  padding: 0.05rem 0.35rem;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: rgba(98, 140, 70, 0.18);
+  color: #3d5a2a;
+}

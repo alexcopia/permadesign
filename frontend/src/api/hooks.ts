@@ -84,6 +84,30 @@ export function useEtatVerrou(scenarioId: number, enabled: boolean) {
   })
 }
 
+// Jetons des applications externes autorisées à synchroniser le scénario.
+export function useJetonsIntegration(scenarioId: number) {
+  return useQuery({
+    queryKey: ['integrations', scenarioId],
+    queryFn: () => api.listerJetonsIntegration(scenarioId),
+  })
+}
+
+export function useCreerJetonIntegration(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (nom: string) => api.creerJetonIntegration(scenarioId, nom),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['integrations', scenarioId] }),
+  })
+}
+
+export function useRevoquerJetonIntegration(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (jetonId: number) => api.revoquerJetonIntegration(scenarioId, jetonId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['integrations', scenarioId] }),
+  })
+}
+
 export function usePartages(scenarioId: number, enabled: boolean) {
   return useQuery({
     queryKey: ['partages', scenarioId],
@@ -237,6 +261,18 @@ export function useDupliquerScenario(scenarioId: number) {
   return useMutation({
     mutationFn: (nom: string) => api.dupliquerScenario(scenarioId, nom),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terrains'] }),
+  })
+}
+
+// Désigne le scénario de référence du terrain (propriétaire du terrain).
+export function useDefinirScenarioReference() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (scenarioId: number) => api.definirScenarioReference(scenarioId),
+    onSuccess: (scenario) => {
+      queryClient.invalidateQueries({ queryKey: ['terrains', scenario.terrain_id, 'scenarios'] })
+      queryClient.invalidateQueries({ queryKey: ['scenarios'] })
+    },
   })
 }
 

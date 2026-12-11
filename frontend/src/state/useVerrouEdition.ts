@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { api, type ScenarioDetail } from '../api/client'
 import { useEtatVerrou } from '../api/hooks'
+import { useHistoriqueStore } from './historique'
 
 /**
  * Verrou d'édition côté client : un seul éditeur actif à la fois.
@@ -64,6 +65,24 @@ export function useVerrouEdition(scenario: ScenarioDetail | undefined) {
     }, 10000)
     return () => clearInterval(timer)
   }, [jeSuisEditeur, id, rafraichir])
+
+  // Mise à jour externe (ex. synchronisation PermaGuild) : appliquée côté
+  // serveur même pendant l'édition. On recharge le scénario et on vide
+  // l'historique d'annulation (un Ctrl+Z ne doit pas défaire la mise à jour).
+  const majExterneVue = useRef<string | null | undefined>(undefined)
+  const majExterne = verrou?.maj_externe_le
+  useEffect(() => {
+    if (verrou === undefined) return
+    const precedente = majExterneVue.current
+    majExterneVue.current = majExterne ?? null
+    if (precedente === undefined || !majExterne || precedente === majExterne) return
+    queryClient.invalidateQueries({ queryKey: ['scenarios', id] })
+    useHistoriqueStore.getState().reinitialiser()
+    setMessage(
+      `Mise à jour externe appliquée — ${verrou.maj_externe_resume ?? 'source externe'}.` +
+        ' Historique d’annulation réinitialisé.',
+    )
+  }, [verrou, majExterne, queryClient, id])
 
   // Relâche le verrou en quittant le scénario (le TTL couvre la fermeture d'onglet).
   useEffect(

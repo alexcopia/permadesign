@@ -815,6 +815,54 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/reference": {
+      "put": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Definir Reference",
+        "description": "Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :\ndécision du propriétaire du terrain.",
+        "operationId": "definir_reference_scenarios__scenario_id__reference_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/visibilite": {
       "put": {
         "tags": [
@@ -3235,7 +3283,7 @@
           "import"
         ],
         "summary": "Importer Depuis Permaguild",
-        "description": "Importe des éléments depuis une application de type PermaGuild (adaptateur).",
+        "description": "Synchronise les guildes implantées suivies dans PermaGuild (adaptateur).\nMise à jour externe : appliquée sans verrou d'édition, même si un designer\na la main (il en est notifié).",
         "operationId": "importer_depuis_permaguild_scenarios__scenario_id__elements_import_permaguild_post",
         "security": [
           {
@@ -3253,6 +3301,217 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultat"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/integrations": {
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Creer Jeton Integration",
+        "description": "Jeton permettant à une application externe de synchroniser ce scénario\n(propriétaire seul). Le jeton en clair n'est renvoyé qu'ici.",
+        "operationId": "creer_jeton_integration_scenarios__scenario_id__integrations_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JetonIntegrationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JetonIntegrationCree"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Lister Jetons Integration",
+        "operationId": "lister_jetons_integration_scenarios__scenario_id__integrations_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JetonIntegrationOut"
+                  },
+                  "title": "Response Lister Jetons Integration Scenarios  Scenario Id  Integrations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/integrations/{jeton_id}": {
+      "delete": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Revoquer Jeton Integration",
+        "operationId": "revoquer_jeton_integration_scenarios__scenario_id__integrations__jeton_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jeton_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Jeton Id"
+            }
+          },
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/import": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Importer Par Integration",
+        "description": "Point d'entrée des applications externes (ex. PermaGuild) : import\nidempotent (`source` + `id_source` obligatoires pour ne pas dupliquer)\ndans le scénario du jeton. Appliqué sans verrou d'édition.",
+        "operationId": "importer_par_integration_integrations_import_post",
+        "parameters": [
+          {
+            "name": "x-jeton-integration",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Jeton d'intégration du scénario",
+              "title": "X-Jeton-Integration"
+            },
+            "description": "Jeton d'intégration du scénario"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4007,6 +4266,45 @@
               }
             ],
             "title": "Origine Id"
+          },
+          "source_externe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Externe"
+          },
+          "id_source_externe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Source Externe"
+          },
+          "coords_gps_source": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coords Gps Source"
           },
           "couleur": {
             "anyOf": [
@@ -5370,6 +5668,23 @@
             "type": "string",
             "title": "Source"
           },
+          "coords_gps": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coords Gps"
+          },
           "timestamp": {
             "type": "string",
             "format": "date-time",
@@ -5502,20 +5817,51 @@
           },
           "coords": {
             "items": {
-              "prefixItems": [
+              "anyOf": [
                 {
-                  "type": "number"
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
                 },
                 {
-                  "type": "number"
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 3,
+                  "minItems": 3
                 }
-              ],
-              "type": "array",
-              "maxItems": 2,
-              "minItems": 2
+              ]
             },
             "type": "array",
             "title": "Coords"
+          },
+          "id_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id Source"
           },
           "reference_externe": {
             "anyOf": [
@@ -5542,7 +5888,7 @@
         },
         "type": "object",
         "title": "ImportElementIn",
-        "description": "Un élément à importer. `coords` = liste de paires : [lat, lon] si le\nsystème est 'gps', [x, y] (grille) sinon. 1 paire = point ; ≥3 = polygone ;\n2 = ligne (sauf si `primitive` est fournie). `type` = slug de catalogue\n(défaut : element_libre) ; s'il est incompatible avec la primitive, l'élément\nest importé en élément libre avec un avertissement."
+        "description": "Un élément à importer. `coords` = liste de points : [lat, lon] (altitude\nfacultative : [lat, lon, alt]) si le système est 'gps', [x, y] (grille)\nsinon. 1 point = point ; ≥3 = polygone ; 2 = ligne (sauf si `primitive` est\nfournie). `type` = slug de catalogue (défaut : element_libre) ; s'il est\nincompatible avec la primitive, l'élément est importé en élément libre avec\nun avertissement.\n\n`id_source` : identifiant de l'objet dans le système source (ex. guilde\nimplantée PermaGuild, n° de point d'un relevé). Avec `ImportRequest.source`,\nil rend l'import idempotent : un réimport met à jour l'élément lié."
       },
       "ImportRequest": {
         "properties": {
@@ -5561,6 +5907,27 @@
             },
             "type": "array",
             "title": "Elements"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "esquisse",
+              "releve_terrain"
+            ],
+            "title": "Mode",
+            "default": "esquisse"
           },
           "perspective_nom": {
             "anyOf": [
@@ -5585,6 +5952,23 @@
             },
             "type": "array",
             "title": "Crees"
+          },
+          "mis_a_jour": {
+            "items": {
+              "$ref": "#/components/schemas/ElementOut"
+            },
+            "type": "array",
+            "title": "Mis A Jour"
+          },
+          "inchanges": {
+            "type": "integer",
+            "title": "Inchanges",
+            "default": 0
+          },
+          "releves": {
+            "type": "integer",
+            "title": "Releves",
+            "default": 0
           },
           "avertissements": {
             "items": {
@@ -5678,6 +6062,110 @@
         ],
         "title": "IndicateursRequest",
         "description": "Appel debounce : numéro de séquence côté client, modèle+version au contrat (spec 11)."
+      },
+      "JetonIntegrationCreate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "JetonIntegrationCreate"
+      },
+      "JetonIntegrationCree": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "prefixe": {
+            "type": "string",
+            "title": "Prefixe"
+          },
+          "cree_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cree Le"
+          },
+          "dernier_usage_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dernier Usage Le"
+          },
+          "jeton": {
+            "type": "string",
+            "title": "Jeton"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nom",
+          "prefixe",
+          "cree_le",
+          "dernier_usage_le",
+          "jeton"
+        ],
+        "title": "JetonIntegrationCree"
+      },
+      "JetonIntegrationOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "prefixe": {
+            "type": "string",
+            "title": "Prefixe"
+          },
+          "cree_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cree Le"
+          },
+          "dernier_usage_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dernier Usage Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nom",
+          "prefixe",
+          "cree_le",
+          "dernier_usage_le"
+        ],
+        "title": "JetonIntegrationOut"
       },
       "LimitesUpdate": {
         "properties": {
@@ -6484,6 +6972,11 @@
             "type": "string",
             "title": "Visibilite"
           },
+          "est_reference": {
+            "type": "boolean",
+            "title": "Est Reference",
+            "default": false
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/ElementOut"
@@ -6617,6 +7110,11 @@
           "visibilite": {
             "type": "string",
             "title": "Visibilite"
+          },
+          "est_reference": {
+            "type": "boolean",
+            "title": "Est Reference",
+            "default": false
           }
         },
         "type": "object",
@@ -7095,6 +7593,29 @@
             "type": "boolean",
             "title": "Je Suis Editeur"
           },
+          "maj_externe_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Externe Le"
+          },
+          "maj_externe_resume": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Externe Resume"
+          },
           "accorde": {
             "anyOf": [
               {
@@ -7140,6 +7661,29 @@
           "je_suis_editeur": {
             "type": "boolean",
             "title": "Je Suis Editeur"
+          },
+          "maj_externe_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Externe Le"
+          },
+          "maj_externe_resume": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Externe Resume"
           }
         },
         "type": "object",

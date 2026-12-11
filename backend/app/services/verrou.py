@@ -40,6 +40,8 @@ def etat(scenario: Scenario, user: User, now: datetime | None = None) -> dict:
     return {
         "editeur_actif": {"id": tenant.id, "nom": tenant.nom} if tenant else None,
         "je_suis_editeur": bool(tenant and tenant.id == user.id),
+        "maj_externe_le": scenario.maj_externe_le,
+        "maj_externe_resume": scenario.maj_externe_resume,
     }
 
 

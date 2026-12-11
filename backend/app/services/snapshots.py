@@ -16,6 +16,7 @@ from ..models import Element, Scenario
 from ..ports.export_erp import ExportErpPort
 from . import elements as elements_service
 from . import flux as flux_service
+from .erreurs import ValidationMetierError
 from .scenarios import obtenir_scenario
 
 SNAPSHOTS_DIR = Path(__file__).resolve().parent.parent.parent / "snapshots"
@@ -133,15 +134,29 @@ def creer_point_de_controle(session: Session, scenario_id: int, message: str | N
 
 def exporter_vers_erp(session: Session, scenario_id: int, port: ExportErpPort) -> dict:
     """Compare l'état courant au dernier snapshot committé : créations, mises à
-    jour, archivages (suppression propagée comme archivage) — spec 10.3."""
+    jour, archivages (suppression propagée comme archivage) — spec 10.3.
+    Réservé au scénario de référence du terrain : les variantes partagent les
+    références ERP de leurs éléments et écraseraient ses objets."""
     initialiser_depot()
     scenario = obtenir_scenario(session, scenario_id)
+    if not scenario.est_reference:
+        raise ValidationMetierError(
+            "Seul le scénario de référence du terrain est exportable vers l'ERP : "
+            "désignez ce scénario comme référence pour l'exporter"
+        )
     dernier = charger_dernier_snapshot(scenario_id)
     anciens = {e["id"]: e for e in (dernier or {}).get("elements", [])}
 
     courants: dict[int, Element] = {e.id: e for e in scenario.elements}
-    creations = [eid for eid in courants if eid not in anciens]
-    mises_a_jour = []
+    # Un élément déjà lié à un objet ERP (guilde implantée importée de
+    # PermaGuild, variante devenue référence) n'est jamais une création : son
+    # objet existe, il est mis à jour.
+    creations = [
+        eid for eid, e in courants.items() if eid not in anciens and not e.reference_externe
+    ]
+    mises_a_jour = [
+        eid for eid, e in courants.items() if eid not in anciens and e.reference_externe
+    ]
     for eid, element in courants.items():
         ancien = anciens.get(eid)
         if ancien is None:

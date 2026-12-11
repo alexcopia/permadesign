@@ -11,6 +11,15 @@ from app.models import Base
 from app.seed import seed_catalogue
 
 
+@pytest.fixture(autouse=True)
+def depot_snapshots_isole(tmp_path, monkeypatch):
+    """Points de contrôle / export ERP dans un dépôt jetable, jamais dans
+    backend/snapshots (dépôt réel)."""
+    from app.services import snapshots
+
+    monkeypatch.setattr(snapshots, "SNAPSHOTS_DIR", tmp_path / "snapshots")
+
+
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://")

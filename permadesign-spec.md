@@ -238,10 +238,11 @@ Le flux est toujours dirigé, de la source vers la destination.
 
 - `reference_externe` pointe **uniquement** vers un identifiant d'objet ERP, jamais directement vers un fichier ou système technique externe (IFC, SketchUp). L'ERP est la source de vérité unique pour ces objets, leurs fichiers et leurs révisions.
 - Champ optionnel : vide tant qu'aucun export/liaison n'a eu lieu (un élément peut exister en esquisse avant qu'un objet ERP correspondant existe).
+- **Identité unique d'écosystème** : la référence est typée `type_objet:id` (ex. `guild_implantation:42`). PermaGuild appartient au même écosystème que l'ERP (une guilde implantée *est* l'objet ERP `GuildImplantation`) : la même référence sert à l'export ERP et à la synchronisation des relevés PermaGuild (import idempotent). Les sources hors écosystème (fichiers de relevé, outils tiers) se lient par un couple distinct `source_externe` / `id_source_externe`.
 
 ### 10.3 Export vers l'ERP
 
-- Action déclenchable sur n'importe quel scénario, à tout moment, sans verrou de statut.
+- Action réservée au **scénario de référence** du terrain (un seul par terrain, désigné par le propriétaire du terrain ; par défaut le premier scénario créé), à tout moment, sans verrou de statut. Les variantes partagent les références ERP de leurs éléments (12.15) : les exporter écraserait les objets du scénario de référence.
 - Le dernier snapshot JSON committé sert de référence de comparaison : l'état courant du scénario est comparé à ce snapshot pour produire trois listes — **créations**, **mises à jour**, **archivages**.
 - La suppression d'un élément déjà exporté est **propagée** à l'ERP au prochain export, comme signal d'archivage (pas de perte silencieuse d'information côté ERP).
 - Flux **à sens unique** pour le MVP (PermaDesign → ERP). Un canal retour (ERP → PermaDesign, ex. pour pousser un stade *réalisé* après construction) est explicitement **hors périmètre** pour l'instant, mais reste compatible avec l'extensibilité déjà prévue du mécanisme d'historique de géométrie.
@@ -362,7 +363,7 @@ Seul le point GPS bloque la création. L'échelle (mètres par cellule de grille
 
 - Un nouveau scénario peut être créé vide (héritant uniquement des éléments préexistants CMP du Terrain, section 9), ou par **duplication ponctuelle** d'un scénario existant, qui en copie l'état courant comme point de départ indépendant. Pas de lien vivant ensuite entre l'original et la copie, cohérent avec l'absence de branches/fusion.
 - La duplication ne copie **pas** l'historique : chaque élément dupliqué repart avec un unique stade esquisse correspondant à son état courant au moment de la copie, sans reprendre les stades vérifié terrain antérieurs ni l'historique de rendement (6.4) — un scénario dupliqué est une nouvelle variante hypothétique, pas la continuation d'un relevé terrain réel.
-- La duplication **réinitialise systématiquement** `reference_externe` sur tous les éléments copiés : sans cela, un export du scénario dupliqué mettrait à jour par erreur les objets ERP déjà liés au scénario d'origine plutôt que d'en créer de nouveaux (10.3).
+- La duplication **conserve** `reference_externe` : la variante reste liée aux mêmes objets réels (ex. guildes implantées) et reçoit leurs relevés PermaGuild. Elle n'est pas le scénario de référence, donc jamais exportée vers l'ERP (10.3) — sauf si elle est désignée comme nouvelle référence.
 - La notation permacole persistée (11) n'est pas copiée : un scénario dupliqué démarre sans historique d'évaluation, à réévaluer.
 - La bascule entre scénarios d'un même terrain se fait par un **sélecteur direct dans le canvas** (barre ou en-tête persistant), sans quitter la vue de dessin. Ce même en-tête porte vraisemblablement aussi la bascule esquisse/terrain (12.5) et les actions dupliquer/nouveau scénario/exporter vers l'ERP (10.3).
 
