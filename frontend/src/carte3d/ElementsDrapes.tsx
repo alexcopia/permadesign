@@ -7,6 +7,7 @@ import type { Catalogue, ReliefTerrain, ScenarioDetail } from '../api/client'
 import { COULEUR_SELECTION } from '../canvas/iconRegistry'
 import { useUIStore } from '../state/uiStore'
 import type { RepereScene } from './relief'
+import type { GeometrieTemporaire } from './useInteractions3D'
 import { construireRendus, type Libelle, type RenduPoint, type RenduSurface } from './rendusElements'
 
 // Éléments du scénario drapés sur le relief (projeté) : surfaces et zones
@@ -18,27 +19,32 @@ export function ElementsDrapes({
   catalogue,
   relief,
   rs,
+  remplacement,
+  texture,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   relief: ReliefTerrain | null
   rs: RepereScene
+  // Géométrie en cours de glisser (déplacement, poignée), affichée à la place.
+  remplacement?: GeometrieTemporaire | null
+  texture: CanvasTexture
 }) {
   const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
   const selection = useUIStore((s) => s.selectionIds)
   const { rendus, libelles } = useMemo(
     () =>
       construireRendus(
-        scenario.elements,
+        remplacement
+          ? scenario.elements.map((e) => (e.id === remplacement.id ? { ...e, geometrie: remplacement.geometrie, derniere_capture: null } : e))
+          : scenario.elements,
         new Map(catalogue.types.map((t) => [t.slug, t])),
         relief,
         rs,
         vueTerrain,
       ),
-    [scenario.elements, catalogue.types, relief, rs, vueTerrain],
+    [scenario.elements, catalogue.types, relief, rs, vueTerrain, remplacement],
   )
-  const textureRonde = useMemo(creerTextureRonde, [])
-  useEffect(() => () => textureRonde.dispose(), [textureRonde])
 
   return (
     <>
@@ -46,7 +52,7 @@ export function ElementsDrapes({
         const selectionne = selection.includes(r.id)
         if (r.genre === 'surface') return <Surface key={`s${k}`} rendu={r} selectionne={selectionne} />
         if (r.genre === 'point')
-          return <Pastille key={`p${k}`} rendu={r} selectionne={selectionne} texture={textureRonde} />
+          return <Pastille key={`p${k}`} rendu={r} selectionne={selectionne} texture={texture} />
         return (
           <group key={`l${k}`}>
             {r.points.length >= 2 && (
@@ -149,22 +155,6 @@ function Pastille({
   )
 }
 
-// Disque blanc cerclé de sombre (teinté par la couleur du matériau).
-function creerTextureRonde(): CanvasTexture {
-  const taille = 64
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = taille
-  const ctx = canvas.getContext('2d')!
-  ctx.beginPath()
-  ctx.arc(taille / 2, taille / 2, taille / 2 - 2, 0, Math.PI * 2)
-  ctx.fillStyle = '#3a372f'
-  ctx.fill()
-  ctx.beginPath()
-  ctx.arc(taille / 2, taille / 2, taille / 2 - 9, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffffff'
-  ctx.fill()
-  return new CanvasTexture(canvas)
-}
 
 // Libellé en sprite à taille fixe à l'écran (texte dessiné sur canvas) : pas
 // de Html drei, dont le démontage pendant un rendu produit des avertissements.

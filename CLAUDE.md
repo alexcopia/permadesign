@@ -145,6 +145,19 @@ cd frontend && npm run generate:types                       # → src/types/api.
 - Zones permacoles : `attributs.numero_zone` ; échelle de couleurs par nature
   (`iconRegistry.ts`). Un élément peut relever de plusieurs perspectives.
 
+### Carte 3D (`carte3d/`, Three.js / react-three-fiber)
+
+- Relief réel (MNT IGN) + modelé des ouvrages (relief **projeté**, teinte
+  déblai/remblai, bilan) ; éléments drapés (`drapage.ts`, `rendusElements.ts`
+  purs ; `ElementsDrapes.tsx`).
+- **Édition en 3D** (`useInteractions3D.ts`) : le pointeur est posé sur le
+  relief (`pointeur3d.ts` : rayon caméra → relief, et projecteur monde → écran),
+  puis la logique **2D est réutilisée telle quelle** en coordonnées de grille
+  (`usePose`, `accrocher`, `hitTest`, `useActionsCanvas`,
+  `MenuContextuelCanvas`, `useRaccourcisClavier`). Un appui non consommé
+  (fond, Maj, molette) est laissé aux contrôles de caméra. Ne pas modifier le
+  canvas 2D pour les besoins de la 3D.
+
 ### Panneaux
 
 - `ScenarioPage.tsx` orchestre : en-tête, catalogue (`Toolbar.tsx`), canvas,

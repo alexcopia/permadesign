@@ -1,16 +1,23 @@
 import type { CameraControls } from '@react-three/drei'
 import { Line } from '@react-three/drei'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useThree } from '@react-three/fiber'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import type { Camera } from 'three'
 
 import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
 import { useImporterRelief, useModeleTerrain, useRelief, useTerrain } from '../api/hooks'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { pointDansPolygone } from '../canvas/hitTest'
+import { FicheSurvol } from '../canvas/FicheSurvol'
+import { BandeauxCanvas } from '../canvas/HudCanvas'
 import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
+import { MenuContextuelCanvas } from '../canvas/MenuContextuelCanvas'
 import type { Point2D } from '../canvas/projection'
 import { useUIStore } from '../state/uiStore'
+import { formatterGps } from '../utils/geo'
 import { BasculeMoteur } from './BasculeMoteur'
 import { ElementsDrapes } from './ElementsDrapes'
+import { creerTextureRonde } from './textures3d'
 import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
 import { altitudeGrille, draperPolyligne, grilleVersScene, reliefProjete, type RepereScene } from './relief'
 import {
@@ -22,18 +29,24 @@ import {
   type TailleCanvas,
 } from './sceneCommune'
 import { cadrerSurPoints, versTuples } from './camera'
+import { SurcouchesEdition3D } from './SurcouchesEdition3D'
+import { useInteractions3D } from './useInteractions3D'
 
 interface Props {
   scenario: ScenarioDetail
   catalogue: Catalogue
+  onExtremitesFlux: (sourceId: number, destinationId: number) => void
+  // Faux en mode viewer / sans le verrou d'édition : lecture seule.
+  editable?: boolean
 }
 
 // Carte 3D : relief réel du terrain (MNT IGN), grille de conception drapée,
 // parcelle et éléments drapés. Relief « projeté » = relief initial
 // (préexistant, jamais modifié) + modelé des ouvrages du scénario (mares,
 // fossés, baissières, terrassements…), avec teinte déblai / remblai et bilan.
-// Navigation : voir CanvasCarte. Édition : jalon J4 (moteur 2D en attendant).
-export function Carte3D({ scenario, catalogue }: Props) {
+// Navigation : voir CanvasCarte. Édition : mêmes gestes qu'en 2D, le pointeur
+// étant posé sur le relief (useInteractions3D).
+export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true }: Props) {
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const { data: reliefInitial, isLoading } = useRelief(scenario.terrain_id)
   const { data: modele } = useModeleTerrain(scenario.id)
@@ -42,6 +55,14 @@ export function Carte3D({ scenario, catalogue }: Props) {
   const importer = useImporterRelief(scenario.terrain_id)
   const exageration = useUIStore((s) => s.exagerationRelief)
   const controlsRef = useRef<CameraControls>(null)
+  const cameraRef = useRef<Camera>(null)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const unites = useUIStore((s) => s.unites)
+  const modeFlux = useUIStore((s) => s.modeFlux)
+  const fluxSourceId = useUIStore((s) => s.fluxSourceId)
+  const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
+  const texture = useMemo(creerTextureRonde, [])
+  useEffect(() => () => texture.dispose(), [texture])
   const [plan, setPlan] = useState(false)
   const [tailleCanvas, setTailleCanvas] = useState<TailleCanvas>({ largeur: 0, hauteur: 0 })
 
@@ -94,6 +115,22 @@ export function Carte3D({ scenario, catalogue }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terrain, reliefInitial, isLoading, tailleCanvas])
 
+  const interactions = useInteractions3D({
+    scenario,
+    catalogue,
+    terrain,
+    relief: relief ?? null,
+    rs,
+    wrapperRef,
+    cameraRef,
+    controlsRef,
+    taille: tailleCanvas,
+    editable,
+    onExtremitesFlux,
+    cadrerTerrain: () => cadrer(true),
+  })
+  const { survol, menu, pointClique, rectangle } = interactions
+
   const basculerPlan = () => {
     const c = controlsRef.current
     if (!c) return
@@ -102,8 +139,13 @@ export function Carte3D({ scenario, catalogue }: Props) {
   }
 
   return (
-    <div className="canvas-wrapper carte3d">
+    <div
+      ref={wrapperRef}
+      className={`canvas-wrapper carte3d${interactions.outilArme && interactions.peutEditer ? ' pose' : ''}`}
+      {...interactions.gestionnaires}
+    >
       <CanvasCarte controlsRef={controlsRef} onTaille={setTailleCanvas}>
+        <PontCamera cameraRef={cameraRef} />
         {terrain && rs && (
           <>
             <Sol
@@ -114,7 +156,28 @@ export function Carte3D({ scenario, catalogue }: Props) {
               deltas={deltas}
               deblaiRemblai={deblaiRemblai}
             />
-            <ElementsDrapes scenario={scenario} catalogue={catalogue} relief={relief ?? null} rs={rs} />
+            <ElementsDrapes
+              scenario={scenario}
+              catalogue={catalogue}
+              relief={relief ?? null}
+              rs={rs}
+              remplacement={interactions.geoTemporaire}
+              texture={texture}
+            />
+            <SurcouchesEdition3D
+              scenario={scenario}
+              relief={relief ?? null}
+              rs={rs}
+              selection={interactions.selectionPrincipale}
+              peutEditer={interactions.peutEditer}
+              outilArme={interactions.outilArme}
+              typeOutil={
+                interactions.outilArme ? interactions.typesParSlug.get(interactions.outilArme.type) : undefined
+              }
+              traceEnCours={interactions.traceEnCours}
+              curseurMonde={interactions.curseurMonde}
+              texture={texture}
+            />
           </>
         )}
       </CanvasCarte>
@@ -154,6 +217,51 @@ export function Carte3D({ scenario, catalogue }: Props) {
         )}
       </div>
       {projete && modele && <BilanModeleEncart bilan={modele.bilan} />}
+      <BandeauxCanvas
+        peutEditer={interactions.peutEditer}
+        editable={editable}
+        vueTerrain={vueTerrain}
+        modeFlux={modeFlux}
+        fluxSourceId={fluxSourceId}
+      />
+      {rectangle && (
+        <div
+          className="rectangle-selection-3d"
+          style={{
+            left: Math.min(rectangle.a.x, rectangle.b.x),
+            top: Math.min(rectangle.a.y, rectangle.b.y),
+            width: Math.abs(rectangle.b.x - rectangle.a.x),
+            height: Math.abs(rectangle.b.y - rectangle.a.y),
+          }}
+        />
+      )}
+      {survol && (
+        <FicheSurvol
+          element={survol.element}
+          x={survol.x}
+          y={survol.y}
+          largeurCanvas={wrapperRef.current?.clientWidth ?? null}
+          type={interactions.typesParSlug.get(survol.element.type_catalogue)}
+          elements={scenario.elements}
+          tailleCelluleM={interactions.tailleCelluleM}
+          unites={unites}
+        />
+      )}
+      {pointClique && (
+        <div className="coords-gps" title="Coordonnées GPS approximatives et altitude du dernier clic">
+          <span className="coords-gps-icone">⌖</span> {formatterGps(pointClique)}
+          {pointClique.altitude != null &&
+            ` · ${pointClique.altitude.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`}
+        </div>
+      )}
+      {menu && (
+        <MenuContextuelCanvas
+          menu={menu}
+          scenario={scenario}
+          actions={interactions.actions}
+          onFermer={() => interactions.setMenu(null)}
+        />
+      )}
 
       {relief && <LegendeRelief relief={relief} />}
       {!isLoading && !relief && (
@@ -172,6 +280,15 @@ export function Carte3D({ scenario, catalogue }: Props) {
       )}
     </div>
   )
+}
+
+// Expose la caméra de la scène aux interactions (hors du Canvas).
+function PontCamera({ cameraRef }: { cameraRef: RefObject<Camera | null> }) {
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    cameraRef.current = camera
+  }, [camera, cameraRef])
+  return null
 }
 
 // --- Sol : relief (ou plat), parcelle claire et grille ------------------------

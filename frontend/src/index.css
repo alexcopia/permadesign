@@ -2187,3 +2187,14 @@ input:disabled {
   background: rgba(98, 140, 70, 0.18);
   color: #3d5a2a;
 }
+
+/* Carte 3D : rectangle de sélection (Ctrl+glisser), curseur de pose. */
+.rectangle-selection-3d {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed #c07b3a;
+  background: rgba(192, 123, 58, 0.1);
+}
+.carte3d.pose canvas {
+  cursor: crosshair;
+}

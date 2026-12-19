@@ -92,11 +92,11 @@ export function ScenarioPage() {
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
   // Édition possible uniquement en mode design (droits + verrou), à l'esquisse
-  // et à un palier de zoom éditable. Carte 3D : lecture seule jusqu'au jalon J4.
+  // et à un palier de zoom éditable (2D ; la carte 3D n'a pas de paliers).
   const peutEditer =
-    !moteur3D &&
     edition.enDesign &&
-    editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
+    (moteur3D || editionPossible(palierPourZoom(camera.zoom))) &&
+    vueGeometrie === 'esquisse'
 
   return (
     <div className="scenario-layout">
@@ -122,7 +122,12 @@ export function ScenarioPage() {
         )}
         {moteur3D ? (
           <Suspense fallback={<div className="canvas-wrapper" />}>
-            <Carte3D scenario={scenario} catalogue={catalogue} />
+            <Carte3D
+              scenario={scenario}
+              catalogue={catalogue}
+              onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
+              editable={edition.enDesign}
+            />
           </Suspense>
         ) : (
           <IsoCanvas
