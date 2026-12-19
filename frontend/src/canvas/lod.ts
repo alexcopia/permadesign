@@ -21,24 +21,33 @@ export function editionPossible(palier: PalierLOD): boolean {
   return palier <= 3
 }
 
-// Palier 3 : chaque élément réduit à son point central. Palier 4 : seules les
-// zones et les guildes (en point) restent visibles.
+// Taille à l'écran (px) à partir de laquelle un élément garde sa forme aux
+// paliers éloignés : la réduction ne concerne que les petits éléments (une
+// mare de 30 m reste une mare, un récupérateur d'eau devient un point).
+export const TAILLE_FORME_LISIBLE_PX = 24
+
+// Palier 3 : petits éléments réduits à leur point central. Palier 4 : seules
+// les zones, les guildes (en point) et les éléments encore lisibles
+// (`tailleEcranPx` ≥ seuil) restent visibles.
 export function elementVisibleAuPalier(
   palier: PalierLOD,
   estZone: boolean,
   estGuilde: boolean,
+  tailleEcranPx = 0,
 ): boolean {
   if (palier <= 3) return true
-  return estZone || estGuilde
+  return estZone || estGuilde || tailleEcranPx >= TAILLE_FORME_LISIBLE_PX
 }
 
-// Palier ≥ 3 : les éléments surfaciques/ponctuels sont réduits à leur point
-// central. On épargne les zones, et les lignes/courbes (géométrie « ligne »),
-// qui gardent leur tracé tant qu'elles sont visibles sur la carte.
+// Palier ≥ 3 : les petits éléments surfaciques/ponctuels sont réduits à leur
+// point central. On épargne les zones, les lignes/courbes (géométrie
+// « ligne », qui gardent leur tracé tant qu'elles sont visibles) et les formes
+// assez grandes à l'écran pour rester lisibles.
 export function formeReduiteEnPoint(
   palier: PalierLOD,
   estZone: boolean,
   estLigne = false,
+  tailleEcranPx = 0,
 ): boolean {
-  return palier >= 3 && !estZone && !estLigne
+  return palier >= 3 && !estZone && !estLigne && tailleEcranPx < TAILLE_FORME_LISIBLE_PX
 }

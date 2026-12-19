@@ -41,6 +41,7 @@ import { FicheSurvol } from './FicheSurvol'
 import {
   ajouterSommet,
   arrondir,
+  contourMonde,
   formatterMesure,
   mesureGeometrie,
   pointReference,
@@ -247,8 +248,24 @@ export function IsoCanvas({
     return { geometrie: e.geometrie, repli: false }
   }
 
+  // Taille à l'écran (px) de la plus grande dimension d'un élément : les
+  // formes encore lisibles ne sont pas réduites aux paliers éloignés.
+  const origineEcran = mondeVersEcran({ x: 0, y: 0 }, camera)
+  const uniteEcran = mondeVersEcran({ x: 1, y: 0 }, camera)
+  const pxParCellule = Math.hypot(uniteEcran.x - origineEcran.x, uniteEcran.y - origineEcran.y)
+  const tailleEcran = (g: Geometrie) => {
+    if (palier < 3 || g.type === 'point') return 0
+    const pts = contourMonde(g)
+    const dx = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x))
+    const dy = Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y))
+    return Math.max(dx, dy) * pxParCellule
+  }
+
   const elementsCanvas = scenario.elements.filter(
-    (e) => !estZone(e) && e.visible && elementVisibleAuPalier(palier, false, estGuilde(e)),
+    (e) =>
+      !estZone(e) &&
+      e.visible &&
+      elementVisibleAuPalier(palier, false, estGuilde(e), tailleEcran(geometrieAffichee(e).geometrie)),
   )
   const elementsTries = trierParProfondeur(
     elementsCanvas.map((e) => ({ ...e, geometrie: geometrieAffichee(e).geometrie })),
@@ -856,7 +873,7 @@ export function IsoCanvas({
                 camera={camera}
                 selectionnee={enEvidence(element.id)}
                 traitEsquisse={vueTerrain && repli}
-                reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne')}
+                reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne', tailleEcran(geometrie))}
                 avecSprite={palier === 1}
                 versionTextures={versionTextures}
                 tailleCelluleM={tailleCelluleM}

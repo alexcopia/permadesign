@@ -33,4 +33,12 @@ describe('paliers de niveau de détail (spec 12.7)', () => {
     expect(formeReduiteEnPoint(3, false, true)).toBe(false)
     expect(formeReduiteEnPoint(4, false, true)).toBe(false)
   })
+
+  it('une forme encore lisible à l’écran garde sa forme et reste visible', () => {
+    expect(formeReduiteEnPoint(3, false, false, 23)).toBe(true)
+    expect(formeReduiteEnPoint(3, false, false, 24)).toBe(false)
+    expect(formeReduiteEnPoint(4, false, false, 80)).toBe(false)
+    expect(elementVisibleAuPalier(4, false, false, 80)).toBe(true)
+    expect(elementVisibleAuPalier(4, false, false, 10)).toBe(false)
+  })
 })
