@@ -3,7 +3,7 @@
 // et à la délimitation du menu contextuel.
 
 import { pointDansPolygone } from './hitTest'
-import type { Point2D } from './projection'
+import { type Camera, ecranVersMonde, type Point2D } from './projection'
 
 export const TAILLE_GRILLE_DEFAUT = 24
 
@@ -29,6 +29,31 @@ export function calculerEmprise(contour: Contour | null): Emprise {
     minY: Math.min(...contour.map((p) => p[1])),
     maxY: Math.max(...contour.map((p) => p[1])),
   }
+}
+
+// Partie de l'emprise visible dans un écran largeur × hauteur (rectangle
+// englobant des quatre coins ramenés au monde, élargi d'une cellule) ; null si
+// le terrain est hors champ. Limite le tracé de la grille à ce qui est vu : avec
+// de petites cellules (0,4 m), l'emprise entière compte des milliers de lignes.
+export function empriseVisible(
+  emprise: Emprise,
+  camera: Camera,
+  largeur: number,
+  hauteur: number,
+): Emprise | null {
+  const coins = [
+    { x: 0, y: 0 },
+    { x: largeur, y: 0 },
+    { x: 0, y: hauteur },
+    { x: largeur, y: hauteur },
+  ].map((p) => ecranVersMonde(p, camera))
+  const visible = {
+    minX: Math.max(emprise.minX, Math.min(...coins.map((p) => p.x)) - 1),
+    maxX: Math.min(emprise.maxX, Math.max(...coins.map((p) => p.x)) + 1),
+    minY: Math.max(emprise.minY, Math.min(...coins.map((p) => p.y)) - 1),
+    maxY: Math.min(emprise.maxY, Math.max(...coins.map((p) => p.y)) + 1),
+  }
+  return visible.minX <= visible.maxX && visible.minY <= visible.maxY ? visible : null
 }
 
 // Sommets du sol : contour de parcelle, ou rectangle d'emprise par défaut.

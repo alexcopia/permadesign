@@ -12,17 +12,21 @@ import { poigneesPour } from './hitTest'
 import { COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_GRILLE, COULEUR_SELECTION, COULEUR_SOL } from './iconRegistry'
 import { type Camera, mondeVersEcran, type Point2D } from './projection'
 
-// Au-delà de ce nombre de lignes par axe, la grille visuelle n'est pas dessinée.
+// Au-delà de ce nombre de lignes par axe (dans la partie visible), la grille
+// visuelle n'est pas dessinée (garde-fou de performance).
 const LIGNES_GRILLE_MAX = 400
 
 // Sol (parcelle ou rectangle d'emprise), grille visuelle au pas `pas` (0 = pas
-// de grille ; distincte de la grille d'accrochage) et contour de parcelle.
+// de grille ; distincte de la grille d'accrochage) et contour de parcelle. La
+// grille n'est tracée que sur `visible` (partie de l'emprise à l'écran, null =
+// hors champ), alignée sur l'origine de l'emprise quel que soit le cadrage.
 export function dessinerSolEtGrille(
   g: Graphics,
   camera: Camera,
   contour: Contour | null,
   emprise: Emprise,
   pas: number,
+  visible: Emprise | null = emprise,
 ) {
   g.clear()
   const coin = (x: number, y: number) => mondeVersEcran({ x, y }, camera)
@@ -34,11 +38,14 @@ export function dessinerSolEtGrille(
   g.closePath()
   g.fill(COULEUR_SOL)
 
-  if (pas > 0) {
-    const x0 = Math.ceil(minX)
-    const x1 = Math.floor(maxX)
-    const y0 = Math.ceil(minY)
-    const y1 = Math.floor(maxY)
+  if (pas > 0 && visible) {
+    // Première ligne du réseau (origine ceil(min), pas `pas`) dans la zone visible.
+    const premiere = (origine: number, debut: number) =>
+      origine + Math.max(0, Math.ceil((debut - origine) / pas)) * pas
+    const x0 = premiere(Math.ceil(minX), visible.minX)
+    const x1 = Math.floor(visible.maxX)
+    const y0 = premiere(Math.ceil(minY), visible.minY)
+    const y1 = Math.floor(visible.maxY)
     if ((x1 - x0) / pas <= LIGNES_GRILLE_MAX && (y1 - y0) / pas <= LIGNES_GRILLE_MAX) {
       for (let i = x0; i <= x1; i += pas) {
         const a = coin(i, minY)

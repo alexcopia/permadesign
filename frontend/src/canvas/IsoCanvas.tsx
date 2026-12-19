@@ -36,7 +36,7 @@ import { trierParProfondeur } from './depthSort'
 import { dessinerBadge, dessinerFleche, dessinerFlecheSolide, dessinerZone } from './dessin'
 import { EchelleCarre } from './EchelleCarre'
 import { ElementSprite } from './ElementSprite'
-import { calculerEmprise, contourParcelle, dansEmprise } from './emprise'
+import { calculerEmprise, contourParcelle, dansEmprise, empriseVisible } from './emprise'
 import { FicheSurvol } from './FicheSurvol'
 import {
   ajouterSommet,
@@ -613,7 +613,14 @@ export function IsoCanvas({
   // --- Couches de dessin ---------------------------------------------------
 
   const drawGrille = useCallback(
-    (g: Graphics) => dessinerSolEtGrille(g, camera, contourGrille, emprise, pasGrille),
+    (g: Graphics) => {
+      const w = wrapperRef.current
+      const visible =
+        w && w.clientWidth && w.clientHeight
+          ? empriseVisible(emprise, camera, w.clientWidth, w.clientHeight)
+          : emprise
+      dessinerSolEtGrille(g, camera, contourGrille, emprise, pasGrille, visible)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [camera, palier, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY],
   )
