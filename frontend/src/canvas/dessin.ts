@@ -13,6 +13,7 @@ import {
   type IconeRendu,
 } from './iconRegistry'
 import { type Camera, DEMI_LARGEUR_TUILE, mondeVersEcran, type Point2D } from './projection'
+import { demiLargeurCellules, rubanMonde } from './ruban'
 import {
   epaisseurPente,
   flechesZonePentue,
@@ -71,6 +72,44 @@ export interface OptionsDessin {
   // Style de trait pointillé = géométrie d'esquisse en vue terrain (spec 13.4).
   traitEsquisse: boolean
   reduitEnPoint: boolean
+  // Taille d'une cellule (m) : lignes à largeur réelle (attribut largeur_m).
+  tailleCelluleM?: number
+}
+
+// Sous cette épaisseur à l'écran, le ruban cède la place au trait standard
+// (une ligne reste lisible quand on dézoome).
+const RUBAN_MIN_PX = 3
+
+// Ligne à largeur réelle (chemin, fossé, noue…) : ruban de l'épaisseur de
+// l'ouvrage, projeté depuis le monde. False si trop fin à l'écran.
+function dessinerRuban(
+  g: Graphics,
+  geometrie: Geometrie,
+  demiLargeur: number,
+  icone: IconeRendu,
+  camera: Camera,
+  options: OptionsDessin,
+): boolean {
+  const origine = mondeVersEcran({ x: 0, y: 0 }, camera)
+  const unite = mondeVersEcran({ x: 1, y: 0 }, camera)
+  const pxParCellule = Math.hypot(unite.x - origine.x, unite.y - origine.y)
+  if (2 * demiLargeur * pxParCellule < RUBAN_MIN_PX) return false
+  const ruban = rubanMonde(
+    contourMonde(geometrie).map((p) => [p.x, p.y] as [number, number]),
+    demiLargeur,
+  )
+  if (ruban.length < 4) return false
+  const points = ruban.map((p) => mondeVersEcran(p, camera))
+  const esquisse = icone.pointille || options.traitEsquisse
+  tracerPolyligne(g, points, true)
+  g.fill({ color: icone.couleur, alpha: esquisse ? 0.3 : 0.6 })
+  if (esquisse) tracerPolylignePointillee(g, [...points, points[0]])
+  else tracerPolyligne(g, points, true)
+  g.stroke({
+    width: options.selectionnee ? 2.5 : 1,
+    color: options.selectionnee ? COULEUR_SELECTION : icone.couleurContour,
+  })
+  return true
 }
 
 export function dessinerGeometrie(
@@ -380,6 +419,11 @@ export function dessinerElement(
       options.selectionnee,
     )
     return
+  }
+
+  if (geometrie.type === 'ligne' && !options.reduitEnPoint) {
+    const demiLargeur = demiLargeurCellules(attributs, options.tailleCelluleM)
+    if (demiLargeur && dessinerRuban(g, geometrie, demiLargeur, icone, camera, options)) return
   }
 
   const surface =

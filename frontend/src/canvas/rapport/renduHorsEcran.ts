@@ -218,6 +218,7 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
       selectionnee: false,
       traitEsquisse: false,
       reduitEnPoint: false,
+      tailleCelluleM: donnees.tailleCelluleM,
     })
   }
 

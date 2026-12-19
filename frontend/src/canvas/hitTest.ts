@@ -1,6 +1,7 @@
 import type { ElementScenario, FluxScenario, Geometrie } from '../api/client'
 import { arrondir, deplacerSommet, distance, pointsAffichage } from './geometrieUtils'
 import type { Point2D } from './projection'
+import { demiLargeurCellules, distancePolyligne } from './ruban'
 
 const SEUIL_ECRAN_PX = 12
 
@@ -29,11 +30,13 @@ function distanceAuSegment(p: Point2D, a: Point2D, b: Point2D): number {
   return distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
 }
 
+// `demiLargeur` (cellules) : ligne à largeur réelle, touchée sur tout son ruban.
 export function geometrieTouchee(
   geometrie: Geometrie,
   monde: Point2D,
   ecran: Point2D,
   projeter: Projecteur,
+  demiLargeur: number | null = null,
 ): boolean {
   switch (geometrie.type) {
     case 'point': {
@@ -54,6 +57,9 @@ export function geometrieTouchee(
     case 'polygone':
       return pointDansPolygone(monde, geometrie.points)
     case 'ligne': {
+      if (demiLargeur && distancePolyligne(monde, pointsAffichage(geometrie)) <= demiLargeur) {
+        return true
+      }
       const points = pointsAffichage(geometrie).map(([x, y]) => projeter({ x, y }))
       for (let i = 1; i < points.length; i++) {
         if (distanceAuSegment(ecran, points[i - 1], points[i]) <= SEUIL_ECRAN_PX) return true
@@ -69,9 +75,11 @@ export function elementSousCurseur(
   monde: Point2D,
   ecran: Point2D,
   projeter: Projecteur,
+  tailleCelluleM?: number,
 ): ElementScenario | null {
   for (let i = elementsTries.length - 1; i >= 0; i--) {
-    if (geometrieTouchee(elementsTries[i].geometrie, monde, ecran, projeter)) {
+    const e = elementsTries[i]
+    if (geometrieTouchee(e.geometrie, monde, ecran, projeter, demiLargeurCellules(e.attributs, tailleCelluleM))) {
       return elementsTries[i]
     }
   }

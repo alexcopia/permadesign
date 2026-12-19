@@ -287,7 +287,7 @@ export function IsoCanvas({
 
   // Élément (hors zones d'abord, puis zones) sous le pointeur.
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D) =>
-    elementSousCurseur(elementsTries, monde, ecran, projeter) ??
+    elementSousCurseur(elementsTries, monde, ecran, projeter, tailleCelluleM) ??
     elementSousCurseur(zonesTriees, monde, ecran, projeter)
 
   // --- Clavier ------------------------------------------------------------
@@ -429,7 +429,7 @@ export function IsoCanvas({
       return
     }
 
-    const cible = elementSousCurseur(elementsTries, monde, ecran, projeter)
+    const cible = elementSousCurseur(elementsTries, monde, ecran, projeter, tailleCelluleM)
     if (cible) {
       selectionnerCible(cible.id, geometrieAffichee(elementsParId.get(cible.id)!).geometrie, monde, ctrl)
       return
@@ -859,6 +859,7 @@ export function IsoCanvas({
                 reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne')}
                 avecSprite={palier === 1}
                 versionTextures={versionTextures}
+                tailleCelluleM={tailleCelluleM}
               />
             )
           })}

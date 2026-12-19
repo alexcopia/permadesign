@@ -18,6 +18,7 @@ interface Props {
   avecSprite: boolean
   // Incrémenté quand une texture finit de se charger, pour forcer le redessin.
   versionTextures?: number
+  tailleCelluleM?: number // lignes à largeur réelle
 }
 
 export function ElementSprite({
@@ -30,6 +31,7 @@ export function ElementSprite({
   reduitEnPoint,
   avecSprite,
   versionTextures,
+  tailleCelluleM,
 }: Props) {
   const draw = useCallback(
     (g: Graphics) => {
@@ -38,6 +40,7 @@ export function ElementSprite({
         selectionnee,
         traitEsquisse,
         reduitEnPoint,
+        tailleCelluleM,
       })
       if (avecSprite && !reduitEnPoint && geometrie.type !== 'point') {
         dessinerSprite(g, mondeVersEcran(pointReference(geometrie), camera), icone)
@@ -54,6 +57,7 @@ export function ElementSprite({
       reduitEnPoint,
       avecSprite,
       versionTextures,
+      tailleCelluleM,
     ],
   )
   return <pixiGraphics draw={draw} eventMode="none" />

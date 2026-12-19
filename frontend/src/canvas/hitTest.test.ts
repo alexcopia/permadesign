@@ -46,6 +46,9 @@ describe('hitTest', () => {
     const ligne: Geometrie = { type: 'ligne', points: [[0, 0], [10, 0]], mode: 'angulaire' }
     expect(geometrieTouchee(ligne, { x: 0, y: 0 }, { x: 50, y: 11 }, projeter)).toBe(true)
     expect(geometrieTouchee(ligne, { x: 0, y: 0 }, { x: 50, y: 14 }, projeter)).toBe(false)
+    // Ligne à largeur réelle (demi-largeur 2 cellules) : touchée sur tout le ruban.
+    expect(geometrieTouchee(ligne, { x: 5, y: 1.9 }, { x: 500, y: 500 }, projeter, 2)).toBe(true)
+    expect(geometrieTouchee(ligne, { x: 5, y: 2.1 }, { x: 500, y: 500 }, projeter, 2)).toBe(false)
   })
 
   it('elementSousCurseur renvoie l’élément du dessus (fin de liste)', () => {
