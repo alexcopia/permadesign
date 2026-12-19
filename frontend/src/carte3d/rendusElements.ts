@@ -1,0 +1,184 @@
+// Rendus 3D des éléments du scénario, drapés sur le relief (projeté) : même
+// lecture qu'en 2D (couleurs du catalogue, zones permacoles en dégradé, zones
+// fonctionnelles en tireté, lignes à largeur réelle en ruban, esquisse en
+// pointillé en vue terrain). Préparation pure ; l'affichage est dans
+// ElementsDrapes.tsx. Visualisation seulement : l'édition reste en 2D (J4).
+
+import type { ElementScenario, ReliefTerrain, TypeCatalogue } from '../api/client'
+import { contourMonde, pointReference } from '../canvas/geometrieUtils'
+import {
+  assombrir,
+  COULEUR_ZONE_FONCTIONNELLE,
+  couleurZonePermacole,
+  iconeDuType,
+} from '../canvas/iconRegistry'
+import { demiLargeurCellules } from '../canvas/ruban'
+import { draperRuban, draperSurface } from './drapage'
+import { draperPolyligne, grilleVersScene, type PointScene, type RepereScene } from './relief'
+
+export type Tuple3 = [number, number, number]
+
+interface RenduBase {
+  id: number
+}
+
+export interface RenduSurface extends RenduBase {
+  genre: 'surface'
+  positions: Float32Array // triangles non indexés
+  couleur: number | string
+  opacite: number
+  contour: Tuple3[]
+  couleurContour: number
+  pointille: boolean
+  ordre: number // empilement : zones (0) < surfaces (1) < rubans (2)
+}
+
+export interface RenduLigne extends RenduBase {
+  genre: 'ligne'
+  points: Tuple3[]
+  couleur: number
+  pointille: boolean
+  largeurPx: number
+  // Pointe de flèche (flèche de pente) : deux segments au bout.
+  pointe?: Tuple3[][]
+}
+
+export interface RenduPoint extends RenduBase {
+  genre: 'point'
+  sol: PointScene
+  tete: PointScene
+  couleur: number
+}
+
+export type RenduElement = RenduSurface | RenduLigne | RenduPoint
+
+export interface Libelle {
+  id: number
+  texte: string
+  position: Tuple3
+  zone: boolean
+}
+
+// Hauteur (m) de la pastille d'un élément ponctuel au-dessus du sol.
+const HAUTEUR_POINT_M = 0.6
+const LONGUEUR_POINTE_M = 0.6
+
+const tuples = (pts: PointScene[]): Tuple3[] => pts.map((p) => [p.x, p.y, p.z])
+
+function pointe(points: Tuple3[]): Tuple3[][] {
+  if (points.length < 2) return []
+  const [x1, y1, z1] = points[points.length - 1]
+  const [x0, , z0] = points[points.length - 2]
+  const angle = Math.atan2(z1 - z0, x1 - x0)
+  return [-0.45, 0.45].map((d) => [
+    [x1 - LONGUEUR_POINTE_M * Math.cos(angle + d), y1, z1 - LONGUEUR_POINTE_M * Math.sin(angle + d)],
+    [x1, y1, z1],
+  ])
+}
+
+export function construireRendus(
+  elements: ElementScenario[],
+  typesParSlug: Map<string, TypeCatalogue>,
+  relief: ReliefTerrain | null,
+  rs: RepereScene,
+  vueTerrain: boolean,
+): { rendus: RenduElement[]; libelles: Libelle[] } {
+  const rendus: RenduElement[] = []
+  const libelles: Libelle[] = []
+  for (const element of elements) {
+    if (!element.visible) continue
+    const type = typesParSlug.get(element.type_catalogue)
+    const icone = iconeDuType(type)
+    // Vue terrain : capture relevée si disponible, sinon esquisse en pointillé (spec 12.5).
+    const capture = vueTerrain ? element.derniere_capture?.geometrie : undefined
+    const geometrie = capture ?? element.geometrie
+    const esquisse = vueTerrain && !capture
+    const contour = contourMonde(geometrie)
+
+    if (geometrie.type === 'point' || contour.length < 2) {
+      const p = contour[0] ?? pointReference(geometrie)
+      rendus.push({
+        genre: 'point',
+        id: element.id,
+        sol: grilleVersScene(p, relief, rs, 0),
+        tete: grilleVersScene(p, relief, rs, HAUTEUR_POINT_M),
+        couleur: icone.couleur,
+      })
+      continue
+    }
+
+    if (geometrie.type === 'ligne') {
+      const tuplesPts = contour.map((p) => [p.x, p.y] as [number, number])
+      const demiLargeur = demiLargeurCellules(element.attributs, rs.repere.taille_cellule_m)
+      const trace = tuples(draperPolyligne(contour, relief, rs, false, 0.5, 0.06))
+      if (demiLargeur) {
+        rendus.push({
+          genre: 'surface',
+          id: element.id,
+          positions: draperRuban(tuplesPts, demiLargeur, relief, rs, 0.05),
+          couleur: icone.couleur,
+          opacite: esquisse || icone.pointille ? 0.3 : 0.6,
+          contour: [],
+          couleurContour: icone.couleurContour,
+          pointille: esquisse,
+          ordre: 2,
+        })
+      }
+      // Axe de la ligne (fin au-dessus d'un ruban, trait plein sinon).
+      rendus.push({
+        genre: 'ligne',
+        id: element.id,
+        points: trace,
+        couleur: demiLargeur ? icone.couleurContour : icone.couleur,
+        pointille: esquisse || icone.pointille,
+        largeurPx: demiLargeur ? 1 : 2.5,
+        pointe: element.type_catalogue === 'fleche_pente' ? pointe(trace) : undefined,
+      })
+      const altitude = element.attributs?.altitude
+      if (element.type_catalogue === 'ligne_niveau' && typeof altitude === 'number') {
+        const milieu = trace[Math.floor(trace.length / 2)]
+        libelles.push({ id: element.id, texte: `${altitude.toLocaleString('fr-FR')} m`, position: milieu, zone: false })
+      }
+      continue
+    }
+
+    // Surfaces : zones (dégradé permacole / fonctionnelles), autres éléments.
+    const natureZone = type?.est_zone ?? null
+    const numero = element.attributs?.numero_zone != null ? Number(element.attributs.numero_zone) : null
+    let couleur: number | string = element.couleur ?? icone.couleur
+    let couleurContour = icone.couleurContour
+    let opacite = esquisse ? 0.3 : 0.55
+    let pointille = esquisse
+    if (natureZone === 'fonctionnelle') {
+      couleur = COULEUR_ZONE_FONCTIONNELLE
+      couleurContour = COULEUR_ZONE_FONCTIONNELLE
+      opacite = 0.28
+      pointille = true
+    } else if (natureZone) {
+      couleur = couleurZonePermacole(numero)
+      couleurContour = assombrir(couleurZonePermacole(numero))
+      opacite = numero != null && numero >= 6 ? 0.16 : 0.4
+    }
+    rendus.push({
+      genre: 'surface',
+      id: element.id,
+      positions: draperSurface(contour, relief, rs, natureZone ? 0.02 : 0.035),
+      couleur,
+      opacite,
+      contour: tuples(draperPolyligne(contour, relief, rs, true, 0.5, natureZone ? 0.04 : 0.06)),
+      couleurContour,
+      pointille,
+      ordre: natureZone ? 0 : 1,
+    })
+    if (natureZone === 'permacole' && numero != null) {
+      const c = grilleVersScene(pointReference(geometrie), relief, rs, 0.3)
+      libelles.push({
+        id: element.id,
+        texte: `Z${numero.toLocaleString('fr-FR')}`,
+        position: [c.x, c.y, c.z],
+        zone: true,
+      })
+    }
+  }
+  return { rendus, libelles }
+}

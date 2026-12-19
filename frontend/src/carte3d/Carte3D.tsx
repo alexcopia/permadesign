@@ -5,21 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
 import { useImporterRelief, useModeleTerrain, useRelief, useTerrain } from '../api/hooks'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
-import { contourMonde } from '../canvas/geometrieUtils'
 import { pointDansPolygone } from '../canvas/hitTest'
-import { COULEUR_CONTOUR_ZONE, iconeDuType } from '../canvas/iconRegistry'
+import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
 import type { Point2D } from '../canvas/projection'
 import { useUIStore } from '../state/uiStore'
 import { BasculeMoteur } from './BasculeMoteur'
+import { ElementsDrapes } from './ElementsDrapes'
 import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
-import {
-  altitudeGrille,
-  draperPolyligne,
-  grilleVersScene,
-  type PointScene,
-  reliefProjete,
-  type RepereScene,
-} from './relief'
+import { altitudeGrille, draperPolyligne, grilleVersScene, reliefProjete, type RepereScene } from './relief'
 import {
   CanvasCarte,
   INCLINAISON_DEFAUT,
@@ -121,7 +114,7 @@ export function Carte3D({ scenario, catalogue }: Props) {
               deltas={deltas}
               deblaiRemblai={deblaiRemblai}
             />
-            <Elements scenario={scenario} catalogue={catalogue} relief={relief ?? null} rs={rs} />
+            <ElementsDrapes scenario={scenario} catalogue={catalogue} relief={relief ?? null} rs={rs} />
           </>
         )}
       </CanvasCarte>
@@ -248,54 +241,3 @@ function BilanModeleEncart({ bilan }: { bilan: BilanModele }) {
     </div>
   )
 }
-
-// --- Éléments : contours drapés (rendu complet au jalon J3) -------------------
-
-function Elements({
-  scenario,
-  catalogue,
-  relief,
-  rs,
-}: {
-  scenario: ScenarioDetail
-  catalogue: Catalogue
-  relief: ReliefTerrain | null
-  rs: RepereScene
-}) {
-  const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
-  const traces = useMemo((): Trace[] => {
-    const types = new Map(catalogue.types.map((t) => [t.slug, t]))
-    return scenario.elements.filter((e) => e.visible).map((element): Trace => {
-      // Vue terrain : capture relevée si disponible, sinon esquisse (spec 12.5).
-      const geometrie = (vueTerrain && element.derniere_capture?.geometrie) || element.geometrie
-      const contour = contourMonde(geometrie)
-      const icone = iconeDuType(types.get(element.type_catalogue))
-      if (contour.length < 2) {
-        const s = grilleVersScene(contour[0], relief, rs, 0.15)
-        return { id: element.id, point: s, couleur: icone.couleur }
-      }
-      const ferme = geometrie.type !== 'ligne'
-      const points = draperPolyligne(contour, relief, rs, ferme, 0.5, 0.05)
-      return { id: element.id, points: versTuples(points), couleur: icone.couleurContour }
-    })
-  }, [scenario.elements, catalogue.types, relief, rs, vueTerrain])
-
-  return (
-    <>
-      {traces.map((t) =>
-        'points' in t ? (
-          <Line key={t.id} points={t.points} color={t.couleur} lineWidth={1.6} />
-        ) : (
-          <mesh key={t.id} position={[t.point.x, t.point.y, t.point.z]}>
-            <sphereGeometry args={[0.18, 12, 8]} />
-            <meshBasicMaterial color={t.couleur} />
-          </mesh>
-        ),
-      )}
-    </>
-  )
-}
-
-type Trace =
-  | { id: number; points: [number, number, number][]; couleur: number }
-  | { id: number; point: PointScene; couleur: number }
