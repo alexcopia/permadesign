@@ -2,8 +2,8 @@ import type { CameraControls } from '@react-three/drei'
 import { Line } from '@react-three/drei'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
-import { useImporterRelief, useRelief, useTerrain } from '../api/hooks'
+import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
+import { useImporterRelief, useModeleTerrain, useRelief, useTerrain } from '../api/hooks'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { contourMonde } from '../canvas/geometrieUtils'
 import { pointDansPolygone } from '../canvas/hitTest'
@@ -11,7 +11,15 @@ import { COULEUR_CONTOUR_ZONE, iconeDuType } from '../canvas/iconRegistry'
 import type { Point2D } from '../canvas/projection'
 import { useUIStore } from '../state/uiStore'
 import { BasculeMoteur } from './BasculeMoteur'
-import { altitudeGrille, draperPolyligne, grilleVersScene, type PointScene, type RepereScene } from './relief'
+import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
+import {
+  altitudeGrille,
+  draperPolyligne,
+  grilleVersScene,
+  type PointScene,
+  reliefProjete,
+  type RepereScene,
+} from './relief'
 import {
   CanvasCarte,
   INCLINAISON_DEFAUT,
@@ -27,35 +35,49 @@ interface Props {
   catalogue: Catalogue
 }
 
-// Carte 3D (branche carte-3d, jalon J2) : relief réel du terrain (MNT IGN),
-// grille de conception drapée, parcelle et contours des éléments drapés.
+// Carte 3D : relief réel du terrain (MNT IGN), grille de conception drapée,
+// parcelle et éléments drapés. Relief « projeté » = relief initial
+// (préexistant, jamais modifié) + modelé des ouvrages du scénario (mares,
+// fossés, baissières, terrassements…), avec teinte déblai / remblai et bilan.
 // Navigation : voir CanvasCarte. Édition : jalon J4 (moteur 2D en attendant).
 export function Carte3D({ scenario, catalogue }: Props) {
   const { data: terrain } = useTerrain(scenario.terrain_id)
-  const { data: relief, isLoading } = useRelief(scenario.terrain_id)
+  const { data: reliefInitial, isLoading } = useRelief(scenario.terrain_id)
+  const { data: modele } = useModeleTerrain(scenario.id)
+  const [vueInitiale, setVueInitiale] = useState(false)
+  const [deblaiRemblai, setDeblaiRemblai] = useState(true)
   const importer = useImporterRelief(scenario.terrain_id)
   const exageration = useUIStore((s) => s.exagerationRelief)
   const controlsRef = useRef<CameraControls>(null)
   const [plan, setPlan] = useState(false)
   const [tailleCanvas, setTailleCanvas] = useState<TailleCanvas>({ largeur: 0, hauteur: 0 })
 
+  // Relief affiché : initial, ou projeté avec le modelé des ouvrages.
+  const projete = useMemo(
+    () => (reliefInitial && modele?.patchs.length ? reliefProjete(reliefInitial, modele.patchs) : null),
+    [reliefInitial, modele],
+  )
+  const relief = (!vueInitiale && projete?.relief) || reliefInitial
+  const deltas = !vueInitiale ? projete?.deltas : undefined
+
   const sommets: Point2D[] = useMemo(() => {
     const contour = contourParcelle(terrain?.contour)
     return sommetsSol(contour, calculerEmprise(contour)).map(([x, y]) => ({ x, y }))
   }, [terrain?.contour])
 
-  // Altitude de référence (Y = 0) : celle du centre de la parcelle, qui reste
-  // ainsi en place quand l'exagération verticale change.
+  // Altitude de référence (Y = 0) : celle du centre de la parcelle (relief
+  // initial), qui reste ainsi en place quand l'exagération verticale ou la
+  // vue initiale / projetée change.
   const rs: RepereScene | null = useMemo(() => {
     if (!terrain) return null
     const e = calculerEmprise(contourParcelle(terrain.contour))
     const centre = { x: (e.minX + e.maxX) / 2, y: (e.minY + e.maxY) / 2 }
     return {
       repere: terrain,
-      altitudeReference: relief ? altitudeGrille(relief, terrain, centre)! : 0,
+      altitudeReference: reliefInitial ? altitudeGrille(reliefInitial, terrain, centre)! : 0,
       exageration,
     }
-  }, [terrain, relief, exageration])
+  }, [terrain, reliefInitial, exageration])
 
   const cadrer = (transition: boolean) => {
     if (!rs) return
@@ -71,13 +93,13 @@ export function Carte3D({ scenario, catalogue }: Props) {
   const cadre = useRef<string | null>(null)
   useEffect(() => {
     const pret = terrain && !isLoading && tailleCanvas.largeur > 0
-    const cle = pret ? `${terrain.id}:${relief ? 'relief' : 'plat'}` : null
+    const cle = pret ? `${terrain.id}:${reliefInitial ? 'relief' : 'plat'}` : null
     if (!cle || cadre.current === cle || !controlsRef.current) return
     cadre.current = cle
     void controlsRef.current.rotateTo(0, INCLINAISON_DEFAUT, false)
     cadrer(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terrain, relief, isLoading, tailleCanvas])
+  }, [terrain, reliefInitial, isLoading, tailleCanvas])
 
   const basculerPlan = () => {
     const c = controlsRef.current
@@ -91,7 +113,14 @@ export function Carte3D({ scenario, catalogue }: Props) {
       <CanvasCarte controlsRef={controlsRef} onTaille={setTailleCanvas}>
         {terrain && rs && (
           <>
-            <Sol terrain={terrain} relief={relief ?? null} rs={rs} sommets={sommets} />
+            <Sol
+              terrain={terrain}
+              relief={relief ?? null}
+              rs={rs}
+              sommets={sommets}
+              deltas={deltas}
+              deblaiRemblai={deblaiRemblai}
+            />
             <Elements scenario={scenario} catalogue={catalogue} relief={relief ?? null} rs={rs} />
           </>
         )}
@@ -106,7 +135,32 @@ export function Carte3D({ scenario, catalogue }: Props) {
           ⤢ Ajuster
         </button>
         <SelecteurExageration />
+        {projete && (
+          <>
+            <button
+              type="button"
+              className="canvas-hud-btn"
+              onClick={() => setVueInitiale(!vueInitiale)}
+              aria-pressed={vueInitiale}
+              title="Relief initial (préexistant, tel qu’importé) ou projeté avec le modelé des ouvrages"
+            >
+              {vueInitiale ? 'Relief initial' : 'Relief projeté'}
+            </button>
+            {!vueInitiale && (
+              <button
+                type="button"
+                className="canvas-hud-btn"
+                onClick={() => setDeblaiRemblai(!deblaiRemblai)}
+                aria-pressed={deblaiRemblai}
+                title="Teinter le déblai (ocre) et le remblai (bleu)"
+              >
+                Déblai / remblai
+              </button>
+            )}
+          </>
+        )}
       </div>
+      {projete && modele && <BilanModeleEncart bilan={modele.bilan} />}
 
       {relief && <LegendeRelief relief={relief} />}
       {!isLoading && !relief && (
@@ -134,11 +188,15 @@ function Sol({
   relief,
   rs,
   sommets,
+  deltas,
+  deblaiRemblai,
 }: {
   terrain: Terrain
   relief: ReliefTerrain | null
   rs: RepereScene
   sommets: Point2D[]
+  deltas?: Float32Array
+  deblaiRemblai: boolean
 }) {
   const masque = useMemo(() => {
     const polygone = sommets.map((p) => [p.x, p.y] as [number, number])
@@ -150,9 +208,44 @@ function Sol({
   )
   return (
     <>
-      <SolRelief terrain={terrain} relief={relief} rs={rs} sommets={sommets} masque={masque} />
+      <SolRelief
+        terrain={terrain}
+        relief={relief}
+        rs={rs}
+        sommets={sommets}
+        masque={masque}
+        deltas={deltas}
+        deblaiRemblai={deblaiRemblai}
+      />
       {terrain.contour && <Line points={pointsContour} color={COULEUR_CONTOUR_ZONE} lineWidth={2.5} />}
     </>
+  )
+}
+
+// --- Bilan du modelé ---------------------------------------------------------
+
+const m3 = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} m³`
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`
+
+// Volumes en place (compactés, ceux du terrain) de tous les ouvrages.
+function BilanModeleEncart({ bilan }: { bilan: BilanModele }) {
+  const solde = bilan.solde_m3
+  return (
+    <div className="bilan-modele" title="Volumes en place (compactés), calculés sur le relief réel">
+      <span>
+        <i style={{ background: hex(COULEUR_DEBLAI) }} /> Déblai {m3(bilan.deblai_m3)}
+      </span>
+      <span>
+        <i style={{ background: hex(COULEUR_REMBLAI) }} /> Remblai {m3(bilan.remblai_m3)}
+      </span>
+      <span className="solde">
+        {Math.abs(solde) < 0.05
+          ? 'Équilibré'
+          : solde > 0
+            ? `Excédent ${m3(solde)} à évacuer ou réemployer`
+            : `Apport ${m3(-solde)} nécessaire`}
+      </span>
+    </div>
   )
 }
 

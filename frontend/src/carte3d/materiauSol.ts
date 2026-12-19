@@ -2,7 +2,8 @@
 // cartographique), parcelle claire / alentours assombris (attribut `masque`),
 // grille de conception tracée en shader dans le repère de grille (rotation et
 // taille de cellule comprises, estompée quand les cellules deviennent trop
-// petites à l'écran) et isolignes d'altitude réelle.
+// petites à l'écran), isolignes d'altitude réelle et, au besoin, teinte du
+// modelé (attribut `delta` : déblai en ocre-rouge, remblai en bleu).
 //
 // Les couleurs sont passées telles quelles (Canvas r3f en `flat` + `linear`),
 // comme dans la palette 2D (iconRegistry).
@@ -13,6 +14,8 @@ import { COULEUR_GRILLE, COULEUR_SOL } from '../canvas/iconRegistry'
 
 const COULEUR_HORS_PARCELLE = 0xc9c3b2
 const COULEUR_ISOLIGNE = 0x8a6d4b
+export const COULEUR_DEBLAI = 0xc0603a
+export const COULEUR_REMBLAI = 0x4f7fae
 
 export interface ParametresSol {
   tailleCellule: number
@@ -21,17 +24,21 @@ export interface ParametresSol {
   exageration: number
   pasIsolignes: number // m ; 0 = masquées
   grille?: boolean // grille de conception (défaut : oui)
+  deblaiRemblai?: boolean // teinte du modelé (défaut : non)
 }
 
 const VERTEX = /* glsl */ `
   attribute float masque;
+  attribute float delta;
   varying vec3 vNormale;
   varying vec3 vPosition;
   varying float vMasque;
+  varying float vDelta;
   void main() {
     vNormale = normal;
     vPosition = position;
     vMasque = masque;
+    vDelta = delta;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
@@ -49,9 +56,13 @@ const FRAGMENT = /* glsl */ `
   uniform float uExag;
   uniform float uPasIso;
   uniform float uGrille;
+  uniform float uModele;
+  uniform vec3 uCouleurDeblai;
+  uniform vec3 uCouleurRemblai;
   varying vec3 vNormale;
   varying vec3 vPosition;
   varying float vMasque;
+  varying float vDelta;
 
   // Intensité (0..1) d'un réseau de lignes entières, épaisseur ~1 px.
   float lignes(vec2 v) {
@@ -80,6 +91,12 @@ const FRAGMENT = /* glsl */ `
       float d = abs(fract(a - 0.5) - 0.5) / max(fwidth(a), 1e-6);
       couleur = mix(couleur, uCouleurIsoligne, (1.0 - min(d, 1.0)) * 0.55);
     }
+    if (uModele > 0.0) {
+      // Intensité selon |Δz| (pleine à 0,5 m), invisible sous 2 cm : limite le
+      // halo dû à l'interpolation entre nœuds du maillage (pas du MNT).
+      float t = smoothstep(0.02, 0.08, abs(vDelta)) * (0.3 + 0.45 * clamp(abs(vDelta) / 0.5, 0.0, 1.0));
+      couleur = mix(couleur, vDelta < 0.0 ? uCouleurDeblai : uCouleurRemblai, t);
+    }
     gl_FragColor = vec4(couleur * lumiere, 1.0);
   }
 `
@@ -103,6 +120,9 @@ export function creerMateriauSol(p: ParametresSol): ShaderMaterial {
       uExag: { value: p.exageration },
       uPasIso: { value: p.pasIsolignes },
       uGrille: { value: p.grille === false ? 0 : 1 },
+      uModele: { value: p.deblaiRemblai ? 1 : 0 },
+      uCouleurDeblai: { value: new Color(COULEUR_DEBLAI) },
+      uCouleurRemblai: { value: new Color(COULEUR_REMBLAI) },
     },
   })
 }

@@ -4,10 +4,12 @@ import type { ReliefTerrain } from '../api/client'
 import {
   altitudeGrille,
   altitudeLocale,
+  deltaPatch,
   draperPolyligne,
   grilleVersScene,
   maillagePlat,
   maillageRelief,
+  reliefProjete,
   type RepereScene,
   sceneVersGrille,
 } from './relief'
@@ -116,5 +118,42 @@ describe('draperPolyligne', () => {
     const ferme = draperPolyligne([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: -2 }], null, RS, true)
     expect(ferme).toHaveLength(4)
     expect(ferme[3]).toEqual(ferme[0])
+  })
+})
+
+describe('reliefProjete', () => {
+  const relief = {
+    mnt: {
+      source: 'mock',
+      pas_m: 1,
+      origine_est_m: 0,
+      origine_nord_m: 4,
+      nb_colonnes: 5,
+      nb_lignes: 5,
+      alt_min: 40,
+      alt_max: 40,
+      importe_le: '2026-01-01T00:00:00Z',
+    },
+    altitudes: new Float32Array(25).fill(40),
+  } as unknown as ReliefTerrain
+
+  it('ajoute les Δz des patchs aux nœuds couverts, sans toucher au relief initial', () => {
+    // Patch 3 × 3 au pas de 0,5 m, centré sur (est 2, nord 2), creusé de 1 m.
+    const patch = {
+      pas_m: 0.5,
+      origine_est_m: 1.5,
+      origine_nord_m: 2.5,
+      nb_colonnes: 3,
+      nb_lignes: 3,
+      deltas: new Float32Array(9).fill(-1),
+    }
+    const { relief: projete, deltas } = reliefProjete(relief, [patch, patch])
+    const centre = 2 * 5 + 2 // ligne 2 (nord 2), colonne 2 (est 2)
+    expect(projete.altitudes[centre]).toBeCloseTo(38)
+    expect(deltas[centre]).toBeCloseTo(-2)
+    expect(projete.altitudes[0]).toBe(40) // hors patch
+    expect(relief.altitudes[centre]).toBe(40) // relief initial intact
+    expect(projete.mnt.alt_min).toBeCloseTo(38)
+    expect(deltaPatch(patch, 10, 10)).toBe(0)
   })
 })

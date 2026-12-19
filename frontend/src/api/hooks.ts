@@ -162,6 +162,16 @@ export function useRelief(terrainId: number) {
   })
 }
 
+// Modelé du terrain du scénario (ouvrages : déblai / remblai). Sous la clé du
+// scénario : rafraîchi avec lui à chaque modification d'élément.
+export function useModeleTerrain(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'modele-terrain'],
+    queryFn: () => api.obtenirModeleTerrain(scenarioId),
+    enabled: scenarioId > 0,
+  })
+}
+
 // Limites du terrain (contour, déplacement d'ensemble) : propriétaire seul.
 // Le relief est réimporté côté serveur → tout le cache du terrain est périmé.
 export function useModifierLimites(terrainId: number) {

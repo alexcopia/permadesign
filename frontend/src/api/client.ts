@@ -55,6 +55,34 @@ export interface ReliefTerrain {
   altitudes: Float32Array
 }
 
+// Modelé du terrain d'un scénario : patchs Δz (m) des ouvrages à ajouter au
+// relief initial (jamais modifié), et bilan déblai / remblai en place.
+export type BilanModele = components['schemas']['BilanModeleOut']
+export interface PatchModele extends Omit<components['schemas']['PatchModeleOut'], 'deltas_b64'> {
+  deltas: Float32Array // nb_lignes × nb_colonnes, ligne 0 au nord
+}
+export interface ModeleTerrain {
+  disponible: boolean
+  patchs: PatchModele[]
+  bilan: BilanModele
+}
+
+function decoderFloat32(base64: string): Float32Array {
+  const binaire = atob(base64)
+  const octets = new Uint8Array(binaire.length)
+  for (let i = 0; i < binaire.length; i++) octets[i] = binaire.charCodeAt(i)
+  return new Float32Array(octets.buffer)
+}
+
+async function obtenirModeleTerrain(scenarioId: number): Promise<ModeleTerrain> {
+  const brut = await request<components['schemas']['ModeleTerrainOut']>(`/scenarios/${scenarioId}/modele-terrain`)
+  return {
+    disponible: brut.disponible,
+    bilan: brut.bilan,
+    patchs: brut.patchs.map(({ deltas_b64, ...p }) => ({ ...p, deltas: decoderFloat32(deltas_b64) })),
+  }
+}
+
 // Erreur d'API portant le statut HTTP (ex. 404 = ressource absente).
 export class ErreurApi extends Error {
   readonly statut: number
@@ -172,6 +200,7 @@ export const api = {
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
   obtenirRelief,
+  obtenirModeleTerrain,
   modifierLimites: (terrainId: number, data: LimitesUpdate) =>
     request<Terrain>(`/terrains/${terrainId}/limites`, put(data)),
   importerRelief: (terrainId: number) => request<Mnt>(`/terrains/${terrainId}/mnt`, { method: 'POST' }),

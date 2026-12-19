@@ -2022,6 +2022,37 @@ input:disabled {
   color: #5a554a;
 }
 
+/* Bilan du modelé (déblai / remblai, m³ en place), au-dessus de la légende. */
+.carte3d .canvas-outils-vue .canvas-hud-btn {
+  white-space: nowrap;
+}
+
+.bilan-modele {
+  position: absolute;
+  left: 12px;
+  bottom: 44px;
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  font-size: 0.78rem;
+  padding: 0.25rem 0.6rem;
+  background: rgba(253, 251, 245, 0.92);
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  color: #4a463d;
+}
+.bilan-modele i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 0.25rem;
+  vertical-align: -1px;
+}
+.bilan-modele .solde {
+  font-weight: 600;
+}
+
 /* Limites du terrain (vue 3D hors design) : poignées et panneau. */
 .limites-terrain.mode-deplacer canvas {
   cursor: move;

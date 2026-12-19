@@ -23,6 +23,8 @@ import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { TextureModal } from './TextureModal'
 
+const formaterM3 = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m³`
+
 const CATEGORIES_ERP: CategorieErp[] = ['GLD', 'WRK', 'CMP', 'ELT', 'GNR']
 
 const LIBELLES_ERP: Record<CategorieErp, string> = {
@@ -382,6 +384,14 @@ function DetailElement({
               {element.coords_gps_source[0].length > 2 && ` · alt. ${element.coords_gps_source[0][2].toFixed(2)} m`}
             </>
           )}
+        </p>
+      )}
+      {element.modele_terrain && (
+        <p className="hint" title="Modelé du terrain : volumes en place (compactés), calculés sur le relief réel">
+          Modelé : déblai {formaterM3(element.modele_terrain.deblai_m3)} · remblai{' '}
+          {formaterM3(element.modele_terrain.remblai_m3)}
+          {element.modele_terrain.cote_cible_m != null &&
+            ` · plateforme à ${element.modele_terrain.cote_cible_m.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`}
         </p>
       )}
       {element.reference_externe && (

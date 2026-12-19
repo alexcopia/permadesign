@@ -9,7 +9,7 @@
 
 import { BufferAttribute, BufferGeometry } from 'three'
 
-import type { ReliefTerrain, Terrain } from '../api/client'
+import type { PatchModele, ReliefTerrain, Terrain } from '../api/client'
 import type { Point2D } from '../canvas/projection'
 import { grilleVersLocal, localVersGrille, type PointLocal } from '../utils/geo'
 
@@ -95,6 +95,65 @@ export function sceneVersGrille(x: number, z: number, rs: Pick<RepereScene, 'rep
   return localVersGrille({ est: x - t.est, nord: -z - t.nord }, rs.repere)
 }
 
+// --- Relief projeté (modelé des ouvrages) ----------------------------------
+
+export type PatchDeltas = Pick<
+  PatchModele,
+  'pas_m' | 'origine_est_m' | 'origine_nord_m' | 'nb_colonnes' | 'nb_lignes' | 'deltas'
+>
+
+// Δz du patch au point local (bilinéaire, 0 hors du patch).
+export function deltaPatch(p: PatchDeltas, est: number, nord: number): number {
+  const fi = (p.origine_nord_m - nord) / p.pas_m
+  const fj = (est - p.origine_est_m) / p.pas_m
+  if (fi < 0 || fj < 0 || fi > p.nb_lignes - 1 || fj > p.nb_colonnes - 1) return 0
+  const i0 = Math.min(Math.floor(fi), Math.max(p.nb_lignes - 2, 0))
+  const j0 = Math.min(Math.floor(fj), Math.max(p.nb_colonnes - 2, 0))
+  const i1 = Math.min(i0 + 1, p.nb_lignes - 1)
+  const j1 = Math.min(j0 + 1, p.nb_colonnes - 1)
+  const ti = fi - i0
+  const tj = fj - j0
+  const d = p.deltas
+  const n = p.nb_colonnes
+  return (
+    (d[i0 * n + j0] * (1 - tj) + d[i0 * n + j1] * tj) * (1 - ti) +
+    (d[i1 * n + j0] * (1 - tj) + d[i1 * n + j1] * tj) * ti
+  )
+}
+
+// Relief projeté du scénario : relief initial (préexistant, inchangé) + Σ Δz
+// des ouvrages, aux nœuds du MNT. `deltas` : Σ Δz par nœud (teinte déblai /
+// remblai). Seuls les nœuds couverts par un patch sont parcourus.
+export function reliefProjete(
+  relief: ReliefTerrain,
+  patchs: PatchDeltas[],
+): { relief: ReliefTerrain; deltas: Float32Array } {
+  const { mnt } = relief
+  const deltas = new Float32Array(relief.altitudes.length)
+  for (const p of patchs) {
+    const estMax = p.origine_est_m + (p.nb_colonnes - 1) * p.pas_m
+    const nordMin = p.origine_nord_m - (p.nb_lignes - 1) * p.pas_m
+    const j0 = Math.max(0, Math.ceil((p.origine_est_m - mnt.origine_est_m) / mnt.pas_m))
+    const j1 = Math.min(mnt.nb_colonnes - 1, Math.floor((estMax - mnt.origine_est_m) / mnt.pas_m))
+    const i0 = Math.max(0, Math.ceil((mnt.origine_nord_m - p.origine_nord_m) / mnt.pas_m))
+    const i1 = Math.min(mnt.nb_lignes - 1, Math.floor((mnt.origine_nord_m - nordMin) / mnt.pas_m))
+    for (let i = i0; i <= i1; i++) {
+      const nord = mnt.origine_nord_m - i * mnt.pas_m
+      for (let j = j0; j <= j1; j++) {
+        deltas[i * mnt.nb_colonnes + j] += deltaPatch(p, mnt.origine_est_m + j * mnt.pas_m, nord)
+      }
+    }
+  }
+  const altitudes = relief.altitudes.map((a, k) => a + deltas[k])
+  let altMin = Infinity
+  let altMax = -Infinity
+  for (const a of altitudes) {
+    if (a < altMin) altMin = a
+    if (a > altMax) altMax = a
+  }
+  return { relief: { mnt: { ...mnt, alt_min: altMin, alt_max: altMax }, altitudes }, deltas }
+}
+
 // --- Maillage --------------------------------------------------------------
 
 // Côté maximal du maillage affiché (en nœuds) : au-delà, le MNT est décimé.
@@ -102,12 +161,14 @@ export const COTE_MAX_MAILLAGE = 512
 
 // Maillage du MNT dans le repère de scène (triangles, normales calculées).
 // `masque(p)` (optionnel) : valeur 0..1 par nœud de grille, stockée dans
-// l'attribut `masque` (ex. 1 dans la parcelle, 0 dehors).
+// l'attribut `masque` (ex. 1 dans la parcelle, 0 dehors). `deltas`
+// (optionnel, par nœud du MNT) : Δz du modelé, attribut `delta` (teinte).
 export function maillageRelief(
   relief: ReliefTerrain,
   rs: RepereScene,
   masque?: (grille: Point2D) => number,
   coteMax = COTE_MAX_MAILLAGE,
+  deltas?: Float32Array,
 ): BufferGeometry {
   const { mnt, altitudes } = relief
   const pasIdx = Math.max(1, Math.ceil(Math.max(mnt.nb_lignes, mnt.nb_colonnes) / coteMax))
@@ -122,6 +183,7 @@ export function maillageRelief(
   const nc = colonnes.length
   const positions = new Float32Array(nl * nc * 3)
   const valeursMasque = new Float32Array(nl * nc)
+  const valeursDelta = new Float32Array(nl * nc)
   let k = 0
   for (const i of lignes) {
     for (const j of colonnes) {
@@ -129,10 +191,11 @@ export function maillageRelief(
       const s = localVersScene(local, altitudes[i * mnt.nb_colonnes + j], rs)
       positions.set([s.x, s.y, s.z], k * 3)
       valeursMasque[k] = masque ? masque(localVersGrille(local, rs.repere)) : 1
+      if (deltas) valeursDelta[k] = deltas[i * mnt.nb_colonnes + j]
       k++
     }
   }
-  return assemblerGrille(positions, valeursMasque, nl, nc)
+  return assemblerGrille(positions, valeursMasque, nl, nc, valeursDelta)
 }
 
 // Sol plat (sans relief importé) couvrant un rectangle local.
@@ -169,7 +232,13 @@ export function maillagePlat(
   return assemblerGrille(positions, valeursMasque, nl, nc)
 }
 
-function assemblerGrille(positions: Float32Array, masque: Float32Array, nl: number, nc: number): BufferGeometry {
+function assemblerGrille(
+  positions: Float32Array,
+  masque: Float32Array,
+  nl: number,
+  nc: number,
+  delta = new Float32Array(nl * nc),
+): BufferGeometry {
   // Deux triangles par maille, orientés vers +Y (vus du dessus).
   const indices = new Uint32Array((nl - 1) * (nc - 1) * 6)
   let t = 0
@@ -186,6 +255,7 @@ function assemblerGrille(positions: Float32Array, masque: Float32Array, nl: numb
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(positions, 3))
   geo.setAttribute('masque', new BufferAttribute(masque, 1))
+  geo.setAttribute('delta', new BufferAttribute(delta, 1))
   geo.setIndex(new BufferAttribute(indices, 1))
   geo.computeVertexNormals()
   geo.computeBoundingBox()

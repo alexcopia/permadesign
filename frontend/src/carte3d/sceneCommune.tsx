@@ -98,6 +98,8 @@ export function SolRelief({
   masque,
   grille = true,
   meshRef,
+  deltas,
+  deblaiRemblai = false,
 }: {
   terrain: Terrain
   relief: ReliefTerrain | null
@@ -106,9 +108,11 @@ export function SolRelief({
   masque?: (p: Point2D) => number
   grille?: boolean
   meshRef?: RefObject<Mesh | null>
+  deltas?: Float32Array // Δz du modelé par nœud du MNT (teinte)
+  deblaiRemblai?: boolean
 }) {
   const geometrie = useMemo(() => {
-    if (relief) return maillageRelief(relief, rs, masque)
+    if (relief) return maillageRelief(relief, rs, masque, undefined, deltas)
     const locaux = sommets.map((p) => grilleVersLocal(p, rs.repere))
     return maillagePlat(
       {
@@ -123,7 +127,7 @@ export function SolRelief({
     )
     // Les sommets ne comptent que pour le sol plat : recalcul sur leur contenu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relief, rs, masque, relief ? null : JSON.stringify(sommets)])
+  }, [relief, rs, masque, deltas, relief ? null : JSON.stringify(sommets)])
   useEffect(() => () => geometrie.dispose(), [geometrie])
 
   const materiau = useMemo(
@@ -135,8 +139,9 @@ export function SolRelief({
         exageration: rs.exageration,
         pasIsolignes: relief ? 1 : 0,
         grille,
+        deblaiRemblai: deblaiRemblai && !!deltas,
       }),
-    [terrain.taille_cellule_m, terrain.rotation_deg, rs, relief, grille],
+    [terrain.taille_cellule_m, terrain.rotation_deg, rs, relief, grille, deblaiRemblai, deltas],
   )
   useEffect(() => () => materiau.dispose(), [materiau])
 
