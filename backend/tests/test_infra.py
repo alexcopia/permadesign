@@ -22,15 +22,21 @@ def test_migrations_alignees_sur_les_modeles():
     assert ecarts == [], f"Migration manquante : {ecarts}"
 
 
-def test_base_anterieure_a_alembic_est_marquee():
+@pytest.mark.parametrize(
+    "retirer_version",
+    ["DROP TABLE alembic_version", "DELETE FROM alembic_version"],
+    ids=["table_absente", "table_vide"],
+)
+def test_base_anterieure_a_alembic_est_marquee(retirer_version):
     # Base au schéma initial (0001) mais sans suivi Alembic, comme celles créées
-    # par create_all avant l'introduction des migrations.
+    # par create_all avant l'introduction des migrations (table de version
+    # absente, ou vide si un outil Alembic l'a créée sans révision).
     engine = create_engine("sqlite://")
     cfg = config_alembic()
     with engine.begin() as connexion:
         cfg.attributes["connection"] = connexion
         command.upgrade(cfg, "0001")
-        connexion.execute(text("DROP TABLE alembic_version"))
+        connexion.execute(text(retirer_version))
     appliquer_migrations(engine)  # marque 0001 puis applique les suivantes
     with engine.connect() as connexion:
         ecarts = compare_metadata(MigrationContext.configure(connexion), Base.metadata)
