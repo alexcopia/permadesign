@@ -18,6 +18,7 @@ PermaDesign se branche sur des API externes pour ses fonctionnalités avancées 
 
 ## 2. Cartographie et topographie
 
+- Relief réel intégré via le port d'altimétrie (IGN LiDAR HD / RGE ALTI, mock pour les tests) : MNT du terrain, préexistant ; modelé des ouvrages en 6.5.
 - MVP : carte plate avec un repère GPS (point d'ancrage, échelle, éventuellement rotation). Suffisant pour valider l'ergonomie et le moteur d'évaluation.
 - L'import de données topographiques réelles (IGN : RGE ALTI pour l'altimétrie, BD ORTHO pour l'imagerie, cadastre pour les parcelles) est un domaine technique distinct. Recommandation : traiter cela comme un service séparé de fourniture de fond de carte, consommé par PermaDesign via une interface abstraite, plutôt que de l'intégrer nativement. Permet de changer de fournisseur sans toucher au cœur applicatif.
 
@@ -182,6 +183,21 @@ Pour tout élément dont le `type_catalogue` est marqué cultivable (guilde, pot
 | `timestamp` | Horodatage de l'estimation |
 
 Une estimation manuelle est explicitement marquée comme telle dans `methode`, jamais confondue avec une estimation calculée.
+
+### 6.5 Modelé du terrain (déblai / remblai)
+
+- **Relief initial = préexistant (CMP).** Le MNT importé (section 2) appartient au Terrain, est commun à tous ses scénarios et n'est **jamais modifié** par le design.
+- **Les ouvrages qui creusent ou remblaient sont des WRK** : mare, fossé, noue, canal, baissière et **terrassement** (plateforme aplanie : déblai et/ou remblai). Chacun produit un **modelé** propre au scénario, c'est-à-dire un écart d'altitude Δz sur son emprise et ses talus. Le **relief projeté** du scénario vaut relief initial + Σ Δz.
+- **Volumes en place** (compactés, ceux du terrain, sans coefficient de foisonnement) : déblai et remblai par ouvrage, plus un bilan du scénario (solde > 0 : terre excédentaire).
+- **Composition** : les terrassements d'abord, puis les creusements. Chaque ouvrage part de la surface laissée par les précédents (une mare creusée dans une plateforme part de la cote de la plateforme).
+- **Profils**, avec des valeurs par défaut quand les attributs manquent :
+  - fossé : trapèze ;
+  - noue : parabole ;
+  - canal : trapèze à fond large ;
+  - mare : berges 1V/3H jusqu'à la profondeur ;
+  - **baissière** : creusement parabolique, plus un **bourrelet aval** fait de la terre extraite (déblai ≈ remblai) ;
+  - **terrassement** : plateforme à `altitude_cible_m`, raccordée par des talus de pente `pente_talus` (H/V, 1,5 par défaut). **Sans cote saisie, la cote est calculée pour équilibrer déblai et remblai.**
+- Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent. Les volumes accompagnent l'élément (sortie API, export ERP).
 
 ## 7. Flux entre éléments
 

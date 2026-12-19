@@ -281,6 +281,34 @@ TYPES_CATALOGUE: list[dict] = [
         "categories_menu": ["topologie"],
     },
     {
+        # Terrassement : plateforme aplanie à une cote (déblai et/ou remblai,
+        # talus de raccordement). Ouvrage (WRK) modifiant le relief projeté du
+        # scénario ; le MNT initial reste le préexistant (CMP).
+        "slug": "terrassement",
+        "libelle": "Terrassement",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "WRK",
+        "schema_attributs": [
+            {
+                "cle": "altitude_cible_m",
+                "libelle": "Cote de plateforme (vide = équilibre déblai/remblai)",
+                "type": "nombre",
+                "unite": "m",
+                "decimales": 2,
+            },
+            {
+                "cle": "pente_talus",
+                "libelle": "Pente des talus (H/V)",
+                "type": "nombre",
+                "decimales": 2,
+                "min": 0.5,
+                "max": 10,
+            },
+        ],
+        "icone": {"couleur": "#b08d5e", "couleur_contour": "#7a5c36", "forme": "carre"},
+        "categories_menu": ["topologie"],
+    },
+    {
         # Zone pentue (cuvette / colline / versant) : descripteur de relief,
         # exclusivement topologique (GNR).
         "slug": "zone_pentue",

@@ -1,3 +1,5 @@
+import base64
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -9,6 +11,7 @@ from ..dependencies import (
     get_current_user,
 )
 from ..models import Scenario, User
+from ..schemas.modele_terrain import ModeleTerrainOut
 from ..schemas.scenario import (
     DupliquerRequest,
     PartageIn,
@@ -21,6 +24,7 @@ from ..schemas.scenario import (
     VisibiliteUpdate,
 )
 from ..services import elements as elements_service
+from ..services import modele_terrain as modele_service
 from ..services import flux as flux_service
 from ..services import partages as partages_service
 from ..services import permissions
@@ -66,6 +70,8 @@ def obtenir_scenario(
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     taille = scenario.terrain.taille_cellule_m
+    # Modelé du terrain à jour (volumes des ouvrages), recalculé si besoin.
+    modele_service.a_jour(session, scenario)
     etat = verrou_service.etat(scenario, user)
     return {
         "id": scenario.id,
@@ -89,6 +95,33 @@ def obtenir_scenario(
         "proprietaire": scenario.owner.nom if scenario.owner else None,
         "editeur_actif": etat["editeur_actif"],
         "je_suis_editeur": etat["je_suis_editeur"],
+    }
+
+
+@router.get("/scenarios/{scenario_id}/modele-terrain", response_model=ModeleTerrainOut)
+def obtenir_modele_terrain(
+    scenario_id: int,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    """Modelé du terrain du scénario : patchs Δz des ouvrages à ajouter au MNT
+    initial (jamais modifié) et bilan déblai / remblai, en place."""
+    modele_service.a_jour(session, scenario)
+    mnt = scenario.terrain.mnt
+    patchs = []
+    if mnt is not None:
+        modeles = sorted(
+            (e.modele_terrain for e in scenario.elements if e.modele_terrain is not None),
+            key=lambda m: m.ordre,
+        )
+        for m in modeles:
+            p = modele_service.patch_affichage(m, mnt.pas_m / 2)
+            p["deltas_b64"] = base64.b64encode(p.pop("deltas")).decode()
+            patchs.append(p)
+    return {
+        "disponible": mnt is not None,
+        "patchs": patchs,
+        "bilan": modele_service.bilan(scenario),
     }
 
 

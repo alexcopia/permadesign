@@ -124,6 +124,9 @@ class Scenario(Base):
     # l'ERP. Les variantes gardent les références ERP de leurs éléments (pour
     # être synchronisées) mais ne peuvent pas écraser les objets ERP.
     est_reference: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Empreinte des entrées du modelé du terrain (ouvrages + MNT) au dernier
+    # calcul : recalcul seulement si elle change (services/modele_terrain.py).
+    empreinte_modele: Mapped[str | None] = mapped_column(String, nullable=True)
 
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
@@ -293,6 +296,10 @@ class Element(Base):
     rendement_snapshots: Mapped[list["RendementSnapshot"]] = relationship(
         back_populates="element", cascade="all, delete-orphan"
     )
+    # Modelé du terrain dû à l'ouvrage (mare, fossé, terrassement…), calculé.
+    modele_terrain: Mapped["ModeleTerrainElement | None"] = relationship(
+        back_populates="element", cascade="all, delete-orphan", uselist=False
+    )
 
 
 Index(
@@ -301,6 +308,37 @@ Index(
     Element.source_externe,
     Element.id_source_externe,
 )
+
+
+class ModeleTerrainElement(Base):
+    """Modelé du terrain dû à un ouvrage d'un scénario : patch Δz (m) ajouté au
+    MNT initial, qui n'est jamais modifié (préexistant, CMP). Grille locale
+    est/nord comme MntTerrain (nœud (i, j) : est = origine_est_m + j·pas_m,
+    nord = origine_nord_m − i·pas_m), au pas fin de l'ouvrage. Volumes en place
+    (compactés, ceux du terrain), sans foisonnement. Donnée dérivée, recalculée
+    quand les ouvrages ou le MNT changent (Scenario.empreinte_modele)."""
+
+    __tablename__ = "modeles_terrain"
+
+    element_id: Mapped[int] = mapped_column(
+        ForeignKey("elements.id", ondelete="CASCADE"), primary_key=True
+    )
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"), index=True)
+    # Rang dans la composition (terrassements d'abord, puis creusements).
+    ordre: Mapped[int] = mapped_column(Integer)
+    pas_m: Mapped[float] = mapped_column(Float)
+    origine_est_m: Mapped[float] = mapped_column(Float)
+    origine_nord_m: Mapped[float] = mapped_column(Float)
+    nb_colonnes: Mapped[int] = mapped_column(Integer)
+    nb_lignes: Mapped[int] = mapped_column(Integer)
+    deltas: Mapped[bytes] = mapped_column(LargeBinary)  # float32 LE, Δz en m
+    deblai_m3: Mapped[float] = mapped_column(Float)
+    remblai_m3: Mapped[float] = mapped_column(Float)
+    # Cote de plateforme retenue (terrassement : saisie ou d'équilibre).
+    cote_cible_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    element: Mapped[Element] = relationship(back_populates="modele_terrain")
 
 
 class GeometrieSnapshot(Base):

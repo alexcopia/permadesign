@@ -91,6 +91,15 @@ class RendementSnapshotOut(BaseModel):
     timestamp: datetime
 
 
+class ModeleTerrainResume(BaseModel):
+    """Volumes d'un ouvrage modelant le terrain (m³ en place, compactés)."""
+
+    deblai_m3: float
+    remblai_m3: float
+    # Cote de plateforme retenue (terrassement : saisie ou d'équilibre).
+    cote_cible_m: float | None = None
+
+
 class ElementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -119,6 +128,8 @@ class ElementOut(BaseModel):
     source_externe: str | None = None
     id_source_externe: str | None = None
     coords_gps_source: list[list[float]] | None = None
+    # Modelé du terrain dû à l'ouvrage (volumes en place), si c'en est un.
+    modele_terrain: ModeleTerrainResume | None = None
     # Apparence des formes surfaciques.
     couleur: str | None = None
     texture: str | None = None

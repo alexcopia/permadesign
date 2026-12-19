@@ -99,6 +99,16 @@ cd frontend && npm run generate:types                       # → src/types/api.
   propriétaire peut **préempter** ; le designer évincé repasse en lecture.
   Côté front : `state/useVerrouEdition.ts`.
 
+### Relief et modelé du terrain
+
+- MNT du terrain (`MntTerrain`, `services/mnt.py`) : relief **initial**,
+  préexistant, jamais modifié par un scénario.
+- Modelé (`services/modele_terrain.py`, table `modeles_terrain`) : patch Δz +
+  déblai/remblai (m³ en place) par ouvrage (mare, fossé, noue, canal,
+  baissière, terrassement). Recalcul paresseux par empreinte
+  (`Scenario.empreinte_modele`) dans `GET /scenarios/{id}` et
+  `GET /scenarios/{id}/modele-terrain`.
+
 ### Frontend — état & conventions
 
 - **État serveur → React Query** (`api/hooks.ts`), **état UI → Zustand**

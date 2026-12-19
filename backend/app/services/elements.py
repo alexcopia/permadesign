@@ -53,6 +53,15 @@ def serialiser(element: Element) -> dict:
         "source_externe": element.source_externe,
         "id_source_externe": element.id_source_externe,
         "coords_gps_source": element.coords_gps_source,
+        "modele_terrain": (
+            {
+                "deblai_m3": element.modele_terrain.deblai_m3,
+                "remblai_m3": element.modele_terrain.remblai_m3,
+                "cote_cible_m": element.modele_terrain.cote_cible_m,
+            }
+            if element.modele_terrain is not None
+            else None
+        ),
         "couleur": element.couleur,
         "texture": element.texture,
         "texture_secondaire": element.texture_secondaire,

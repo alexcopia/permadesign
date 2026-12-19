@@ -207,6 +207,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/modele-terrain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtenir Modele Terrain
+         * @description Modelé du terrain du scénario : patchs Δz des ouvrages à ajouter au MNT
+         *     initial (jamais modifié) et bilan déblai / remblai, en place.
+         */
+        get: operations["obtenir_modele_terrain_scenarios__scenario_id__modele_terrain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/dupliquer": {
         parameters: {
             query?: never;
@@ -1079,6 +1100,18 @@ export interface components {
             visible?: boolean | null;
         };
         /**
+         * BilanModeleOut
+         * @description Totaux du scénario, m³ en place. Solde > 0 : terre excédentaire.
+         */
+        BilanModeleOut: {
+            /** Deblai M3 */
+            deblai_m3: number;
+            /** Remblai M3 */
+            remblai_m3: number;
+            /** Solde M3 */
+            solde_m3: number;
+        };
+        /**
          * BlocRapport
          * @description Bloc d'un arbre de document générique, rendu en ODT.
          *
@@ -1256,6 +1289,7 @@ export interface components {
             id_source_externe?: string | null;
             /** Coords Gps Source */
             coords_gps_source?: number[][] | null;
+            modele_terrain?: components["schemas"]["ModeleTerrainResume"] | null;
             /** Couleur */
             couleur?: string | null;
             /** Texture */
@@ -1839,6 +1873,26 @@ export interface components {
              */
             importe_le: string;
         };
+        /** ModeleTerrainOut */
+        ModeleTerrainOut: {
+            /** Disponible */
+            disponible: boolean;
+            /** Patchs */
+            patchs: components["schemas"]["PatchModeleOut"][];
+            bilan: components["schemas"]["BilanModeleOut"];
+        };
+        /**
+         * ModeleTerrainResume
+         * @description Volumes d'un ouvrage modelant le terrain (m³ en place, compactés).
+         */
+        ModeleTerrainResume: {
+            /** Deblai M3 */
+            deblai_m3: number;
+            /** Remblai M3 */
+            remblai_m3: number;
+            /** Cote Cible M */
+            cote_cible_m?: number | null;
+        };
         /** MotDePasseUpdate */
         MotDePasseUpdate: {
             /** Ancien */
@@ -1895,6 +1949,36 @@ export interface components {
             nom: string;
             /** Role */
             role: string;
+        };
+        /**
+         * PatchModeleOut
+         * @description Patch Δz d'un ouvrage (grille locale est/nord, comme le MNT) : nœud
+         *     (i, j) à est = origine_est_m + j·pas_m, nord = origine_nord_m − i·pas_m.
+         *     `deltas_b64` : float32 little-endian (nb_lignes × nb_colonnes), en base64.
+         */
+        PatchModeleOut: {
+            /** Element Id */
+            element_id: number;
+            /** Ordre */
+            ordre: number;
+            /** Pas M */
+            pas_m: number;
+            /** Origine Est M */
+            origine_est_m: number;
+            /** Origine Nord M */
+            origine_nord_m: number;
+            /** Nb Colonnes */
+            nb_colonnes: number;
+            /** Nb Lignes */
+            nb_lignes: number;
+            /** Deltas B64 */
+            deltas_b64: string;
+            /** Deblai M3 */
+            deblai_m3: number;
+            /** Remblai M3 */
+            remblai_m3: number;
+            /** Cote Cible M */
+            cote_cible_m?: number | null;
         };
         /** PerspectiveCreate */
         PerspectiveCreate: {
@@ -2866,6 +2950,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_modele_terrain_scenarios__scenario_id__modele_terrain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeleTerrainOut"];
                 };
             };
             /** @description Validation Error */

@@ -758,6 +758,54 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/modele-terrain": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Obtenir Modele Terrain",
+        "description": "Modelé du terrain du scénario : patchs Δz des ouvrages à ajouter au MNT\ninitial (jamais modifié) et bilan déblai / remblai, en place.",
+        "operationId": "obtenir_modele_terrain_scenarios__scenario_id__modele_terrain_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeleTerrainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/dupliquer": {
       "post": {
         "tags": [
@@ -3688,6 +3736,30 @@
         "type": "object",
         "title": "AnnotationUpdate"
       },
+      "BilanModeleOut": {
+        "properties": {
+          "deblai_m3": {
+            "type": "number",
+            "title": "Deblai M3"
+          },
+          "remblai_m3": {
+            "type": "number",
+            "title": "Remblai M3"
+          },
+          "solde_m3": {
+            "type": "number",
+            "title": "Solde M3"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deblai_m3",
+          "remblai_m3",
+          "solde_m3"
+        ],
+        "title": "BilanModeleOut",
+        "description": "Totaux du scénario, m³ en place. Solde > 0 : terre excédentaire."
+      },
       "BlocRapport": {
         "properties": {
           "type": {
@@ -4305,6 +4377,16 @@
               }
             ],
             "title": "Coords Gps Source"
+          },
+          "modele_terrain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModeleTerrainResume"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "couleur": {
             "anyOf": [
@@ -6284,6 +6366,61 @@
         "title": "MntOut",
         "description": "Métadonnées du MNT d'un terrain ; les altitudes (float32 LE, ligne 0 au\nnord) se lisent à part, en binaire (GET /terrains/{id}/mnt/altitudes)."
       },
+      "ModeleTerrainOut": {
+        "properties": {
+          "disponible": {
+            "type": "boolean",
+            "title": "Disponible"
+          },
+          "patchs": {
+            "items": {
+              "$ref": "#/components/schemas/PatchModeleOut"
+            },
+            "type": "array",
+            "title": "Patchs"
+          },
+          "bilan": {
+            "$ref": "#/components/schemas/BilanModeleOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disponible",
+          "patchs",
+          "bilan"
+        ],
+        "title": "ModeleTerrainOut"
+      },
+      "ModeleTerrainResume": {
+        "properties": {
+          "deblai_m3": {
+            "type": "number",
+            "title": "Deblai M3"
+          },
+          "remblai_m3": {
+            "type": "number",
+            "title": "Remblai M3"
+          },
+          "cote_cible_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cote Cible M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deblai_m3",
+          "remblai_m3"
+        ],
+        "title": "ModeleTerrainResume",
+        "description": "Volumes d'un ouvrage modelant le terrain (m³ en place, compactés)."
+      },
       "MotDePasseUpdate": {
         "properties": {
           "ancien": {
@@ -6429,6 +6566,76 @@
           "role"
         ],
         "title": "PartageOut"
+      },
+      "PatchModeleOut": {
+        "properties": {
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          },
+          "ordre": {
+            "type": "integer",
+            "title": "Ordre"
+          },
+          "pas_m": {
+            "type": "number",
+            "title": "Pas M"
+          },
+          "origine_est_m": {
+            "type": "number",
+            "title": "Origine Est M"
+          },
+          "origine_nord_m": {
+            "type": "number",
+            "title": "Origine Nord M"
+          },
+          "nb_colonnes": {
+            "type": "integer",
+            "title": "Nb Colonnes"
+          },
+          "nb_lignes": {
+            "type": "integer",
+            "title": "Nb Lignes"
+          },
+          "deltas_b64": {
+            "type": "string",
+            "title": "Deltas B64"
+          },
+          "deblai_m3": {
+            "type": "number",
+            "title": "Deblai M3"
+          },
+          "remblai_m3": {
+            "type": "number",
+            "title": "Remblai M3"
+          },
+          "cote_cible_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cote Cible M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_id",
+          "ordre",
+          "pas_m",
+          "origine_est_m",
+          "origine_nord_m",
+          "nb_colonnes",
+          "nb_lignes",
+          "deltas_b64",
+          "deblai_m3",
+          "remblai_m3"
+        ],
+        "title": "PatchModeleOut",
+        "description": "Patch Δz d'un ouvrage (grille locale est/nord, comme le MNT) : nœud\n(i, j) à est = origine_est_m + j·pas_m, nord = origine_nord_m − i·pas_m.\n`deltas_b64` : float32 little-endian (nb_lignes × nb_colonnes), en base64."
       },
       "PerspectiveCreate": {
         "properties": {
