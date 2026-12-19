@@ -19,12 +19,14 @@ export function CadreApplication({
   barre,
   menu,
   menuDeplie = true,
+  actionPrincipale,
   application,
   children,
 }: {
   barre: ReactNode
   menu?: EntreeMenu[]
   menuDeplie?: boolean
+  actionPrincipale?: ReactNode
   application: IdApplication
   children: ReactNode
 }) {
@@ -34,6 +36,7 @@ export function CadreApplication({
       <div className="cadre-app-corps">
         {menu && (
           <nav className={`menu-lateral${menuDeplie ? ' deplie' : ''}`} aria-label="Navigation">
+            {actionPrincipale}
             {menu.map((e) => {
               const contenu = (
                 <>

@@ -145,14 +145,42 @@ cd frontend && npm run generate:types                       # → src/types/api.
 - Zones permacoles : `attributs.numero_zone` ; échelle de couleurs par nature
   (`iconRegistry.ts`). Un élément peut relever de plusieurs perspectives.
 
+### Cadre commun et thème (suite Permacopia)
+
+Habillage partagé par tous les outils de la suite (PermaDesign, PermaGuild,
+ERP…) : mixte suite bureautique en ligne (contexte, menu, autres applications)
+et jeu de construction (tuiles, compteurs, fiches). À reprendre tel quel dans
+les autres outils.
+
+- `cadre/theme.css` : **jetons de design** `--pc-*` (couleurs terre / bois /
+  végétal, typographie, rayons, ombres, espacements, matières `--pc-matiere-*`).
+  Les anciennes variables (`--fond`, `--vert`…) y sont rebranchées. Les feuilles
+  `cadre/*.css` sont importées **après** `index.css` (`main.tsx`) et le
+  surchargent : préférer les jetons aux couleurs en dur.
+- `cadre/BarreApplication.tsx` : barre sombre commune — menu, marque de
+  l'outil, fil de contexte (`filAriane`), zone `centre` (ex. `RechercheBarre`),
+  `actions` propres à l'écran, lanceur ⊞ (`LanceurApplications`), profil.
+  Les modales ne doivent pas être rendues dans la barre (styles clairs sur fond
+  sombre).
+- `cadre/CadreApplication.tsx` : barre + menu latéral repliable (rail ↔
+  libellés, `actionPrincipale`) + contenu ; registre des applications dans
+  `cadre/applications.ts` (pictogrammes `IconesApplications.tsx`).
+- `cadre/construction.css` (écran scénario) et `cadre/accueil.css` (accueil,
+  connexion).
+
 ### Panneaux
 
-- `ScenarioPage.tsx` orchestre : en-tête, catalogue (`Toolbar.tsx`), canvas,
-  panneau latéral (Élément / Perspectives / Signalements / Indicateurs /
-  Notation). Le hamburger masque les panneaux ; l'épingle 📌 fige la vue active.
-- En-tête (`ScenarioHeader.tsx`) : bandeau commun (accueil, hamburger, titre,
-  lanceur d'applications ⊞, profil), verrou d'édition, menu « ⋯ » des actions
-  rares.
+- `ScenarioPage.tsx` orchestre : barre d'application, puis la **scène
+  centrale** (`BarreRessources` en haut — compteurs d'indicateurs, déblai /
+  remblai, signalements —, canvas 2D/3D, `BarreConstruction` en bas — catalogue
+  en onglets de catégories et tuiles `VignetteType`) et le panneau latéral
+  « fiche » (Élément / Perspectives / Signalements / Indicateurs / Notation ;
+  portrait d'unité en tête de l'Élément). Le hamburger masque les panneaux et
+  les barres ; l'épingle 📌 fige la vue active.
+- En-tête (`ScenarioHeader.tsx`) dans `BarreApplication` : fil terrain ›
+  scénario, recherche d'éléments (`RechercheElements` : sélection +
+  recentrage), verrou d'édition, annuler / rétablir, menu « ⋯ » des actions
+  rares, paramètres du terrain.
 
 ## Conventions de travail (rappel)
 

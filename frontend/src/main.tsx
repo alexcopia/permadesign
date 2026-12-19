@@ -8,6 +8,7 @@ import './index.css'
 import './cadre/theme.css'
 import './cadre/cadre.css'
 import './cadre/construction.css'
+import './cadre/accueil.css'
 
 const queryClient = new QueryClient()
 

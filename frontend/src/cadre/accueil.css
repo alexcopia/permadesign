@@ -1,0 +1,305 @@
+/* ==========================================================================
+   Accueil (liste des terrains) et page de connexion, dans le cadre commun.
+   ========================================================================== */
+
+/* Action principale du menu latéral (« Nouveau terrain »). */
+.menu-lateral-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 48px;
+  margin: 0.1rem 0 0.7rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: linear-gradient(180deg, #fffdf7 0%, #f1e5cb 100%);
+  box-shadow: var(--pc-relief), var(--pc-ombre-2);
+  color: var(--pc-vert-700);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.menu-lateral-action .menu-lateral-icone {
+  color: var(--pc-vert-500);
+}
+
+.menu-lateral:not(.deplie) .menu-lateral-action {
+  padding: 0 0.5rem;
+  justify-content: center;
+}
+
+/* --- Accueil --------------------------------------------------------------------- */
+.cadre-app-contenu .home {
+  max-width: 1180px;
+  padding: 1.6rem 2rem 3rem;
+}
+
+.accueil-entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.3rem 1.5rem;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background:
+    radial-gradient(circle at 92% -20%, rgba(246, 220, 154, 0.55) 0, transparent 45%), var(--pc-matiere-bois);
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+}
+
+.accueil-entete h1 {
+  font-size: var(--pc-taille-xl);
+  color: var(--pc-terre-900);
+}
+
+.accueil-entete .hint {
+  margin: 0.25rem 0 0;
+}
+
+.accueil-chiffres {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.accueil-chiffres span {
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--pc-rayon-rond);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--pc-bois-300);
+  font-size: var(--pc-taille-s);
+  color: var(--pc-terre-500);
+}
+
+.accueil-chiffres strong {
+  color: var(--pc-vert-700);
+  font-size: var(--pc-taille-m);
+}
+
+.home-section {
+  margin-top: 1.8rem;
+}
+
+.home-section h2,
+.home-section-tete h2 {
+  font-size: var(--pc-taille-l);
+  color: var(--pc-terre-900);
+}
+
+.terrain-grid {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1.1rem;
+}
+
+/* Carte de terrain : « domaine » avec bandeau illustré. */
+.terrain-card.carte-domaine {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-papier-clair);
+  box-shadow:
+    var(--pc-ombre-1),
+    0 3px 0 rgba(169, 130, 79, 0.18);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.terrain-card.carte-domaine:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    var(--pc-ombre-2),
+    0 5px 0 rgba(169, 130, 79, 0.2);
+}
+
+.carte-domaine-bandeau {
+  position: relative;
+  height: 84px;
+  border-bottom: 1px solid var(--pc-bois-300);
+}
+
+.paysage-terrain {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.carte-domaine-proprio {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--pc-rayon-rond);
+  background: rgba(47, 58, 42, 0.78);
+  color: var(--pc-barre-texte);
+  font-size: var(--pc-taille-xs);
+  letter-spacing: 0.04em;
+}
+
+.carte-domaine-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem 1rem;
+  flex: 1;
+}
+
+.carte-domaine-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.carte-domaine h3 {
+  margin: 0 0 0.15rem;
+  font-family: var(--pc-police-titre);
+  font-size: var(--pc-taille-l);
+  color: var(--pc-terre-900);
+}
+
+.carte-domaine .coords {
+  margin: 0;
+}
+
+/* Lien rendu en bouton (« Ouvrir »). */
+.bouton-lien {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 0.9rem;
+  border-radius: var(--pc-rayon-s);
+  border: 1px solid var(--pc-ligne-forte);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bouton-lien.primaire {
+  background: linear-gradient(180deg, #6c9b5f 0%, #4f7d45 100%);
+  border-color: var(--pc-vert-700);
+  color: #fffdf6;
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+}
+
+.bouton-lien.primaire:hover {
+  background: linear-gradient(180deg, #74a466 0%, #55864a 100%);
+}
+
+.carte-domaine .scenario-list {
+  border: 1px solid var(--pc-ligne);
+  border-radius: var(--pc-rayon-m);
+  background: #fffdf8;
+  overflow: hidden;
+}
+
+.carte-domaine .scenario-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--pc-ligne);
+}
+
+.carte-domaine .scenario-list li:last-child {
+  border-bottom: none;
+}
+
+.carte-domaine .scenario-list li:hover {
+  background: var(--pc-vert-50);
+}
+
+.carte-domaine .scenario-list a {
+  text-decoration: none;
+  color: var(--pc-vert-900);
+}
+
+.carte-domaine .scenario-list a:hover {
+  text-decoration: underline;
+}
+
+.scenario-puce {
+  width: 18px;
+  text-align: center;
+  color: var(--pc-terre-500);
+}
+
+.scenario-puce.reference {
+  color: var(--pc-ocre-500);
+}
+
+.carte-domaine .lien-partager {
+  box-shadow: none;
+  padding: 0.1rem 0.2rem;
+  margin-left: 0.2rem;
+  font-size: 0.74rem;
+  color: var(--pc-vert-700);
+  text-decoration: none;
+  opacity: 0.75;
+}
+
+.carte-domaine .lien-partager:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.carte-domaine form {
+  margin-top: 0.1rem;
+}
+
+.carte-domaine-limites {
+  align-self: flex-start;
+  margin-left: 0 !important;
+}
+
+/* --- Connexion -------------------------------------------------------------------- */
+.auth-page {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(246, 220, 154, 0.45) 0, transparent 40%),
+    linear-gradient(180deg, #e7eedd 0%, var(--pc-papier) 60%);
+}
+
+.auth-carte {
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-matiere-lin);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.auth-carte h1 {
+  font-family: var(--pc-police-titre);
+}
+
+.auth-onglets button.actif {
+  background: linear-gradient(180deg, #6c9b5f 0%, #4f7d45 100%);
+  border-color: var(--pc-vert-700);
+}
+
+/* Lignes de scénario : nom tronqué, actions sur une ligne. */
+.carte-domaine .scenario-list a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pc-taille-m);
+}
+
+.carte-domaine .scenario-list .flexible {
+  display: none;
+}
+
+.carte-domaine .lien-partager,
+.carte-domaine .badge-reference,
+.carte-domaine .badge-public {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.carte-domaine form input,
+.carte-domaine form button {
+  font-size: var(--pc-taille-s);
+}
