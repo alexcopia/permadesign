@@ -7,6 +7,7 @@ import './index.css'
 // Thème et cadre communs de la suite Permacopia (après index.css : ils le surchargent).
 import './cadre/theme.css'
 import './cadre/cadre.css'
+import './cadre/construction.css'
 
 const queryClient = new QueryClient()
 

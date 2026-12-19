@@ -22,6 +22,7 @@ import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { TextureModal } from './TextureModal'
+import { VignetteType } from './VignetteType'
 
 const formaterM3 = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m³`
 
@@ -148,9 +149,12 @@ export function ElementPanel({
   }
   if (!element) {
     return (
-      <div>
+      <div className="fiche-vide">
         <h2>Élément</h2>
         <p className="placeholder">Aucun élément sélectionné.</p>
+        <p className="hint">
+          Cliquez un élément sur la carte, ou choisissez une tuile dans la barre de construction pour bâtir.
+        </p>
       </div>
     )
   }
@@ -354,12 +358,22 @@ function DetailElement({
 
   return (
     <div>
-      <h2>Élément</h2>
+      {/* Portrait de l'élément, façon fiche d'unité. */}
+      <div className="fiche-portrait">
+        <VignetteType type={type} taille={72} />
+        <div className="fiche-identite">
+          <span className="fiche-type">{type?.libelle ?? element.type_catalogue}</span>
+          <strong className="fiche-nom">{element.nom || type?.libelle || element.type_catalogue}</strong>
+          <span className="fiche-badges">
+            <span className="badge-erp" title={LIBELLES_ERP[element.categorie_erp]}>
+              {element.categorie_erp}
+            </span>
+            <span>{element.primitive_geometrique}</span>
+            {estPreexistant && <span title="Préexistant (Terrain)">préexistant</span>}
+          </span>
+        </div>
+      </div>
       {!peutEditer && <p className="hint lecture-seule">Lecture seule.</p>}
-      <p>
-        <strong>{type?.libelle ?? element.type_catalogue}</strong> — {element.primitive_geometrique}
-        {estPreexistant && <span className="hint"> · préexistant (Terrain)</span>}
-      </p>
       {mesure && (
         <p>
           {mesure.type === 'aire' ? 'Surface' : 'Longueur'} :{' '}

@@ -8,25 +8,27 @@ import { editionPossible, palierPourZoom } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useVerrouEdition } from '../state/useVerrouEdition'
+import { BarreConstruction } from './BarreConstruction'
+import { BarreRessources } from './BarreRessources'
 import { DashboardPanel } from './DashboardPanel'
 import { ElementPanel } from './ElementPanel'
+import { IconeOnglet } from './IconeOnglet'
 import { FluxPanel } from './FluxPanel'
 import { LayersPanel } from './LayersPanel'
 import { NotationPanel } from './NotationPanel'
 import { ScenarioHeader } from './ScenarioHeader'
 import { SignalementsPanel } from './SignalementsPanel'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
-import { Toolbar } from './Toolbar'
 
 // Carte 3D (Three.js) chargée à la demande : pas de coût pour la carte 2D.
 const Carte3D = lazy(() => import('../carte3d/Carte3D').then((m) => ({ default: m.Carte3D })))
 
-const ONGLETS: { cle: PanneauLateral; libelle: string }[] = [
-  { cle: 'element', libelle: 'Élément' },
-  { cle: 'calques', libelle: 'Perspectives' },
-  { cle: 'signalements', libelle: 'Signal.' },
-  { cle: 'tableau_bord', libelle: 'Indicateurs' },
-  { cle: 'notation', libelle: 'Notation' },
+const ONGLETS: { cle: PanneauLateral; libelle: string; titre: string }[] = [
+  { cle: 'element', libelle: 'Élément', titre: 'Fiche de l’élément sélectionné' },
+  { cle: 'calques', libelle: 'Perspectives', titre: 'Perspectives (calques)' },
+  { cle: 'signalements', libelle: 'Signal.', titre: 'Signalements' },
+  { cle: 'tableau_bord', libelle: 'Indicateurs', titre: 'Indicateurs légers' },
+  { cle: 'notation', libelle: 'Notation', titre: 'Notation du design' },
 ]
 
 export function ScenarioPage() {
@@ -97,6 +99,14 @@ export function ScenarioPage() {
     !moteur3D &&
     edition.enDesign &&
     editionPossible(palierPourZoom(camera.zoom)) && vueGeometrie === 'esquisse'
+  // Pourquoi la construction est momentanément impossible (barre de construction).
+  const raisonLectureSeule = moteur3D
+    ? 'Construction en vue 2D — la carte 3D est en lecture seule.'
+    : vueGeometrie !== 'esquisse'
+      ? 'Repassez en vue « esquisse » pour construire.'
+      : !editionPossible(palierPourZoom(camera.zoom))
+        ? 'Zoomez pour construire (grille visible).'
+        : undefined
 
   return (
     <div className="scenario-layout">
@@ -116,11 +126,11 @@ export function ScenarioPage() {
         </div>
       )}
       <div className="scenario-body">
-        {/* Mode viewer épuré : pas de catalogue/outils de tracé hors mode design.
-            Panneaux latéraux masquables (hamburger) pour agrandir le canevas. */}
-        {edition.enDesign && !panneauxMasques && (
-          <Toolbar catalogue={catalogue} peutEditer={peutEditer} />
-        )}
+        {/* Scène centrale façon jeu de construction : ressources en haut, carte,
+            barre de construction en bas. Mode viewer épuré : pas de catalogue
+            hors mode design ; panneaux masquables (hamburger). */}
+        <div className="scene-centrale">
+        {!panneauxMasques && <BarreRessources scenario={scenario} />}
         {moteur3D ? (
           <Suspense fallback={<div className="canvas-wrapper" />}>
             <Carte3D scenario={scenario} catalogue={catalogue} />
@@ -134,8 +144,16 @@ export function ScenarioPage() {
             editable={edition.enDesign}
           />
         )}
+        {edition.enDesign && !panneauxMasques && (
+          <BarreConstruction
+            catalogue={catalogue}
+            peutEditer={peutEditer}
+            raisonLectureSeule={raisonLectureSeule}
+          />
+        )}
+        </div>
         {!panneauxMasques && (
-        <aside className="panneau-lateral">
+        <aside className="panneau-lateral fiche-jeu">
           <nav className="onglets">
             {ONGLETS.map((o) => (
               <button
@@ -143,8 +161,10 @@ export function ScenarioPage() {
                 type="button"
                 className={panneau === o.cle ? 'actif' : ''}
                 onClick={() => setPanneau(o.cle)}
+                title={o.titre}
               >
-                {o.libelle}
+                <IconeOnglet cle={o.cle} />
+                <span>{o.libelle}</span>
                 {o.cle === 'signalements' && scenario.nb_signalements_en_attente > 0 && (
                   <span className="pastille">{scenario.nb_signalements_en_attente}</span>
                 )}
