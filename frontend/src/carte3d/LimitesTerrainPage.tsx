@@ -9,11 +9,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { type Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 
 import type { ReliefTerrain, Terrain } from "../api/client";
 import { useMe, useModifierLimites, useRelief, useTerrain } from "../api/hooks";
+import { BarreApplication } from "../cadre/BarreApplication";
 import {
   calculerEmprise,
   contourParcelle,
@@ -86,20 +87,13 @@ export function LimitesTerrainPage() {
 
   return (
     <div className="scenario-layout">
-      <header className="scenario-header">
-        <Link
-          to="/"
-          className="btn-icone btn-accueil"
-          title="Accueil"
-          aria-label="Accueil"
-        >
-          ←
-        </Link>
-        <strong className="app-titre">
-          Limites du terrain{terrain ? ` — ${terrain.nom}` : ""}
-        </strong>
-        <span className="flexible" />
-      </header>
+      <BarreApplication
+        application="permadesign"
+        filAriane={[
+          { libelle: terrain?.nom ?? "Terrain", vers: "/" },
+          { libelle: "Limites du terrain" },
+        ]}
+      />
       <div className="scenario-body">{contenu}</div>
     </div>
   );

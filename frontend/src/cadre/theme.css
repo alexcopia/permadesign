@@ -1,0 +1,166 @@
+/* ==========================================================================
+   Thème « Permacopia » — jetons de design communs à toute la suite
+   (PermaDesign, PermaGuild, ERP…). Chaque outil reprend ces variables et le
+   cadre (src/cadre/) pour partager le même habillage.
+
+   Direction : matières naturelles — terre, bois clair, végétal — lisibles et
+   sobres ; relief « jeu de construction » réservé aux commandes de jeu
+   (tuiles, compteurs, fiches), pas aux formulaires.
+   ========================================================================== */
+
+:root {
+  /* --- Couleurs de base ---------------------------------------------------- */
+  --pc-papier: #f7f3ea; /* fond d'application */
+  --pc-papier-clair: #fdfbf6; /* surfaces, champs */
+  --pc-lin: #efe7d6; /* panneaux */
+  --pc-bois-100: #f3e8d2;
+  --pc-bois-200: #e6d4b1;
+  --pc-bois-300: #d6bc8c;
+  --pc-bois-500: #a9824f;
+  --pc-bois-700: #6f5232;
+  --pc-terre-900: #2f2a22; /* texte fort */
+  --pc-terre-700: #4a4235;
+  --pc-terre-500: #776c5b; /* texte secondaire */
+  --pc-vert-50: #eef4e8;
+  --pc-vert-100: #dde9d2;
+  --pc-vert-300: #9fbf87;
+  --pc-vert-500: #5d8a54;
+  --pc-vert-700: #3f6a37;
+  --pc-vert-900: #23401f;
+  --pc-ciel-500: #3d6b99; /* information (jamais rouge/vert, spec 13.4) */
+  --pc-ciel-100: #dfe9f3;
+  --pc-ocre-500: #c07b3a; /* sélection, accent */
+  --pc-ocre-100: #f6e5d1;
+  --pc-brique-500: #b2402f; /* danger */
+  --pc-brique-700: #8a2e20;
+  --pc-ligne: #dcd2bd; /* filets */
+  --pc-ligne-forte: #c4b494;
+
+  /* Barre d'application : bandeau sombre « sous-bois », commun à la suite. */
+  --pc-barre-fond: #2f3a2a;
+  --pc-barre-fond-2: #3a4733;
+  --pc-barre-texte: #f1ead9;
+  --pc-barre-texte-doux: #c2c7b3;
+
+  /* --- Typographie ---------------------------------------------------------- */
+  --pc-police: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pc-police-titre: 'Nunito', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pc-taille-xs: 0.72rem;
+  --pc-taille-s: 0.82rem;
+  --pc-taille-m: 0.92rem;
+  --pc-taille-l: 1.1rem;
+  --pc-taille-xl: 1.45rem;
+
+  /* --- Formes, espacements, ombres ----------------------------------------- */
+  --pc-rayon-s: 6px;
+  --pc-rayon-m: 10px;
+  --pc-rayon-l: 14px;
+  --pc-rayon-rond: 999px;
+  --pc-esp-1: 0.25rem;
+  --pc-esp-2: 0.5rem;
+  --pc-esp-3: 0.75rem;
+  --pc-esp-4: 1rem;
+  --pc-esp-6: 1.5rem;
+  --pc-ombre-1: 0 1px 2px rgba(47, 42, 34, 0.12);
+  --pc-ombre-2: 0 2px 6px rgba(47, 42, 34, 0.14), 0 1px 2px rgba(47, 42, 34, 0.1);
+  --pc-ombre-3: 0 10px 28px rgba(47, 42, 34, 0.22), 0 2px 6px rgba(47, 42, 34, 0.12);
+  /* Liseré clair en haut des éléments en relief (bois, tuiles). */
+  --pc-relief: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --pc-hauteur-barre: 52px;
+
+  /* Matière « bois clair » des panneaux de jeu. */
+  --pc-matiere-bois: linear-gradient(180deg, #f8efdc 0%, #efe1c4 100%);
+  --pc-matiere-lin: linear-gradient(180deg, #fbf7ee 0%, #f2eadb 100%);
+
+  /* --- Compatibilité : anciennes variables de l'application ---------------- */
+  --fond: var(--pc-papier);
+  --fond-panneau: var(--pc-lin);
+  --encre: var(--pc-terre-900);
+  --encre-douce: var(--pc-terre-500);
+  --vert: var(--pc-vert-500);
+  --vert-fonce: var(--pc-vert-700);
+  --accent: var(--pc-ocre-500);
+  --rouge: var(--pc-brique-500);
+  --rouge-fonce: var(--pc-brique-700);
+  --bordure: var(--pc-ligne);
+}
+
+body {
+  font-family: var(--pc-police);
+  background: var(--pc-papier);
+  color: var(--pc-terre-900);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+  font-family: var(--pc-police-titre);
+  letter-spacing: 0.01em;
+}
+
+/* Boutons : sobres, légèrement en relief. */
+button {
+  border-color: var(--pc-ligne-forte);
+  background: linear-gradient(180deg, #fffdf8 0%, #f4eee2 100%);
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+  transition:
+    border-color 0.12s,
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--pc-vert-500);
+}
+
+button:active:not(:disabled) {
+  box-shadow: inset 0 1px 2px rgba(47, 42, 34, 0.2);
+}
+
+button.primaire {
+  background: linear-gradient(180deg, #6c9b5f 0%, #4f7d45 100%);
+  border-color: var(--pc-vert-700);
+  color: #fffdf6;
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+}
+
+button.rouge {
+  background: linear-gradient(180deg, #c1513f 0%, #a2392a 100%);
+}
+
+input,
+select,
+textarea {
+  border-color: var(--pc-ligne-forte);
+  background: var(--pc-papier-clair);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--pc-vert-300);
+  outline-offset: 0;
+  border-color: var(--pc-vert-500);
+}
+
+.modal {
+  border-radius: var(--pc-rayon-l);
+  border: 1px solid var(--pc-bois-300);
+  background: var(--pc-matiere-lin);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.modal-backdrop {
+  background: rgba(35, 32, 26, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+/* Menus déroulants communs (profil, actions, contextuel). */
+.menu-profil-liste,
+.menu-actions-liste,
+.menu-contextuel {
+  border-radius: var(--pc-rayon-m);
+  border-color: var(--pc-bois-300);
+  box-shadow: var(--pc-ombre-3);
+}

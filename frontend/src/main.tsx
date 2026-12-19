@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom'
 
 import App from './App.tsx'
 import './index.css'
+// Thème et cadre communs de la suite Permacopia (après index.css : ils le surchargent).
+import './cadre/theme.css'
+import './cadre/cadre.css'
 
 const queryClient = new QueryClient()
 

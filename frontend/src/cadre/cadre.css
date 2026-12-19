@@ -1,0 +1,549 @@
+/* ==========================================================================
+   Cadre commun de la suite Permacopia : barre d'application, lanceur,
+   menu latéral. Réutilisable tel quel par les autres outils (ERP…).
+   ========================================================================== */
+
+/* --- Disposition ------------------------------------------------------------ */
+.cadre-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.cadre-app-corps {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.cadre-app-contenu {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* --- Barre d'application ------------------------------------------------------ */
+.barre-app {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: var(--pc-hauteur-barre);
+  flex-shrink: 0;
+  padding: 0 0.75rem 0 0.5rem;
+  background: linear-gradient(180deg, var(--pc-barre-fond-2) 0%, var(--pc-barre-fond) 100%);
+  color: var(--pc-barre-texte);
+  border-bottom: 1px solid #1f271b;
+  box-shadow: 0 2px 6px rgba(20, 24, 16, 0.25);
+}
+
+.barre-app a {
+  color: inherit;
+}
+
+/* Boutons de la barre : transparents, clairs sur fond sombre. */
+.barre-app button:not(.avatar):not(.primaire):not(.rouge),
+.barre-app-icone {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--pc-barre-texte);
+  border-radius: var(--pc-rayon-s);
+}
+
+.barre-app button:not(.avatar):not(.primaire):not(.rouge):hover:not(:disabled),
+.barre-app-icone:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.barre-app button[aria-pressed='true']:not(.avatar),
+.barre-app button.actif {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+.barre-app button:disabled {
+  opacity: 0.4;
+}
+
+.barre-app-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.barre-app-marque {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  padding: 0.2rem 0.35rem 0.2rem 0.15rem;
+  border-radius: var(--pc-rayon-m);
+}
+
+.barre-app-marque:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.barre-app-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.barre-app-logo svg {
+  width: 22px;
+  height: 22px;
+}
+
+.barre-app-noms {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.barre-app-suite {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--pc-barre-texte-doux);
+}
+
+.barre-app-outil {
+  font-family: var(--pc-police-titre);
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+}
+
+/* Fil de contexte : terrain › scénario. */
+.fil-ariane {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: var(--pc-taille-m);
+  color: var(--pc-barre-texte-doux);
+}
+
+.fil-ariane a {
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--pc-rayon-s);
+}
+
+.fil-ariane a:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--pc-barre-texte);
+}
+
+.fil-ariane-sep {
+  opacity: 0.55;
+  font-size: 1.1rem;
+}
+
+.fil-ariane-etape {
+  color: var(--pc-barre-texte);
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Sélecteur placé dans le fil (ex. scénario) : pilule sombre. */
+.fil-ariane select {
+  width: auto;
+  max-width: 230px;
+  font-weight: 600;
+  color: var(--pc-barre-texte);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--pc-rayon-s);
+  padding: 0.3rem 0.5rem;
+}
+
+.fil-ariane select option {
+  color: var(--pc-terre-900);
+  background: var(--pc-papier-clair);
+}
+
+.barre-app-centre {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 150px;
+}
+
+.barre-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.barre-app-sep {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 0.2rem;
+}
+
+/* Recherche : pilule claire. */
+.recherche-barre {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  max-width: 420px;
+  height: 34px;
+  padding: 0 0.75rem;
+  border-radius: var(--pc-rayon-rond);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--pc-barre-texte-doux);
+  transition: background 0.15s;
+}
+
+.recherche-barre:focus-within {
+  background: var(--pc-papier-clair);
+  color: var(--pc-terre-500);
+  border-color: var(--pc-bois-300);
+}
+
+.recherche-barre input {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  height: 100%;
+  outline: none;
+}
+
+.recherche-barre:focus-within input {
+  color: var(--pc-terre-900);
+}
+
+.recherche-barre input::placeholder {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.recherche-resultats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 45;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--pc-papier-clair);
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-3);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.recherche-resultats button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--pc-terre-900);
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--pc-rayon-s);
+}
+
+.recherche-resultats button:hover,
+.recherche-resultats button.actif {
+  background: var(--pc-vert-50);
+}
+
+.recherche-resultats small {
+  color: var(--pc-terre-500);
+  margin-left: auto;
+}
+
+/* Profil sur fond sombre. */
+.barre-app .avatar {
+  background: linear-gradient(180deg, #e0b15e 0%, #c08a3a 100%);
+  color: #2f2a22;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.barre-app .menu-profil-liste,
+.barre-app .menu-actions-liste {
+  color: var(--pc-terre-900);
+}
+
+.barre-app .menu-profil-liste button,
+.barre-app .menu-actions-liste > button {
+  color: var(--pc-terre-900) !important;
+}
+
+.barre-app .menu-profil-liste button:hover,
+.barre-app .menu-actions-liste > button:hover:not(:disabled) {
+  background: var(--pc-vert-50) !important;
+}
+
+/* --- Lanceur d'applications ------------------------------------------------------ */
+.lanceur {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 41;
+  width: 300px;
+  padding: 0.75rem;
+  color: var(--pc-terre-900);
+  background: var(--pc-matiere-lin);
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.lanceur-titre {
+  margin: 0 0 0.6rem 0.2rem;
+  font-size: var(--pc-taille-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--pc-terre-500);
+}
+
+.lanceur-grille {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+
+.barre-app .lanceur-tuile,
+.lanceur-tuile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.7rem 0.3rem 0.6rem;
+  color: var(--pc-terre-900) !important;
+  border-radius: var(--pc-rayon-m) !important;
+  border: 1px solid transparent;
+  text-align: center;
+}
+
+.barre-app .lanceur-tuile:hover {
+  background: var(--pc-papier-clair) !important;
+  border-color: var(--pc-bois-300) !important;
+}
+
+.barre-app .lanceur-tuile.ici {
+  background: var(--pc-vert-50) !important;
+  border-color: var(--pc-vert-300) !important;
+}
+
+.lanceur-pastille {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 4px rgba(47, 42, 34, 0.25);
+}
+
+.lanceur-pastille svg {
+  width: 26px;
+  height: 26px;
+}
+
+.lanceur-nom {
+  font-weight: 600;
+  font-size: var(--pc-taille-s);
+}
+
+.lanceur-desc {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: var(--pc-terre-500);
+}
+
+/* --- Menu latéral (rail repliable) ----------------------------------------------- */
+.menu-lateral {
+  flex-shrink: 0;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.6rem 0.45rem;
+  background: var(--pc-lin);
+  border-right: 1px solid var(--pc-ligne);
+  overflow-y: auto;
+  transition: width 0.18s ease;
+}
+
+.menu-lateral.deplie {
+  width: 232px;
+}
+
+.menu-lateral-entree {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 42px;
+  padding: 0 0.65rem;
+  border: none;
+  border-radius: var(--pc-rayon-rond);
+  background: none;
+  box-shadow: none;
+  color: var(--pc-terre-700);
+  text-decoration: none;
+  font-size: var(--pc-taille-m);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.menu-lateral-entree:hover {
+  background: rgba(111, 82, 50, 0.08);
+}
+
+.menu-lateral-entree.actif {
+  background: var(--pc-vert-100);
+  color: var(--pc-vert-900);
+  font-weight: 600;
+}
+
+.menu-lateral-icone {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-lateral-icone svg {
+  width: 22px;
+  height: 22px;
+}
+
+.menu-lateral-icone.pastille-app {
+  border-radius: 8px;
+  color: #fffdf6;
+}
+
+.menu-lateral-icone.pastille-app svg {
+  width: 18px;
+  height: 18px;
+}
+
+.menu-lateral:not(.deplie) .menu-lateral-libelle,
+.menu-lateral:not(.deplie) .menu-lateral-rubrique {
+  display: none;
+}
+
+.menu-lateral-badge {
+  margin-left: auto;
+  font-size: var(--pc-taille-xs);
+  background: var(--pc-ciel-500);
+  color: #fff;
+  border-radius: var(--pc-rayon-rond);
+  padding: 0 0.45rem;
+}
+
+.menu-lateral-sep {
+  height: 1px;
+  margin: 0.5rem 0.4rem;
+  background: var(--pc-ligne);
+}
+
+.menu-lateral-rubrique {
+  margin: 0.2rem 0.7rem 0.3rem;
+  font-size: var(--pc-taille-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--pc-terre-500);
+}
+
+/* --- Commandes d'écran logées dans la barre (ex. en-tête scénario) ----------- */
+.barre-app .separateur {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.barre-app .badge-mode.lecture {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--pc-barre-texte-doux);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Le verrou tenu : pastille verte claire « vous tenez le stylo ». */
+.barre-app .mode-edition.actif button {
+  border-color: rgba(159, 191, 135, 0.55) !important;
+  background: rgba(159, 191, 135, 0.16) !important;
+  color: #dcebcf !important;
+}
+
+.barre-app .badge-signalements {
+  color: #bcd6f0 !important;
+}
+
+.barre-app .toast {
+  background: var(--pc-vert-100);
+  color: var(--pc-vert-900);
+  border-color: var(--pc-vert-300);
+  white-space: nowrap;
+}
+
+.barre-app .menu-actions-declencheur,
+.barre-app .btn-icone {
+  font-size: 1.15rem;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 0.4rem;
+}
+
+/* Bandeau d'information sous la barre (verrou repris, etc.). */
+.bandeau-edition {
+  background: var(--pc-ocre-100);
+  border-bottom-color: var(--pc-bois-300);
+  color: var(--pc-bois-700);
+}
+
+/* Écrans étroits : le fil et la recherche cèdent la place aux commandes. */
+@media (max-width: 1280px) {
+  .barre-app-noms .barre-app-suite {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .barre-app-noms,
+  .barre-app-centre .recherche-barre {
+    display: none;
+  }
+}

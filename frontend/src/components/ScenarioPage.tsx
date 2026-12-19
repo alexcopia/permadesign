@@ -102,6 +102,7 @@ export function ScenarioPage() {
     <div className="scenario-layout">
       <ScenarioHeader
         scenario={scenario}
+        catalogue={catalogue}
         nbSignalements={scenario.nb_signalements_en_attente}
         edition={edition}
         onOuvrirParametres={() => setParametresOuverts(true)}

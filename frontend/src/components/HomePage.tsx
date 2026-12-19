@@ -2,16 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { Scenario, Terrain } from '../api/client'
-import {
-  useCreerScenario,
-  useDefinirScenarioReference,
-  useMe,
-  useScenarios,
-  useTerrains,
-} from '../api/hooks'
-import { useUIStore } from '../state/uiStore'
-import { MenuApplications } from './MenuApplications'
-import { MenuProfil } from './MenuProfil'
+import { useCreerScenario, useDefinirScenarioReference, useMe, useScenarios, useTerrains } from '../api/hooks'
+import { BarreApplication } from '../cadre/BarreApplication'
 import { PartageModal } from './PartageModal'
 import { TerrainCreateModal } from './TerrainCreateModal'
 
@@ -100,41 +92,13 @@ export function HomePage() {
   const { data: me } = useMe()
   const { data: terrains, isLoading } = useTerrains()
   const [modalOuverte, setModalOuverte] = useState(false)
-  const basculerPanneaux = useUIStore((s) => s.basculerPanneaux)
 
   const mesTerrains = (terrains ?? []).filter((t) => t.owner_id === me?.id)
   const autresTerrains = (terrains ?? []).filter((t) => t.owner_id !== me?.id)
 
   return (
     <>
-      {/* Même bandeau que la page scénario, réduit aux commandes globales :
-          accueil, hamburger, lanceur d'applications, profil. */}
-      <header className="scenario-header">
-        <button
-          type="button"
-          className="btn-icone"
-          onClick={basculerPanneaux}
-          title="Menu"
-        >
-          ☰
-        </button>
-        <Link to="/" className="btn-icone btn-accueil" title="Accueil" aria-label="Accueil">
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-            <path
-              d="M3 9.5 10 3.5l7 6M5 8.5V16h10V8.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </Link>
-        <strong className="app-titre">PermaDesign</strong>
-        <span className="flexible" />
-        <MenuApplications />
-        <MenuProfil />
-      </header>
+      <BarreApplication application="permadesign" filAriane={[{ libelle: 'Mes terrains' }]} />
 
       <div className="home">
         {isLoading && <p className="page-message">Chargement…</p>}
@@ -149,23 +113,23 @@ export function HomePage() {
           {!isLoading && mesTerrains.length === 0 && (
             <p className="placeholder">Aucun terrain pour l’instant — créez-en un.</p>
           )}
-        <div className="terrain-grid">
-          {mesTerrains.map((terrain) => (
-            <TerrainCard key={terrain.id} terrain={terrain} monTerrain />
-          ))}
-        </div>
-      </section>
-
-      {autresTerrains.length > 0 && (
-        <section className="home-section">
-          <h2>Partagés avec moi &amp; publics</h2>
           <div className="terrain-grid">
-            {autresTerrains.map((terrain) => (
-              <TerrainCard key={terrain.id} terrain={terrain} monTerrain={false} />
+            {mesTerrains.map((terrain) => (
+              <TerrainCard key={terrain.id} terrain={terrain} monTerrain />
             ))}
           </div>
         </section>
-      )}
+
+        {autresTerrains.length > 0 && (
+          <section className="home-section">
+            <h2>Partagés avec moi &amp; publics</h2>
+            <div className="terrain-grid">
+              {autresTerrains.map((terrain) => (
+                <TerrainCard key={terrain.id} terrain={terrain} monTerrain={false} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {modalOuverte && <TerrainCreateModal onClose={() => setModalOuverte(false)} />}
       </div>
