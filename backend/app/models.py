@@ -157,10 +157,6 @@ class Scenario(Base):
     version_origine_id: Mapped[int | None] = mapped_column(
         ForeignKey("versions_scenario.id", ondelete="SET NULL", use_alter=True), nullable=True
     )
-    # Dernière version exportée vers l'ERP : base de comparaison du prochain export.
-    version_export_erp_id: Mapped[int | None] = mapped_column(
-        ForeignKey("versions_scenario.id", ondelete="SET NULL", use_alter=True), nullable=True
-    )
 
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
@@ -169,9 +165,6 @@ class Scenario(Base):
     )
     terrain: Mapped[Terrain] = relationship(back_populates="scenarios")
     version_origine: Mapped["VersionScenario | None"] = relationship(foreign_keys=[version_origine_id])
-    version_export_erp: Mapped["VersionScenario | None"] = relationship(
-        foreign_keys=[version_export_erp_id]
-    )
     versions: Mapped[list["VersionScenario"]] = relationship(
         back_populates="scenario",
         cascade="all, delete-orphan",
@@ -225,7 +218,8 @@ class VersionScenario(Base):
     nom: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(String, nullable=True)
     # manuelle | derivation (prise d'office à la création d'un scénario dérivé)
-    # | export_erp (état envoyé à l'ERP, base du prochain export)
+    # | livraison (prise d'office pour une livraison à l'ERP) | export_erp
+    # (ancien export par comparaison, avant les livraisons)
     origine: Mapped[str] = mapped_column(String, default="manuelle")
     contenu: Mapped[dict] = mapped_column(JSON)
     # Empreinte du contenu : repère un état inchangé depuis une version.
@@ -234,6 +228,32 @@ class VersionScenario(Base):
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     scenario: Mapped["Scenario"] = relationship(back_populates="versions", foreign_keys=[scenario_id])
+    auteur: Mapped["User | None"] = relationship(foreign_keys=[auteur_id])
+    livraisons: Mapped[list["LivraisonVersion"]] = relationship(
+        back_populates="version", order_by="LivraisonVersion.id"
+    )
+
+
+class LivraisonVersion(Base):
+    """Livraison d'une version à l'ERP (spec 10.3) : trace de la publication
+    d'un livrable. Information reçue de l'ERP, hors conception : la version
+    elle-même reste immuable."""
+
+    __tablename__ = "livraisons_version"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(
+        ForeignKey("versions_scenario.id", ondelete="CASCADE"), index=True
+    )
+    # Identifiant du livrable et étape (libellé opaque) tels que fournis par l'ERP.
+    livrable_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    etape_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    etape_libelle: Mapped[str] = mapped_column(String)
+    indice: Mapped[str | None] = mapped_column(String, nullable=True)
+    auteur_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    livre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    version: Mapped[VersionScenario] = relationship(back_populates="livraisons")
     auteur: Mapped["User | None"] = relationship(foreign_keys=[auteur_id])
 
 

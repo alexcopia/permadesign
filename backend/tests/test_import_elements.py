@@ -202,18 +202,16 @@ def test_variante_synchronisee_par_reference_erp(session, scenario):
     assert res.mis_a_jour[0].id in {e.id for e in variante.elements}
 
 
-def test_export_erp_guildes_importees_mises_a_jour(session, scenario):
-    """Guildes implantées importées : objets ERP existants → mises à jour, pas
-    de création (ni de nouvelle référence)."""
-    from app.adapters.export_erp_mock import ExportErpMock
-    from app.services import export_erp as snapshots_service
+def test_livraison_guildes_importees_gardent_leur_reference(session, scenario):
+    """Guildes implantées importées : objets ERP existants, aucune nouvelle
+    référence à la livraison."""
+    from app.adapters.livraison_erp_mock import LivraisonErpMock
+    from app.services import livraison as livraison_service
 
-    scenario.est_reference = True
     service.importer(session, scenario.id, PermaguildImportMock().recuperer(scenario.id))
-    res = snapshots_service.exporter_vers_erp(session, scenario.id, ExportErpMock())
-    guildes = {
-        e.id for e in scenario.elements if (e.reference_externe or "").startswith("guild_implantation:")
-    }
-    assert guildes <= set(res["mises_a_jour"])
-    assert not guildes & set(res["creations"])
+    references = {e.id: e.reference_externe for e in scenario.elements}
+    res = livraison_service.livrer(session, scenario.id, LivraisonErpMock(), "APS")
+    guildes = {eid for eid, ref in references.items() if (ref or "").startswith("guild_implantation:")}
+    assert guildes
     assert not {str(g) for g in guildes} & set(res["references_attribuees"])
+    assert all(e.reference_externe == references[e.id] for e in scenario.elements if e.id in guildes)

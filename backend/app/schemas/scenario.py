@@ -39,6 +39,19 @@ class VersionCreate(BaseModel):
     description: str | None = None
 
 
+class LivraisonOut(BaseModel):
+    """Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis
+    par l'ERP, libellés opaques pour PermaDesign."""
+
+    id: int
+    livrable_id: str | None
+    etape_id: str | None
+    etape_libelle: str
+    indice: str | None
+    livre_le: datetime
+    auteur: str | None = None
+
+
 class VersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -47,9 +60,10 @@ class VersionOut(BaseModel):
     version: str
     nom: str
     description: str | None
-    origine: str  # manuelle | derivation
+    origine: str  # manuelle | derivation | livraison | export_erp (ancien)
     cree_le: datetime
     auteur: str | None = None
+    livraisons: list[LivraisonOut] = []
 
 
 class VersionDetailOut(VersionOut):
@@ -82,8 +96,6 @@ class ScenarioOut(BaseModel):
     description: str | None = None
     version_origine: VersionResumeOut | None = None
     derniere_version: str | None = None
-    # Dernière version exportée vers l'ERP (base du prochain export).
-    version_export_erp: VersionResumeOut | None = None
 
 
 class ScenarioDetailOut(ScenarioOut):
@@ -138,3 +150,24 @@ class VerrouActionOut(VerrouOut):
 
 
 ScenarioDetailOut.model_rebuild()
+
+
+class EtapeOut(BaseModel):
+    """Étape proposée par l'ERP (maître du processus)."""
+
+    id: str
+    libelle: str
+
+
+class LivraisonCreate(BaseModel):
+    etape_id: str
+    # Version à livrer ; absente : l'état actuel (sa dernière version s'il n'a
+    # pas changé depuis, sinon une nouvelle version prise d'office).
+    version_id: int | None = None
+
+
+class LivraisonResultatOut(BaseModel):
+    livraison: LivraisonOut
+    version: VersionOut
+    version_creee: bool
+    references_attribuees: dict[str, str]  # element_id -> reference_externe

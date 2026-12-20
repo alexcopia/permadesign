@@ -554,3 +554,9 @@
   background: var(--pc-papier-clair);
   color: var(--pc-terre-900);
 }
+
+.versions-liste .version-livraison {
+  display: block;
+  font-size: var(--pc-taille-s);
+  color: var(--pc-vert-700);
+}

@@ -10,10 +10,10 @@ from .api import (
     catalogue,
     elements,
     evaluation,
-    export,
     flux,
     geocode,
     import_elements,
+    livraisons,
     perspectives,
     rapport,
     scenarios,
@@ -78,7 +78,7 @@ app.include_router(annotations.router, dependencies=AUTH)
 app.include_router(signalements.router, dependencies=AUTH)
 app.include_router(geocode.router, dependencies=AUTH)
 app.include_router(evaluation.router, dependencies=AUTH)
-app.include_router(export.router, dependencies=AUTH)
+app.include_router(livraisons.router, dependencies=AUTH)
 app.include_router(rapport.router, dependencies=AUTH)
 app.include_router(import_elements.router, dependencies=AUTH)
 # Applications externes : authentifiées par jeton d'intégration (pas de JWT).

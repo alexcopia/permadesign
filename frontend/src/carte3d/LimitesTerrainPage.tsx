@@ -284,7 +284,7 @@ function EditeurLimites({
       const ok = window.confirm(
         `Déplacer tout le terrain de ${distance.toFixed(2)} m ?\n\n` +
           "La position réelle de TOUS les éléments de TOUS les scénarios de ce terrain " +
-          "sera décalée d’autant (coordonnées GPS, export ERP, intégrations). " +
+          "sera décalée d’autant (coordonnées GPS, livraisons à l’ERP, intégrations). " +
           "À réserver à la correction d’une erreur de positionnement.",
       );
       if (!ok) return;
@@ -419,7 +419,7 @@ function EditeurLimites({
           <p className="limites-alerte">
             ⚠ Déplacer le terrain décale la position réelle de{" "}
             <strong>tous les éléments de tous les scénarios</strong>{" "}
-            (coordonnées GPS, export ERP) : effets de bord possibles à
+            (coordonnées GPS, livraisons à l’ERP) : effets de bord possibles à
             l’intégration. À réserver à la correction d’une erreur de
             positionnement.
             {deplace && (

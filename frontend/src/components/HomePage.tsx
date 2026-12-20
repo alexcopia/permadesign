@@ -56,7 +56,7 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
               <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
               {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
               {scenario.est_reference && (
-                <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
+                <span className="badge-reference" title="Scénario de référence : repère de travail du terrain">
                   référence
                 </span>
               )}
@@ -66,7 +66,7 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
                   type="button"
                   className="lien-partager"
                   onClick={() => definirReference.mutate(scenario.id)}
-                  title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
+                  title="En faire le scénario de référence du terrain (repère de travail)"
                 >
                   ☆ Référence
                 </button>

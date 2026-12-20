@@ -83,10 +83,10 @@ calcul d'écart par primitive.
 notation permacole complète sur bouton (fleur à 12 ombelles, persistée par
 scénario et couple modèle/version épinglé).
 
-**Sauvegarde/export** — versions de scénario immuables (nommées, numérotées,
-consultables en lecture seule), export ERP mock par diff avec la dernière
-version exportée (créations / mises à jour / archivages), attribution de
-références externes ; chaque export est enregistré comme version.
+**Versions et livraisons** — versions de scénario immuables (nommées,
+numérotées, consultables en lecture seule) ; livraison d'une version à l'ERP
+mock (étape fournie par l'ERP, indice de révision, attribution de références
+externes aux éléments), tracée sur la version.
 
 **Scénarios** — création vide (héritant des CMP du Terrain), duplication
 (références externes réinitialisées, historique non copié), bascule par

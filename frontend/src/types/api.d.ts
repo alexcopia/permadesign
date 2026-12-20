@@ -981,7 +981,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenarios/{scenario_id}/export-erp": {
+    "/scenarios/{scenario_id}/livraisons/etapes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etapes
+         * @description Étapes proposées par l'ERP pour ce projet (maître du processus).
+         */
+        get: operations["etapes_scenarios__scenario_id__livraisons_etapes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/livraisons": {
         parameters: {
             query?: never;
             header?: never;
@@ -990,8 +1010,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exporter Vers Erp */
-        post: operations["exporter_vers_erp_scenarios__scenario_id__export_erp_post"];
+        /**
+         * Livrer
+         * @description Livre une version à l'ERP (l'état actuel par défaut).
+         */
+        post: operations["livrer_scenarios__scenario_id__livraisons_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1533,24 +1556,14 @@ export interface components {
             couleur_secondaire?: string | null;
         };
         /**
-         * ExportErpOut
-         * @description Résultat d'un export vers l'ERP mock : trois listes (spec 10.3), et la
-         *     version qui enregistre l'état exporté (base du prochain export).
+         * EtapeOut
+         * @description Étape proposée par l'ERP (maître du processus).
          */
-        ExportErpOut: {
-            /** Creations */
-            creations: number[];
-            /** Mises A Jour */
-            mises_a_jour: number[];
-            /** Archivages */
-            archivages: string[];
-            /** References Attribuees */
-            references_attribuees: {
-                [key: string]: string;
-            };
-            version: components["schemas"]["VersionOut"];
-            /** Version Creee */
-            version_creee: boolean;
+        EtapeOut: {
+            /** Id */
+            id: string;
+            /** Libelle */
+            libelle: string;
         };
         /** FluxCreate */
         FluxCreate: {
@@ -1974,6 +1987,48 @@ export interface components {
              */
             translation_nord_m: number;
         };
+        /** LivraisonCreate */
+        LivraisonCreate: {
+            /** Etape Id */
+            etape_id: string;
+            /** Version Id */
+            version_id?: number | null;
+        };
+        /**
+         * LivraisonOut
+         * @description Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis
+         *     par l'ERP, libellés opaques pour PermaDesign.
+         */
+        LivraisonOut: {
+            /** Id */
+            id: number;
+            /** Livrable Id */
+            livrable_id: string | null;
+            /** Etape Id */
+            etape_id: string | null;
+            /** Etape Libelle */
+            etape_libelle: string;
+            /** Indice */
+            indice: string | null;
+            /**
+             * Livre Le
+             * Format: date-time
+             */
+            livre_le: string;
+            /** Auteur */
+            auteur?: string | null;
+        };
+        /** LivraisonResultatOut */
+        LivraisonResultatOut: {
+            livraison: components["schemas"]["LivraisonOut"];
+            version: components["schemas"]["VersionOut"];
+            /** Version Creee */
+            version_creee: boolean;
+            /** References Attribuees */
+            references_attribuees: {
+                [key: string]: string;
+            };
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -2352,7 +2407,6 @@ export interface components {
             version_origine?: components["schemas"]["VersionResumeOut"] | null;
             /** Derniere Version */
             derniere_version?: string | null;
-            version_export_erp?: components["schemas"]["VersionResumeOut"] | null;
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
             /** Flux */
@@ -2398,7 +2452,6 @@ export interface components {
             version_origine?: components["schemas"]["VersionResumeOut"] | null;
             /** Derniere Version */
             derniere_version?: string | null;
-            version_export_erp?: components["schemas"]["VersionResumeOut"] | null;
         };
         /** ScenarioUpdate */
         ScenarioUpdate: {
@@ -2617,6 +2670,11 @@ export interface components {
             cree_le: string;
             /** Auteur */
             auteur?: string | null;
+            /**
+             * Livraisons
+             * @default []
+             */
+            livraisons: components["schemas"]["LivraisonOut"][];
             /** Contenu */
             contenu: {
                 [key: string]: unknown;
@@ -2643,6 +2701,11 @@ export interface components {
             cree_le: string;
             /** Auteur */
             auteur?: string | null;
+            /**
+             * Livraisons
+             * @default []
+             */
+            livraisons: components["schemas"]["LivraisonOut"][];
         };
         /**
          * VersionResumeOut
@@ -4934,7 +4997,7 @@ export interface operations {
             };
         };
     };
-    exporter_vers_erp_scenarios__scenario_id__export_erp_post: {
+    etapes_scenarios__scenario_id__livraisons_etapes_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -4951,7 +5014,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ExportErpOut"];
+                    "application/json": components["schemas"]["EtapeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    livrer_scenarios__scenario_id__livraisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LivraisonCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivraisonResultatOut"];
                 };
             };
             /** @description Validation Error */

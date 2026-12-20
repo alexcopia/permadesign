@@ -379,7 +379,7 @@ function TuileScenario({
             </span>
           )}
           {scenario.est_reference && (
-            <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
+            <span className="badge-reference" title="Scénario de référence : repère de travail du terrain">
               référence
             </span>
           )}
@@ -403,7 +403,7 @@ function TuileScenario({
             type="button"
             className="icone"
             onClick={() => definirReference.mutate(scenario.id)}
-            title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
+            title="En faire le scénario de référence du terrain (repère de travail)"
           >
             ☆
           </button>

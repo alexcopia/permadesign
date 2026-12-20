@@ -85,13 +85,17 @@ cd frontend && npm run generate:types                       # → src/types/api.
   (`GET /scenarios/{id}/versions/{vid}/scenario`, détail reconstitué depuis
   l'instantané avec des objets ORM transitoires ; `version_consultee` non nul) :
   bandeau, pas d'indicateurs / signalements / notation ni de modelé 3D.
-- **Export ERP** (`services/export_erp.py`) : compare l'état à la **dernière
-  version exportée** (`Scenario.version_export_erp_id`), jamais à la dernière
-  version tout court ; chaque export crée une version d'origine `export_erp`
-  (réutilisée si rien n'a changé). Les anciens points de contrôle git
-  (`backend/snapshots/`) ont été fusionnés dans les versions (migration 0010 :
-  dernier instantané repris en version « Export ERP ») ; le dossier n'est plus
-  utilisé.
+- **Livraison à l'ERP** (spec §10 ; `services/livraison.py`, port
+  `livraison_erp`) : livrer = publier une **version** (choisie, ou l'état actuel :
+  sa dernière version s'il n'a pas changé, sinon une version d'origine
+  `livraison` prise d'office) ; livrable immuable côté ERP, pas de calcul de
+  différences. L'ERP est maître du processus : il fournit les **étapes**
+  (mock : loi MOP) et l'indice, que PermaDesign trace (`LivraisonVersion`) sans
+  les interpréter. Tout scénario est livrable (le scénario de référence n'est
+  qu'un repère). Les références ERP attribuées (`reference_externe`) sont hors
+  conception : exclues de l'empreinte des versions. Historique : les points de
+  contrôle git puis l'export par comparaison (versions `export_erp`) ont été
+  remplacés (migrations 0010-0011).
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.

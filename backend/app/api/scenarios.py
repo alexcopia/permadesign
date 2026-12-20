@@ -104,7 +104,6 @@ def obtenir_scenario(
         "description": scenario.description,
         "version_origine": scenario.version_origine,
         "derniere_version": scenario.derniere_version,
-        "version_export_erp": scenario.version_export_erp,
         "elements": [
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],
@@ -177,6 +176,16 @@ def _version_out(version: VersionScenario, detail: bool = False) -> dict:
     sortie = {
         **{c: getattr(version, c) for c in ("id", "scenario_id", "version", "nom", "description", "origine", "cree_le")},
         "auteur": version.auteur.nom if version.auteur else None,
+        "livraisons": [
+            {
+                **{
+                    c: getattr(l, c)
+                    for c in ("id", "livrable_id", "etape_id", "etape_libelle", "indice", "livre_le")
+                },
+                "auteur": l.auteur.nom if l.auteur else None,
+            }
+            for l in version.livraisons
+        ],
     }
     if detail:
         sortie["contenu"] = version.contenu

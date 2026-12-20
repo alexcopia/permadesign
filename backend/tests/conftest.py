@@ -11,6 +11,14 @@ from app.models import Base
 from app.seed import seed_catalogue
 
 
+@pytest.fixture(autouse=True)
+def erp_neuf():
+    """Mock ERP (état en mémoire, mis en cache) remis à neuf à chaque test."""
+    from app.dependencies import get_livraison_erp_port
+
+    get_livraison_erp_port.cache_clear()
+
+
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://")

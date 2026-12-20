@@ -73,7 +73,7 @@ const RUBRIQUES: Rubrique[] = [
       { geste: 'Fiche au survol', effet: 'Afficher la fiche d’un élément en le survolant' },
       { geste: '⤓ Image', effet: 'Télécharger le plan courant en PNG' },
       { geste: '⚠', effet: 'Ouvrir les signalements en attente' },
-      { geste: '⋯', effet: 'Nouveau scénario, versions, point de contrôle, export ERP, import, rapport' },
+      { geste: '⋯', effet: 'Nouveau scénario, versions, livraison à l’ERP, import, rapport' },
     ],
   },
 ]
@@ -107,7 +107,7 @@ const PRATIQUES: { titre: string; texte: string }[] = [
   {
     titre: 'Itérer, et jalonner par des points de contrôle',
     texte:
-      'Un design se reprend par cycles successifs, parfois partiels. Posez un point de contrôle (menu « ⋯ ») avant chaque grande passe : c’est un instantané versionné, et la base de comparaison de l’export ERP.',
+      'Un design se reprend par cycles successifs, parfois partiels. Enregistrez une version (menu « ⋯ ») avant chaque grande passe : c’est un instantané immuable, consultable, et c’est une version que l’on livre à l’ERP.',
   },
   {
     titre: 'À plusieurs, un seul stylo',

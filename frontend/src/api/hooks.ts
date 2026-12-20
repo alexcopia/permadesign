@@ -8,6 +8,7 @@ import {
   type FluxCreate,
   type FluxUpdate,
   type LimitesUpdate,
+  type LivraisonCreate,
   type MotDePasseUpdate,
   type ProfilUpdate,
   type RegisterRequest,
@@ -327,6 +328,28 @@ export function useCreerVersion(scenarioId: number, terrainId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: VersionCreate) => api.creerVersion(scenarioId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] })
+    },
+  })
+}
+
+// Étapes de livraison proposées par l'ERP (maître du processus).
+export function useEtapesLivraison(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'livraisons', 'etapes'],
+    queryFn: () => api.etapesLivraison(scenarioId),
+    staleTime: 5 * 60_000,
+  })
+}
+
+// Livre une version à l'ERP (l'état actuel par défaut ; une version peut être
+// prise d'office, les références ERP attribuées changent le scénario).
+export function useLivrer(scenarioId: number, terrainId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: LivraisonCreate) => api.livrer(scenarioId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] })
       queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] })

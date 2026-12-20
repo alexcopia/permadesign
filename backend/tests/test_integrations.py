@@ -117,14 +117,12 @@ def test_synchro_permaguild_sans_verrou(api):
 
 def test_scenario_de_reference_api(api):
     """Un seul scénario de référence par terrain, désigné par le propriétaire du
-    terrain ; seul ce scénario est exportable vers l'ERP."""
+    terrain (repère de travail ; tout scénario peut être livré, spec 10.3)."""
     prop = _auth(api, "p@x.y")
     sc = _scenario(api, prop)
     assert sc["est_reference"]
     variante = api.post(f"/scenarios/{sc['id']}/dupliquer", json={"nom": "V"}, headers=prop).json()
     assert not variante["est_reference"]
-    r = api.post(f"/scenarios/{variante['id']}/export-erp", headers=prop)
-    assert r.status_code == 422 and "référence" in r.json()["detail"]
 
     # Un éditeur partagé de la variante ne décide pas de la référence.
     collab = _auth(api, "c@x.y")

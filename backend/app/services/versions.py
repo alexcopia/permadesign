@@ -1,8 +1,7 @@
 """Versions des scénarios : instantanés immuables, nommés et numérotés, et
 dérivation d'un nouveau scénario à partir d'un autre (instantané d'office du
 parent, base de la dérivation). Le suivi des évolutions d'un projet client
-repose sur ces versions ; l'export ERP aussi (export_erp.py) : chaque export est
-une version, base de comparaison du suivant."""
+repose sur ces versions, et ce sont elles qu'on livre à l'ERP (livraison.py)."""
 
 import hashlib
 import json
@@ -52,9 +51,20 @@ def etat_complet(session: Session, scenario: Scenario) -> dict:
     }
 
 
+# Information reçue de l'ERP (spec 10.2) : hors conception, hors empreinte (une
+# référence attribuée à la livraison ne « change » pas le scénario).
+HORS_CONCEPTION = ("reference_externe",)
+
+
 def _empreinte(contenu: dict) -> str:
     # Le nom et la description du scénario ne font pas l'état de la conception.
-    conception = {k: v for k, v in contenu.items() if k != "scenario"}
+    conception = {
+        cle: [
+            {k: v for k, v in ligne.items() if k not in HORS_CONCEPTION} for ligne in lignes
+        ]
+        for cle, lignes in contenu.items()
+        if cle != "scenario"
+    }
     canon = json.dumps(conception, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(canon.encode()).hexdigest()
 
@@ -206,7 +216,6 @@ def scenario_depuis_version(session: Session, version: VersionScenario, version_
         "est_reference": scenario.est_reference,
         "version_origine": scenario.version_origine,
         "derniere_version": scenario.derniere_version,
-        "version_export_erp": scenario.version_export_erp,
         "elements": [elements_service.serialiser(e) for e in elements],
         "flux": [
             flux_service.serialiser(session, f, taille, trouver=par_id.get)

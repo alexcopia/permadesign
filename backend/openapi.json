@@ -3541,13 +3541,14 @@
         }
       }
     },
-    "/scenarios/{scenario_id}/export-erp": {
-      "post": {
+    "/scenarios/{scenario_id}/livraisons/etapes": {
+      "get": {
         "tags": [
-          "export"
+          "livraisons"
         ],
-        "summary": "Exporter Vers Erp",
-        "operationId": "exporter_vers_erp_scenarios__scenario_id__export_erp_post",
+        "summary": "Etapes",
+        "description": "Étapes proposées par l'ERP pour ce projet (maître du processus).",
+        "operationId": "etapes_scenarios__scenario_id__livraisons_etapes_get",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -3570,7 +3571,69 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ExportErpOut"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EtapeOut"
+                  },
+                  "title": "Response Etapes Scenarios  Scenario Id  Livraisons Etapes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/livraisons": {
+      "post": {
+        "tags": [
+          "livraisons"
+        ],
+        "summary": "Livrer",
+        "description": "Livre une version à l'ERP (l'état actuel par défaut).",
+        "operationId": "livrer_scenarios__scenario_id__livraisons_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LivraisonCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivraisonResultatOut"
                 }
               }
             }
@@ -5364,55 +5427,24 @@
         "type": "object",
         "title": "ElementUpdate"
       },
-      "ExportErpOut": {
+      "EtapeOut": {
         "properties": {
-          "creations": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Creations"
+          "id": {
+            "type": "string",
+            "title": "Id"
           },
-          "mises_a_jour": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Mises A Jour"
-          },
-          "archivages": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Archivages"
-          },
-          "references_attribuees": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "References Attribuees"
-          },
-          "version": {
-            "$ref": "#/components/schemas/VersionOut"
-          },
-          "version_creee": {
-            "type": "boolean",
-            "title": "Version Creee"
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
           }
         },
         "type": "object",
         "required": [
-          "creations",
-          "mises_a_jour",
-          "archivages",
-          "references_attribuees",
-          "version",
-          "version_creee"
+          "id",
+          "libelle"
         ],
-        "title": "ExportErpOut",
-        "description": "Résultat d'un export vers l'ERP mock : trois listes (spec 10.3), et la\nversion qui enregistre l'état exporté (base du prochain export)."
+        "title": "EtapeOut",
+        "description": "Étape proposée par l'ERP (maître du processus)."
       },
       "FluxCreate": {
         "properties": {
@@ -6754,6 +6786,131 @@
         "title": "LimitesUpdate",
         "description": "Ajustement des limites d'un terrain (vue « Limites du terrain »).\n\n`translation_*_m` : déplacement du polygone entier (mètres, est/nord). Il est\nappliqué en déplaçant le point d'ancrage : les éléments, flux et annotations\n(en coordonnées de grille relatives à l'ancrage) suivent donc la même\ntranslation, dans tous les scénarios. `contour` : sommets en coordonnées de\ngrille, exprimés **après** translation."
       },
+      "LivraisonCreate": {
+        "properties": {
+          "etape_id": {
+            "type": "string",
+            "title": "Etape Id"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etape_id"
+        ],
+        "title": "LivraisonCreate"
+      },
+      "LivraisonOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "livrable_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Livrable Id"
+          },
+          "etape_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etape Id"
+          },
+          "etape_libelle": {
+            "type": "string",
+            "title": "Etape Libelle"
+          },
+          "indice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indice"
+          },
+          "livre_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Livre Le"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "livrable_id",
+          "etape_id",
+          "etape_libelle",
+          "indice",
+          "livre_le"
+        ],
+        "title": "LivraisonOut",
+        "description": "Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis\npar l'ERP, libellés opaques pour PermaDesign."
+      },
+      "LivraisonResultatOut": {
+        "properties": {
+          "livraison": {
+            "$ref": "#/components/schemas/LivraisonOut"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionOut"
+          },
+          "version_creee": {
+            "type": "boolean",
+            "title": "Version Creee"
+          },
+          "references_attribuees": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "References Attribuees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "livraison",
+          "version",
+          "version_creee",
+          "references_attribuees"
+        ],
+        "title": "LivraisonResultatOut"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -7701,16 +7858,6 @@
             ],
             "title": "Derniere Version"
           },
-          "version_export_erp": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VersionResumeOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/ElementOut"
@@ -7891,16 +8038,6 @@
               }
             ],
             "title": "Derniere Version"
-          },
-          "version_export_erp": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VersionResumeOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -8620,6 +8757,14 @@
             ],
             "title": "Auteur"
           },
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonOut"
+            },
+            "type": "array",
+            "title": "Livraisons",
+            "default": []
+          },
           "contenu": {
             "additionalProperties": true,
             "type": "object",
@@ -8687,6 +8832,14 @@
               }
             ],
             "title": "Auteur"
+          },
+          "livraisons": {
+            "items": {
+              "$ref": "#/components/schemas/LivraisonOut"
+            },
+            "type": "array",
+            "title": "Livraisons",
+            "default": []
           }
         },
         "type": "object",

@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { api, type Catalogue, type ScenarioDetail } from '../api/client'
+import type { Catalogue, ScenarioDetail } from '../api/client'
 import { useDefinirScenarioReference, useScenarios, useTerrain } from '../api/hooks'
 import { BarreApplication } from '../cadre/BarreApplication'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
-import { useQueryClient } from '@tanstack/react-query'
 import { AideModal } from './AideModal'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
 import { ImportModal } from './ImportModal'
 import { LibelleTerrain } from './LibelleTerrain'
+import { LivraisonModal } from './LivraisonModal'
 import { NouveauScenarioModal } from './NouveauScenarioModal'
 import { PartageModal } from './PartageModal'
 import { RapportModal } from './RapportModal'
@@ -21,7 +21,7 @@ import { VersionsModal } from './VersionsModal'
 // En-tête persistant du canvas (spec 12.15), dans la barre d'application
 // commune de la suite (fil terrain › scénario, recherche d'éléments). Allégé : seuls le verrou d'édition,
 // l'annuler/rétablir et le partage restent à plat ; les actions plus rares
-// (nouveau scénario, versions, export ERP, import, rapport, vue géométrie)
+// (nouveau scénario, versions, livraison à l'ERP, import, rapport, vue géométrie)
 // sont regroupées dans un menu « ⋯ ».
 
 export function ScenarioHeader({
@@ -38,7 +38,6 @@ export function ScenarioHeader({
   onOuvrirParametres: () => void
 }) {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const definirReference = useDefinirScenarioReference()
@@ -56,22 +55,12 @@ export function ScenarioHeader({
   const [menuOuvert, setMenuOuvert] = useState(false)
   const [nouveauOuvert, setNouveauOuvert] = useState(false)
   const [versionsOuvertes, setVersionsOuvertes] = useState(false)
+  const [livraisonOuverte, setLivraisonOuverte] = useState(false)
   const [descriptionOuverte, setDescriptionOuverte] = useState(false)
 
   const signaler = (texte: string) => {
     setMessage(texte)
     setTimeout(() => setMessage(null), 6000)
-  }
-
-  const exporterErp = async () => {
-    const resultat = await api.exporterVersErp(scenario.id)
-    queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
-    // L'état exporté est enregistré comme version (base du prochain export).
-    signaler(
-      resultat.version_creee
-        ? `Export ERP : ${resultat.creations.length} création(s), ${resultat.mises_a_jour.length} mise(s) à jour, ${resultat.archivages.length} archivage(s) — version ${resultat.version.version} enregistrée`
-        : `Export ERP : rien de changé depuis la version ${resultat.version.version} exportée`,
-    )
   }
 
   const terrainNom = terrain?.nom ?? 'Terrain'
@@ -240,26 +229,24 @@ export function ScenarioHeader({
                       <button
                         type="button"
                         role="menuitem"
-                        disabled={!edition.enDesign || !scenario.est_reference}
+                        disabled={scenario.mon_role === 'viewer'}
                         title={
-                          !scenario.est_reference
-                            ? 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
-                            : !edition.enDesign
-                              ? 'Passez en édition (bouton « Éditer ») pour exporter vers l’ERP'
-                              : `Créer / mettre à jour les objets ERP de ce scénario (comparaison à la dernière version exportée${scenario.version_export_erp ? `, v${scenario.version_export_erp.version}` : ''})`
+                          scenario.mon_role === 'viewer'
+                            ? 'Livraison réservée aux éditeurs du scénario'
+                            : 'Publier une version comme livrable dans l’ERP'
                         }
                         onClick={() => {
                           setMenuOuvert(false)
-                          void exporterErp()
+                          setLivraisonOuverte(true)
                         }}
                       >
-                        Exporter vers l'ERP
+                        Livrer à l’ERP…
                       </button>
                       {edition.estProprietaire && !scenario.est_reference && (
                         <button
                           type="button"
                           role="menuitem"
-                          title="Le scénario de référence est le seul exporté vers l’ERP ; les variantes restent synchronisées avec PermaGuild"
+                          title="Repère de travail du terrain (proposé par défaut) ; tout scénario peut être livré à l’ERP"
                           onClick={() => {
                             setMenuOuvert(false)
                             definirReference.mutate(scenario.id, {
@@ -340,6 +327,7 @@ export function ScenarioHeader({
           onFermer={() => setVersionsOuvertes(false)}
         />
       )}
+      {livraisonOuverte && <LivraisonModal scenario={scenario} onFermer={() => setLivraisonOuverte(false)} />}
       {descriptionOuverte && (
         <DescriptionScenarioModal scenario={scenario} onFermer={() => setDescriptionOuverte(false)} />
       )}

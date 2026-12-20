@@ -45,7 +45,9 @@ export type GuildeModele = components['schemas']['GuildeModeleOut']
 export type RendementSnapshot = components['schemas']['RendementSnapshotOut']
 export type CaptureTerrain = components['schemas']['GeometrieSnapshotOut']
 export type Ecart = components['schemas']['EcartOut']
-export type ExportErp = components['schemas']['ExportErpOut']
+export type EtapeLivraison = components['schemas']['EtapeOut']
+export type LivraisonCreate = components['schemas']['LivraisonCreate']
+export type LivraisonResultat = components['schemas']['LivraisonResultatOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type Climat = components['schemas']['ClimatOut']
@@ -328,8 +330,14 @@ export const api = {
   listerNotations: (scenarioId: number) =>
     request<Notation[]>(`/scenarios/${scenarioId}/notations`),
 
-  exporterVersErp: (scenarioId: number) =>
-    request<ExportErp>(`/scenarios/${scenarioId}/export-erp`, { method: 'POST' }),
+  // Livraison d'une version à l'ERP (étapes fournies par l'ERP).
+  etapesLivraison: (scenarioId: number) =>
+    request<EtapeLivraison[]>(`/scenarios/${scenarioId}/livraisons/etapes`),
+  livrer: (scenarioId: number, data: LivraisonCreate) =>
+    request<LivraisonResultat>(`/scenarios/${scenarioId}/livraisons`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   geocoder: (q: string) => request<ResultatGeocodage[]>(`/geocode?q=${encodeURIComponent(q)}`),
 }

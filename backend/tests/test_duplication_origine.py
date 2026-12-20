@@ -34,13 +34,8 @@ def test_duplication_pose_origine_id(session):
 
 def test_reference_de_terrain_et_duplication(session):
     """Le premier scénario devient la référence ; la variante garde les
-    références ERP mais n'est pas la référence (export refusé)."""
-    import pytest
-
-    from app.adapters.export_erp_mock import ExportErpMock
+    références ERP mais n'est pas la référence."""
     from app.schemas.scenario import ScenarioCreate
-    from app.services import export_erp as snapshots_service
-    from app.services.erreurs import ValidationMetierError
 
     terrain = Terrain(nom="T", ancrage_lat=47.0, ancrage_lon=-0.8)
     session.add(terrain)
@@ -63,8 +58,6 @@ def test_reference_de_terrain_et_duplication(session):
     variante = scenarios_service.dupliquer_scenario(session, principal.id, "Variante")
     assert not variante.est_reference
     assert variante.elements[0].reference_externe == "guild_implantation:7"
-    with pytest.raises(ValidationMetierError):
-        snapshots_service.exporter_vers_erp(session, variante.id, ExportErpMock())
 
     # Désigner la variante : elle devient la seule référence du terrain.
     scenarios_service.definir_reference(session, variante)
