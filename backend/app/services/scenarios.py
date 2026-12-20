@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Annotation, Element, Perspective, Scenario, Signalement
-from ..schemas.scenario import ScenarioCreate
+from ..schemas.scenario import ScenarioCreate, ScenarioUpdate
 from .erreurs import IntrouvableError
 from .terrains import obtenir_terrain
 
@@ -14,7 +14,12 @@ def creer_scenario(
     # Le premier scénario d'un terrain en devient la référence (export ERP).
     premier = scenario_de_reference(session, terrain_id) is None
     scenario = Scenario(
-        terrain_id=terrain_id, nom=data.nom, owner_id=owner_id, est_reference=premier
+        terrain_id=terrain_id,
+        nom=data.nom,
+        owner_id=owner_id,
+        est_reference=premier,
+        # Parti du terrain vide.
+        description=(data.description or "").strip() or "Scénario initial",
     )
     session.add(scenario)
     session.flush()
@@ -36,6 +41,15 @@ def definir_reference(session: Session, scenario: Scenario) -> Scenario:
     ):
         autre.est_reference = False
     scenario.est_reference = True
+    session.flush()
+    return scenario
+
+
+def modifier_scenario(session: Session, scenario: Scenario, data: ScenarioUpdate) -> Scenario:
+    if data.nom is not None:
+        scenario.nom = data.nom.strip()
+    if data.description is not None:
+        scenario.description = data.description.strip() or None
     session.flush()
     return scenario
 

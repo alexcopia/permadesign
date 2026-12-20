@@ -138,12 +138,15 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  /* Taille naturelle, rétrécit avant la recherche quand la place manque. */
+  flex: 0 1 auto;
   min-width: 0;
   font-size: var(--pc-taille-m);
   color: var(--pc-barre-texte-doux);
 }
 
 .fil-ariane a {
+  flex-shrink: 0;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -170,10 +173,82 @@
   min-width: 0;
 }
 
+.fil-ariane-etape:has(> select) {
+  flex: 0 1 auto;
+  min-width: 7rem;
+}
+
+/* Étape extensible (terrain) : code + nom, le nom s'allonge avec la fenêtre et
+   s'efface (ellipse, puis masqué) quand la place manque. */
+.fil-ariane .extensible {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 1 auto;
+  min-width: 3.5rem;
+  max-width: none;
+}
+
+.fil-ariane .extensible .fil-nom {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .fil-ariane .extensible .fil-nom {
+    display: none;
+  }
+}
+
+/* Code court du terrain (trigramme / quadrigramme). */
+.code-terrain {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--pc-rayon-s);
+  background: var(--pc-ocre-500);
+  color: #fffdf6;
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+}
+
+h1 .code-terrain,
+h3 .code-terrain {
+  margin-right: 0.45rem;
+}
+
+.code-terrain.grand {
+  font-size: 0.62em;
+  vertical-align: 0.25em;
+}
+
+/* Champ « code » des modales terrain. */
+.champ-code {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.champ-code input {
+  width: 8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.champ-code input[aria-invalid='true'] {
+  border-color: var(--pc-brique-500);
+}
+
 /* Sélecteur placé dans le fil (ex. scénario) : pilule sombre. */
 .fil-ariane select {
   width: auto;
-  max-width: 210px;
+  min-width: 0;
+  max-width: min(240px, 100%);
   font-weight: 600;
   color: var(--pc-barre-texte);
   background: rgba(255, 255, 255, 0.08);
@@ -188,10 +263,11 @@
 }
 
 .barre-app-centre {
-  flex: 1;
+  /* Rétrécit en priorité (avant le nom du terrain dans le fil d'Ariane). */
+  flex: 1 12 200px;
   display: flex;
   justify-content: center;
-  min-width: 120px;
+  min-width: 40px;
 }
 
 .barre-app-actions {

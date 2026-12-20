@@ -91,6 +91,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/code-propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Code Propose
+         * @description Trigramme / quadrigramme libre proposé pour un nom de terrain (TST, TST2…).
+         */
+        get: operations["code_propose_terrains_code_propose_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}": {
         parameters: {
             query?: never;
@@ -203,7 +223,11 @@ export interface paths {
         /** Lister Scenarios */
         get: operations["lister_scenarios_terrains__terrain_id__scenarios_get"];
         put?: never;
-        /** Creer Scenario */
+        /**
+         * Creer Scenario
+         * @description Nouveau scénario : initial (terrain vide) ou dérivé d'un scénario du
+         *     terrain (instantané immuable du parent pris d'office, puis copie).
+         */
         post: operations["creer_scenario_terrains__terrain_id__scenarios_post"];
         delete?: never;
         options?: never;
@@ -220,7 +244,11 @@ export interface paths {
         };
         /** Obtenir Scenario */
         get: operations["obtenir_scenario_scenarios__scenario_id__get"];
-        put?: never;
+        /**
+         * Modifier Scenario
+         * @description Nom et description du scénario.
+         */
+        put: operations["modifier_scenario_scenarios__scenario_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -260,6 +288,65 @@ export interface paths {
         put?: never;
         /** Dupliquer Scenario */
         post: operations["dupliquer_scenario_scenarios__scenario_id__dupliquer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Versions */
+        get: operations["lister_versions_scenarios__scenario_id__versions_get"];
+        put?: never;
+        /**
+         * Creer Version
+         * @description Instantané immuable du scénario, nommé et numéroté.
+         */
+        post: operations["creer_version_scenarios__scenario_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/versions/proposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proposition Version
+         * @description Numéro proposé pour la prochaine version, et dernière version si l'état
+         *     n'a pas changé depuis.
+         */
+        get: operations["proposition_version_scenarios__scenario_id__versions_proposition_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtenir Version */
+        get: operations["obtenir_version_scenarios__scenario_id__versions__version_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1223,6 +1310,11 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** CodeProposeOut */
+        CodeProposeOut: {
+            /** Code */
+            code: string;
+        };
         /** DupliquerRequest */
         DupliquerRequest: {
             /** Nom */
@@ -2090,6 +2182,13 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** PropositionVersionOut */
+        PropositionVersionOut: {
+            /** Version */
+            version: string;
+            /** Inchangee Depuis */
+            inchangee_depuis: string | null;
+        };
         /**
          * RapportConfigOut
          * @description Paramétrage éditable du rapport (rapport_config.yaml).
@@ -2233,6 +2332,10 @@ export interface components {
         ScenarioCreate: {
             /** Nom */
             nom: string;
+            /** Description */
+            description?: string | null;
+            /** Depuis Scenario Id */
+            depuis_scenario_id?: number | null;
         };
         /** ScenarioDetailOut */
         ScenarioDetailOut: {
@@ -2255,6 +2358,11 @@ export interface components {
              * @default false
              */
             est_reference: boolean;
+            /** Description */
+            description?: string | null;
+            version_origine?: components["schemas"]["VersionResumeOut"] | null;
+            /** Derniere Version */
+            derniere_version?: string | null;
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
             /** Flux */
@@ -2294,6 +2402,18 @@ export interface components {
              * @default false
              */
             est_reference: boolean;
+            /** Description */
+            description?: string | null;
+            version_origine?: components["schemas"]["VersionResumeOut"] | null;
+            /** Derniere Version */
+            derniere_version?: string | null;
+        };
+        /** ScenarioUpdate */
+        ScenarioUpdate: {
+            /** Nom */
+            nom?: string | null;
+            /** Description */
+            description?: string | null;
         };
         /** SignalementOut */
         SignalementOut: {
@@ -2329,6 +2449,8 @@ export interface components {
         TerrainCreate: {
             /** Nom */
             nom: string;
+            /** Code */
+            code?: string | null;
             /** Ancrage Lat */
             ancrage_lat?: number | null;
             /** Ancrage Lon */
@@ -2345,6 +2467,8 @@ export interface components {
             id: number;
             /** Nom */
             nom: string;
+            /** Code */
+            code: string;
             /** Ancrage Lat */
             ancrage_lat: number;
             /** Ancrage Lon */
@@ -2365,6 +2489,8 @@ export interface components {
         TerrainUpdate: {
             /** Nom */
             nom?: string | null;
+            /** Code */
+            code?: string | null;
             /** Taille Cellule M */
             taille_cellule_m?: number | null;
             /** Rotation Deg */
@@ -2468,6 +2594,77 @@ export interface components {
             maj_externe_le?: string | null;
             /** Maj Externe Resume */
             maj_externe_resume?: string | null;
+        };
+        /** VersionCreate */
+        VersionCreate: {
+            /** Nom */
+            nom: string;
+            /** Version */
+            version?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** VersionDetailOut */
+        VersionDetailOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Version */
+            version: string;
+            /** Nom */
+            nom: string;
+            /** Description */
+            description: string | null;
+            /** Origine */
+            origine: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Auteur */
+            auteur?: string | null;
+            /** Contenu */
+            contenu: {
+                [key: string]: unknown;
+            };
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Version */
+            version: string;
+            /** Nom */
+            nom: string;
+            /** Description */
+            description: string | null;
+            /** Origine */
+            origine: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Auteur */
+            auteur?: string | null;
+        };
+        /**
+         * VersionResumeOut
+         * @description Version d'origine d'un scénario dérivé.
+         */
+        VersionResumeOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Version */
+            version: string;
+            /** Nom */
+            nom: string;
         };
         /** VisibiliteUpdate */
         VisibiliteUpdate: {
@@ -2673,6 +2870,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerrainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    code_propose_terrains_code_propose_get: {
+        parameters: {
+            query: {
+                nom: string;
+                /** @description Terrain renommé (son code reste disponible) */
+                terrain_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeProposeOut"];
                 };
             };
             /** @description Validation Error */
@@ -3037,6 +3267,41 @@ export interface operations {
             };
         };
     };
+    modifier_scenario_scenarios__scenario_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     obtenir_modele_terrain_scenarios__scenario_id__modele_terrain_get: {
         parameters: {
             query?: never;
@@ -3090,6 +3355,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_versions_scenarios__scenario_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_version_scenarios__scenario_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposition_version_scenarios__scenario_id__versions_proposition_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropositionVersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_version_scenarios__scenario_id__versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: number;
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDetailOut"];
                 };
             };
             /** @description Validation Error */

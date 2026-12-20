@@ -2,22 +2,26 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { api, type Catalogue, type ScenarioDetail } from '../api/client'
-import { useDefinirScenarioReference, useDupliquerScenario, useScenarios, useTerrain } from '../api/hooks'
+import { useDefinirScenarioReference, useScenarios, useTerrain } from '../api/hooks'
 import { BarreApplication } from '../cadre/BarreApplication'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
 import { useQueryClient } from '@tanstack/react-query'
 import { AideModal } from './AideModal'
+import { DescriptionScenarioModal } from './DescriptionScenarioModal'
 import { ImportModal } from './ImportModal'
+import { LibelleTerrain } from './LibelleTerrain'
+import { NouveauScenarioModal } from './NouveauScenarioModal'
 import { PartageModal } from './PartageModal'
 import { RapportModal } from './RapportModal'
 import { RechercheElements } from './RechercheElements'
+import { VersionsModal } from './VersionsModal'
 
 // En-tête persistant du canvas (spec 12.15), dans la barre d'application
 // commune de la suite (fil terrain › scénario, recherche d'éléments). Allégé : seuls le verrou d'édition,
 // l'annuler/rétablir et le partage restent à plat ; les actions plus rares
-// (dupliquer, point de contrôle, export ERP, import, rapport, vue géométrie)
+// (nouveau scénario, versions, point de contrôle, export ERP, import, rapport, vue géométrie)
 // sont regroupées dans un menu « ⋯ ».
 
 export function ScenarioHeader({
@@ -37,7 +41,6 @@ export function ScenarioHeader({
   const queryClient = useQueryClient()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
-  const dupliquer = useDupliquerScenario(scenario.id)
   const definirReference = useDefinirScenarioReference()
   const { annuler, refaire, peutAnnuler, peutRefaire } = useHistorique(scenario.id)
 
@@ -51,17 +54,13 @@ export function ScenarioHeader({
   const [partageOuvert, setPartageOuvert] = useState(false)
   const [aideOuverte, setAideOuverte] = useState(false)
   const [menuOuvert, setMenuOuvert] = useState(false)
+  const [nouveauOuvert, setNouveauOuvert] = useState(false)
+  const [versionsOuvertes, setVersionsOuvertes] = useState(false)
+  const [descriptionOuverte, setDescriptionOuverte] = useState(false)
 
   const signaler = (texte: string) => {
     setMessage(texte)
     setTimeout(() => setMessage(null), 6000)
-  }
-
-  const dupliquerScenario = () => {
-    const nom = window.prompt('Nom de la copie ?', `${scenario.nom} (copie)`)
-    if (nom) {
-      dupliquer.mutate(nom, { onSuccess: (copie) => navigate(`/scenarios/${copie.id}`) })
-    }
   }
 
   const pointDeControle = async () => {
@@ -93,9 +92,10 @@ export function ScenarioHeader({
         filAriane={[
           { libelle: 'Terrains', vers: '/', titre: 'Retour à l’accueil des terrains' },
           {
-            libelle: terrainNom,
+            libelle: <LibelleTerrain terrain={terrain} />,
             vers: `/terrains/${scenario.terrain_id}`,
-            titre: `Fiche du terrain « ${terrainNom} » : délimitation, informations, climat, scénarios`,
+            titre: `${terrain ? `${terrain.code} — ` : ''}${terrainNom} : fiche du terrain (délimitation, informations, climat, scénarios)`,
+            extensible: true,
           },
           {
             libelle: (
@@ -206,12 +206,35 @@ export function ScenarioHeader({
                     <button
                       type="button"
                       role="menuitem"
+                      title="Initial (terrain vide) ou dérivé d'un scénario (instantané immuable du scénario de départ)"
                       onClick={() => {
                         setMenuOuvert(false)
-                        dupliquerScenario()
+                        setNouveauOuvert(true)
                       }}
                     >
-                      Dupliquer le scénario
+                      Nouveau scénario…
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      title="Instantanés immuables, nommés et numérotés, du scénario"
+                      onClick={() => {
+                        setMenuOuvert(false)
+                        setVersionsOuvertes(true)
+                      }}
+                    >
+                      Versions{scenario.derniere_version ? ` (v${scenario.derniere_version})` : ''}…
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={scenario.mon_role === 'viewer'}
+                      onClick={() => {
+                        setMenuOuvert(false)
+                        setDescriptionOuverte(true)
+                      }}
+                    >
+                      Nom et description…
                     </button>
                     <button
                       type="button"
@@ -311,6 +334,23 @@ export function ScenarioHeader({
       />
       {importOuvert && <ImportModal scenario={scenario} onFermer={() => setImportOuvert(false)} />}
       {rapportOuvert && <RapportModal scenario={scenario} onFermer={() => setRapportOuvert(false)} />}
+      {nouveauOuvert && (
+        <NouveauScenarioModal
+          terrainId={scenario.terrain_id}
+          depuisParDefaut={scenario.id}
+          onFermer={() => setNouveauOuvert(false)}
+        />
+      )}
+      {versionsOuvertes && (
+        <VersionsModal
+          scenario={scenario}
+          peutCreer={scenario.mon_role !== 'viewer'}
+          onFermer={() => setVersionsOuvertes(false)}
+        />
+      )}
+      {descriptionOuverte && (
+        <DescriptionScenarioModal scenario={scenario} onFermer={() => setDescriptionOuverte(false)} />
+      )}
       {partageOuvert && <PartageModal scenario={scenario} onFermer={() => setPartageOuvert(false)} />}
       {aideOuverte && <AideModal onFermer={() => setAideOuverte(false)} />}
     </>

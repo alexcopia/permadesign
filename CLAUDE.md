@@ -75,6 +75,14 @@ cd frontend && npm run generate:types                       # → src/types/api.
   (≥ 32 caractères, ≠ défaut de dev), sinon le backend refuse de démarrer.
 - **CI** (`.github/workflows/ci.yml`) : pytest, fraîcheur de `openapi.json` et
   `api.d.ts`, vitest, build, lint.
+- **Versions de scénario** (`VersionScenario`, `services/versions.py`) :
+  instantanés **immuables** (état complet en JSON, `before_update` lève une
+  erreur), nommés et numérotés (1.0, 1.1… proposés). Dériver un scénario
+  (`POST /terrains/{id}/scenarios` avec `depuis_scenario_id`, ou
+  `/scenarios/{id}/dupliquer`) prend d'office un instantané du parent (réutilise
+  la dernière version si rien n'a changé) : `Scenario.version_origine_id` et
+  description par défaut « Dérivé de « X » vN » ; sinon « Scénario initial ».
+  Distinctes des points de contrôle git ci-dessous (base de l'export ERP).
 - **Points de contrôle** = snapshots JSON canoniques committés dans le dépôt git
   séparé `backend/snapshots/`. `creer_point_de_controle` renvoie `cree=false` +
   message si l'état est inchangé (aucun nouveau commit). Base de comparaison de
@@ -197,8 +205,15 @@ les autres outils.
   informations brutes calculées par `utils/mesuresTerrain.ts` — surface,
   périmètre, altitudes, pente, exposition —, climat `GET /terrains/{id}/climat`
   (port `climat`, mock estimé), tuiles des scénarios) → édition d'un scénario.
+- **Code du terrain** (`Terrain.code`, unique) : trigramme / quadrigramme façon
+  ERP (TLOD), proposé d'après le nom (`services/codes.py`, pur ; doublons
+  numérotés TST, TST2…) — attribué d'office à l'enregistrement s'il manque
+  (`before_flush` dans `models.py`), saisissable à la création et dans les
+  paramètres (`ChampCodeTerrain`, `GET /terrains/code-propose`). Affiché devant
+  le nom (`LibelleTerrain`).
 - En-tête (`ScenarioHeader.tsx`) dans `BarreApplication` : fil Terrains (accueil)
-  › terrain (fiche) › scénario (sélecteur), recherche d'éléments (`RechercheElements` : sélection +
+  › terrain (fiche ; étape `extensible` : le nom s'allonge avec la fenêtre,
+  seul le code reste en fenêtre étroite) › scénario (sélecteur), recherche d'éléments (`RechercheElements` : sélection +
   recentrage), verrou d'édition, annuler / rétablir, menu « ⋯ » des actions
   rares, paramètres du terrain.
 

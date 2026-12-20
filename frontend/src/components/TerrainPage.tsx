@@ -7,7 +7,6 @@ import { Link, useParams } from 'react-router-dom'
 import type { Scenario, Terrain } from '../api/client'
 import {
   useClimat,
-  useCreerScenario,
   useDefinirScenarioReference,
   useMe,
   useRelief,
@@ -30,6 +29,9 @@ import {
 import type { SystemeUnites } from '../state/uiStore'
 import { formatterLongueurM, formatterSurfaceM2 } from '../utils/unites'
 import { trait, urlVue, useEntreesMenuTerrains } from './menuTerrains'
+import { DescriptionScenarioModal } from './DescriptionScenarioModal'
+import { LibelleTerrain } from './LibelleTerrain'
+import { NouveauScenarioModal } from './NouveauScenarioModal'
 import { PartageModal } from './PartageModal'
 import { PaysageTerrain } from './PaysageTerrain'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
@@ -344,10 +346,14 @@ function TuileScenario({
   scenario,
   monTerrain,
   onPartager,
+  onDeriver,
+  onDecrire,
 }: {
   scenario: Scenario
   monTerrain: boolean
   onPartager: () => void
+  onDeriver: () => void
+  onDecrire: () => void
 }) {
   const definirReference = useDefinirScenarioReference()
   return (
@@ -360,8 +366,18 @@ function TuileScenario({
         <span className="tuile-scenario-embleme" aria-hidden="true">
           {scenario.est_reference ? '★' : scenario.nom.trim().charAt(0).toUpperCase() || '•'}
         </span>
-        <span className="tuile-scenario-nom">{scenario.nom}</span>
+        <span className="tuile-scenario-texte">
+          <span className="tuile-scenario-nom">{scenario.nom}</span>
+          <span className="tuile-scenario-description" title={scenario.description ?? undefined}>
+            {scenario.description || 'Sans description'}
+          </span>
+        </span>
         <span className="tuile-scenario-badges">
+          {scenario.derniere_version && (
+            <span className="version-badge" title="Dernière version enregistrée">
+              v{scenario.derniere_version}
+            </span>
+          )}
           {scenario.est_reference && (
             <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
               référence
@@ -374,13 +390,27 @@ function TuileScenario({
         <Link to={`/scenarios/${scenario.id}`} className="bouton-lien primaire">
           Ouvrir
         </Link>
+        <button
+          type="button"
+          onClick={onDeriver}
+          title="Nouveau scénario à partir de celui-ci (instantané immuable pris d’office)"
+        >
+          Dériver…
+        </button>
+        <span className="flexible" />
         {monTerrain && !scenario.est_reference && (
           <button
             type="button"
+            className="icone"
             onClick={() => definirReference.mutate(scenario.id)}
             title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
           >
-            ☆ Référence
+            ☆
+          </button>
+        )}
+        {monTerrain && (
+          <button type="button" className="icone" onClick={onDecrire} title="Nom et description">
+            ✎
           </button>
         )}
         {monTerrain && (
@@ -393,25 +423,15 @@ function TuileScenario({
   )
 }
 
-function NouveauScenario({ terrainId }: { terrainId: number }) {
-  const creer = useCreerScenario(terrainId)
-  const [nom, setNom] = useState('')
+function NouveauScenario({ onOuvrir }: { onOuvrir: () => void }) {
   return (
     <li className="tuile-scenario nouveau">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (nom.trim()) creer.mutate(nom.trim(), { onSuccess: () => setNom('') })
-        }}
-      >
+      <button type="button" onClick={onOuvrir} title="Initial (terrain vide) ou dérivé d’un scénario existant">
         <span className="tuile-scenario-embleme" aria-hidden="true">
           +
         </span>
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom du nouveau scénario" />
-        <button type="submit" className="primaire" disabled={!nom.trim() || creer.isPending}>
-          Créer
-        </button>
-      </form>
+        Nouveau scénario…
+      </button>
     </li>
   )
 }
@@ -426,6 +446,9 @@ export function TerrainPage() {
   const unites = useUIStore((s) => s.unites)
   const [menuDeplie, setMenuDeplie] = useState(() => localStorage.getItem(CLE_MENU) !== '0')
   const [partage, setPartage] = useState<Scenario | null>(null)
+  // Fenêtre « nouveau scénario » : undefined = fermée, sinon scénario de départ (null = terrain vide).
+  const [nouveauDepuis, setNouveauDepuis] = useState<number | null | undefined>(undefined)
+  const [aDecrire, setADecrire] = useState<Scenario | null>(null)
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const menuTerrains = useEntreesMenuTerrains(null)
 
@@ -472,7 +495,11 @@ export function TerrainPage() {
           titreMenu={menuDeplie ? 'Réduire le menu' : 'Déplier le menu'}
           filAriane={[
             { libelle: monTerrain ? 'Mes terrains' : 'Terrains', vers: urlVue(monTerrain ? 'mes' : 'tous') },
-            { libelle: terrain?.nom ?? 'Terrain' },
+            {
+              libelle: <LibelleTerrain terrain={terrain} />,
+              titre: terrain ? `${terrain.code} — ${terrain.nom}` : undefined,
+              extensible: true,
+            },
           ]}
         />
       }
@@ -485,7 +512,10 @@ export function TerrainPage() {
             <PaysageTerrain id={terrain.id} />
             <div className="fiche-terrain-titre">
               <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
-              <h1>{terrain.nom}</h1>
+              <h1>
+                <span className="code-terrain grand">{terrain.code}</span>
+                {terrain.nom}
+              </h1>
               <p>
                 {contour ? formatterSurfaceM2(aire(contour), unites) : 'Parcelle non délimitée'} ·{' '}
                 {scenarios?.length ?? 0} scénario{(scenarios?.length ?? 0) > 1 ? 's' : ''}
@@ -550,9 +580,11 @@ export function TerrainPage() {
                   scenario={s}
                   monTerrain={monTerrain}
                   onPartager={() => setPartage(s)}
+                  onDeriver={() => setNouveauDepuis(s.id)}
+                  onDecrire={() => setADecrire(s)}
                 />
               ))}
-              {monTerrain && <NouveauScenario terrainId={terrain.id} />}
+              {monTerrain && <NouveauScenario onOuvrir={() => setNouveauDepuis(reference?.id ?? null)} />}
             </ul>
             {scenarios?.length === 0 && !monTerrain && <p className="placeholder">Aucun scénario visible.</p>}
           </section>
@@ -564,6 +596,14 @@ export function TerrainPage() {
         </div>
       )}
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
+      {nouveauDepuis !== undefined && terrain && (
+        <NouveauScenarioModal
+          terrainId={terrain.id}
+          depuisParDefaut={nouveauDepuis}
+          onFermer={() => setNouveauDepuis(undefined)}
+        />
+      )}
+      {aDecrire && <DescriptionScenarioModal scenario={aDecrire} onFermer={() => setADecrire(null)} />}
       {parametresOuverts && terrain && (
         <TerrainSettingsModal terrain={terrain} onClose={() => setParametresOuverts(false)} />
       )}

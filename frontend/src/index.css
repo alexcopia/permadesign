@@ -155,12 +155,6 @@ label {
   margin: 0 0 0.2rem;
 }
 
-.terrain-card .coords {
-  color: var(--encre-douce);
-  font-size: 0.8rem;
-  margin: 0 0 0.6rem;
-}
-
 .terrain-card form {
   display: flex;
   gap: 0.5rem;

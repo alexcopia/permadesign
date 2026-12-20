@@ -270,6 +270,73 @@
         ]
       }
     },
+    "/terrains/code-propose": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Code Propose",
+        "description": "Trigramme / quadrigramme libre proposé pour un nom de terrain (TST, TST2…).",
+        "operationId": "code_propose_terrains_code_propose_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Nom"
+            }
+          },
+          {
+            "name": "terrain_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Terrain renommé (son code reste disponible)",
+              "title": "Terrain Id"
+            },
+            "description": "Terrain renommé (son code reste disponible)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeProposeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}": {
       "get": {
         "tags": [
@@ -659,6 +726,7 @@
           "scenarios"
         ],
         "summary": "Creer Scenario",
+        "description": "Nouveau scénario : initial (terrain vide) ou dérivé d'un scénario du\nterrain (instantané immuable du parent pris d'office, puis copie).",
         "operationId": "creer_scenario_terrains__terrain_id__scenarios_post",
         "security": [
           {
@@ -804,6 +872,62 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Modifier Scenario",
+        "description": "Nom et description du scénario.",
+        "operationId": "modifier_scenario_scenarios__scenario_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/scenarios/{scenario_id}/modele-terrain": {
@@ -894,6 +1018,217 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/versions": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Lister Versions",
+        "operationId": "lister_versions_scenarios__scenario_id__versions_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionOut"
+                  },
+                  "title": "Response Lister Versions Scenarios  Scenario Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Creer Version",
+        "description": "Instantané immuable du scénario, nommé et numéroté.",
+        "operationId": "creer_version_scenarios__scenario_id__versions_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/versions/proposition": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Proposition Version",
+        "description": "Numéro proposé pour la prochaine version, et dernière version si l'état\nn'a pas changé depuis.",
+        "operationId": "proposition_version_scenarios__scenario_id__versions_proposition_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropositionVersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/versions/{version_id}": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Obtenir Version",
+        "operationId": "obtenir_version_scenarios__scenario_id__versions__version_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDetailOut"
                 }
               }
             }
@@ -4039,6 +4374,19 @@
         "title": "ClimatOut",
         "description": "Zone climatique d'un terrain (valeurs indicatives, normales annuelles)."
       },
+      "CodeProposeOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "CodeProposeOut"
+      },
       "DupliquerRequest": {
         "properties": {
           "nom": {
@@ -6912,6 +7260,31 @@
         "type": "object",
         "title": "ProfilUpdate"
       },
+      "PropositionVersionOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "inchangee_depuis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inchangee Depuis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "inchangee_depuis"
+        ],
+        "title": "PropositionVersionOut"
+      },
       "RapportConfigOut": {
         "properties": {
           "entete": {
@@ -7224,6 +7597,28 @@
             "type": "string",
             "minLength": 1,
             "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "depuis_scenario_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depuis Scenario Id"
           }
         },
         "type": "object",
@@ -7287,6 +7682,38 @@
             "type": "boolean",
             "title": "Est Reference",
             "default": false
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "version_origine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionResumeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "derniere_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derniere Version"
           },
           "elements": {
             "items": {
@@ -7426,6 +7853,38 @@
             "type": "boolean",
             "title": "Est Reference",
             "default": false
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "version_origine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionResumeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "derniere_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Derniere Version"
           }
         },
         "type": "object",
@@ -7439,6 +7898,35 @@
           "visibilite"
         ],
         "title": "ScenarioOut"
+      },
+      "ScenarioUpdate": {
+        "properties": {
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "title": "ScenarioUpdate"
       },
       "SignalementOut": {
         "properties": {
@@ -7513,6 +8001,17 @@
             "minLength": 1,
             "title": "Nom"
           },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "ancrage_lat": {
             "anyOf": [
               {
@@ -7580,6 +8079,10 @@
             "type": "string",
             "title": "Nom"
           },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
           "ancrage_lat": {
             "type": "number",
             "title": "Ancrage Lat"
@@ -7636,6 +8139,7 @@
         "required": [
           "id",
           "nom",
+          "code",
           "ancrage_lat",
           "ancrage_lon",
           "taille_cellule_m",
@@ -7657,6 +8161,17 @@
               }
             ],
             "title": "Nom"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           },
           "taille_cellule_m": {
             "anyOf": [
@@ -8003,6 +8518,201 @@
           "je_suis_editeur"
         ],
         "title": "VerrouOut"
+      },
+      "VersionCreate": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom"
+        ],
+        "title": "VersionCreate"
+      },
+      "VersionDetailOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine"
+          },
+          "cree_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cree Le"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          },
+          "contenu": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Contenu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "version",
+          "nom",
+          "description",
+          "origine",
+          "cree_le",
+          "contenu"
+        ],
+        "title": "VersionDetailOut"
+      },
+      "VersionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine"
+          },
+          "cree_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cree Le"
+          },
+          "auteur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auteur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "version",
+          "nom",
+          "description",
+          "origine",
+          "cree_le"
+        ],
+        "title": "VersionOut"
+      },
+      "VersionResumeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "version",
+          "nom"
+        ],
+        "title": "VersionResumeOut",
+        "description": "Version d'origine d'un scénario dérivé."
       },
       "VisibiliteUpdate": {
         "properties": {

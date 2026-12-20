@@ -13,6 +13,8 @@ import {
 
 import { api, type ResultatGeocodage, type TerrainCreate } from '../api/client'
 import { useCreerTerrain } from '../api/hooks'
+import { codeTerrainValide } from '../utils/codeTerrain'
+import { ChampCodeTerrain } from './ChampCodeTerrain'
 
 type Mode = 'point' | 'parcelle'
 
@@ -42,6 +44,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
 
   const [nom, setNom] = useState('')
+  const [code, setCode] = useState('')
   const [mode, setMode] = useState<Mode>('parcelle')
   const [latStr, setLatStr] = useState('')
   const [lonStr, setLonStr] = useState('')
@@ -92,8 +95,8 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
     if (!nom.trim()) return
     const data: TerrainCreate =
       mode === 'parcelle'
-        ? { nom: nom.trim(), contour_gps: sommets }
-        : { nom: nom.trim(), ancrage_lat: lat, ancrage_lon: lon }
+        ? { nom: nom.trim(), code: code || null, contour_gps: sommets }
+        : { nom: nom.trim(), code: code || null, ancrage_lat: lat, ancrage_lon: lon }
     creerTerrain.mutate(data, {
       // Terrain créé (relief importé) : ajustement des limites sur la 3D.
       onSuccess: (terrain) => {
@@ -106,6 +109,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
 
   const peutCreer =
     Boolean(nom.trim()) &&
+    (!code || codeTerrainValide(code)) &&
     (mode === 'parcelle' ? parcelleValide : pointValide) &&
     !creerTerrain.isPending
 
@@ -118,6 +122,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
           Nom du terrain
           <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Mon terrain" />
         </label>
+        <ChampCodeTerrain nom={nom} code={code} onChange={setCode} suivreNom />
 
         <div className="bascule mode-terrain">
           <button

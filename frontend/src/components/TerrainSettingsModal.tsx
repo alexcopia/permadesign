@@ -3,7 +3,9 @@ import { useState } from 'react'
 import type { Terrain } from '../api/client'
 import { useModifierTerrain } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
+import { codeTerrainValide } from '../utils/codeTerrain'
 import { formatterCellule, PREREGLAGES_CELLULE } from '../utils/unites'
+import { ChampCodeTerrain } from './ChampCodeTerrain'
 
 // Paramètres du terrain (spec 12.14) : échelle et rotation modifiables après
 // création. La taille de cellule est un préréglage par système d'unités (12.9).
@@ -19,6 +21,8 @@ export function TerrainSettingsModal({
   const setUnites = useUIStore((s) => s.setUnites)
   const modifier = useModifierTerrain(terrain.id)
   const [nom, setNom] = useState(terrain.nom)
+  const [code, setCode] = useState(terrain.code)
+  const [erreur, setErreur] = useState<string | null>(null)
   const [taille, setTaille] = useState(terrain.taille_cellule_m)
   const [rotation, setRotation] = useState(terrain.rotation_deg)
 
@@ -30,6 +34,7 @@ export function TerrainSettingsModal({
           Nom
           <input value={nom} onChange={(e) => setNom(e.target.value)} />
         </label>
+        <ChampCodeTerrain nom={nom} code={code} onChange={setCode} terrainId={terrain.id} suivreNom={false} />
         <label>
           Taille de cellule — actuelle : {formatterCellule(taille, unites)}
           <div className="preset-row">
@@ -89,13 +94,18 @@ export function TerrainSettingsModal({
           <button type="button" onClick={onClose}>
             Annuler
           </button>
+          {erreur && <span className="erreur">{erreur}</span>}
           <button
             type="button"
             className="primaire"
+            disabled={!codeTerrainValide(code)}
             onClick={() =>
               modifier.mutate(
-                { nom, taille_cellule_m: taille, rotation_deg: rotation },
-                { onSuccess: onClose },
+                { nom, code, taille_cellule_m: taille, rotation_deg: rotation },
+                {
+                  onSuccess: onClose,
+                  onError: (e) => setErreur(e instanceof Error ? e.message : 'Enregistrement impossible'),
+                },
               )
             }
           >

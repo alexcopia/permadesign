@@ -11,8 +11,12 @@ from sqlalchemy import (
     LargeBinary,
     String,
     UniqueConstraint,
+    event,
+    select,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+
+from .services.codes import proposer_code
 
 
 def maintenant() -> datetime:
@@ -42,6 +46,10 @@ class Terrain(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String)
+    # Code court unique (trigramme / quadrigramme, ex. « TLOD »), pour désigner
+    # le terrain de façon concise (fil d'Ariane, ERP). Proposé d'après le nom
+    # s'il n'est pas fourni (voir _attribuer_codes).
+    code: Mapped[str] = mapped_column(String, unique=True, index=True)
     ancrage_lat: Mapped[float] = mapped_column(Float)
     ancrage_lon: Mapped[float] = mapped_column(Float)
     taille_cellule_m: Mapped[float] = mapped_column(Float, default=0.4)
@@ -66,6 +74,20 @@ class Terrain(Base):
     mnt: Mapped["MntTerrain | None"] = relationship(
         back_populates="terrain", cascade="all, delete-orphan", uselist=False
     )
+
+
+@event.listens_for(Session, "before_flush")
+def _attribuer_codes(session: Session, _contexte, _instances) -> None:
+    """Attribue un code libre aux terrains créés sans code (seed, tests, API)."""
+    nouveaux = [o for o in session.new if isinstance(o, Terrain) and not o.code]
+    if not nouveaux:
+        return
+    with session.no_autoflush:
+        pris = set(session.scalars(select(Terrain.code)).all())
+    pris |= {o.code for o in session.new if isinstance(o, Terrain) and o.code}
+    for terrain in nouveaux:
+        terrain.code = proposer_code(terrain.nom, pris)
+        pris.add(terrain.code)
 
 
 class MntTerrain(Base):
@@ -127,6 +149,13 @@ class Scenario(Base):
     # Empreinte des entrées du modelé du terrain (ouvrages + MNT) au dernier
     # calcul : recalcul seulement si elle change (services/modele_terrain.py).
     empreinte_modele: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Courte description (par défaut : scénario initial, ou dérivé de tel scénario).
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Version (instantané immuable) du scénario parent dont celui-ci est dérivé ;
+    # null = scénario initial (parti du terrain vide).
+    version_origine_id: Mapped[int | None] = mapped_column(
+        ForeignKey("versions_scenario.id", ondelete="SET NULL", use_alter=True), nullable=True
+    )
 
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
@@ -134,6 +163,13 @@ class Scenario(Base):
         back_populates="scenario", cascade="all, delete-orphan"
     )
     terrain: Mapped[Terrain] = relationship(back_populates="scenarios")
+    version_origine: Mapped["VersionScenario | None"] = relationship(foreign_keys=[version_origine_id])
+    versions: Mapped[list["VersionScenario"]] = relationship(
+        back_populates="scenario",
+        cascade="all, delete-orphan",
+        foreign_keys="VersionScenario.scenario_id",
+        order_by="VersionScenario.id",
+    )
     elements: Mapped[list["Element"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
@@ -155,6 +191,46 @@ class Scenario(Base):
     jetons_integration: Mapped[list["JetonIntegration"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+
+
+    @property
+    def derniere_version(self) -> str | None:
+        """Libellé de la dernière version enregistrée (ex. « 1.2 »)."""
+        return self.versions[-1].version if self.versions else None
+
+
+class VersionScenario(Base):
+    """Version d'un scénario : instantané **immuable** de son état complet
+    (éléments, flux, perspectives, annotations, éléments préexistants du
+    terrain), nommé et numéroté. Prise à la demande, ou d'office quand on dérive
+    un nouveau scénario (base de la dérivation). Jamais modifiée ni supprimée
+    (sauf avec son scénario)."""
+
+    __tablename__ = "versions_scenario"
+    __table_args__ = (UniqueConstraint("scenario_id", "version", name="uq_version_scenario"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[str] = mapped_column(String)  # ex. « 1.0 », « 2.3 »
+    nom: Mapped[str] = mapped_column(String)
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    # manuelle | derivation (prise d'office à la création d'un scénario dérivé)
+    origine: Mapped[str] = mapped_column(String, default="manuelle")
+    contenu: Mapped[dict] = mapped_column(JSON)
+    # Empreinte du contenu : repère un état inchangé depuis une version.
+    empreinte: Mapped[str] = mapped_column(String)
+    auteur_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    scenario: Mapped["Scenario"] = relationship(back_populates="versions", foreign_keys=[scenario_id])
+    auteur: Mapped["User | None"] = relationship(foreign_keys=[auteur_id])
+
+
+@event.listens_for(VersionScenario, "before_update")
+def _version_immuable(_mapper, _connexion, version: VersionScenario) -> None:
+    raise ValueError(f"La version {version.version} est immuable")
 
 
 class JetonIntegration(Base):

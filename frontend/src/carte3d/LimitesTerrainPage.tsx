@@ -15,6 +15,7 @@ import { type Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 import type { ReliefTerrain, Terrain } from "../api/client";
 import { useMe, useModifierLimites, useRelief, useTerrain } from "../api/hooks";
 import { BarreApplication } from "../cadre/BarreApplication";
+import { LibelleTerrain } from "../components/LibelleTerrain";
 import {
   calculerEmprise,
   contourParcelle,
@@ -91,7 +92,11 @@ export function LimitesTerrainPage() {
         application="permadesign"
         filAriane={[
           { libelle: "Terrains", vers: "/" },
-          { libelle: terrain?.nom ?? "Terrain", vers: `/terrains/${terrainId}` },
+          {
+            libelle: <LibelleTerrain terrain={terrain} />,
+            vers: `/terrains/${terrainId}`,
+            extensible: true,
+          },
           { libelle: "Limites du terrain" },
         ]}
       />

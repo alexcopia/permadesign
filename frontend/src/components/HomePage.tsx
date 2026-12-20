@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import type { Scenario, Terrain } from '../api/client'
-import { useCreerScenario, useDefinirScenarioReference, useMe, useScenarios, useTerrains } from '../api/hooks'
+import { useDefinirScenarioReference, useMe, useScenarios, useTerrains } from '../api/hooks'
 import { BarreApplication, RechercheBarre } from '../cadre/BarreApplication'
 import { CadreApplication } from '../cadre/CadreApplication'
 import { trait, useEntreesMenuTerrains, VUES_ACCUEIL, type VueAccueil } from './menuTerrains'
+import { NouveauScenarioModal } from './NouveauScenarioModal'
 import { PartageModal } from './PartageModal'
 import { PaysageTerrain } from './PaysageTerrain'
 import { TerrainCreateModal } from './TerrainCreateModal'
@@ -14,9 +15,8 @@ const CLE_MENU = 'permacopia.menuDeplie'
 
 function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: boolean }) {
   const { data: scenarios } = useScenarios(terrain.id)
-  const creerScenario = useCreerScenario(terrain.id)
   const definirReference = useDefinirScenarioReference()
-  const [nomScenario, setNomScenario] = useState('')
+  const [nouveauOuvert, setNouveauOuvert] = useState(false)
   const [partage, setPartage] = useState<Scenario | null>(null)
 
   return (
@@ -30,13 +30,10 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
           <div>
             <h3>
               <Link to={`/terrains/${terrain.id}`} title="Voir la fiche du terrain">
+                <span className="code-terrain">{terrain.code}</span>
                 {terrain.nom}
               </Link>
             </h3>
-            <p className="coords">
-              {terrain.ancrage_lat.toFixed(4)}, {terrain.ancrage_lon.toFixed(4)} · cellule{' '}
-              {terrain.taille_cellule_m} m
-            </p>
           </div>
           <Link
             to={`/terrains/${terrain.id}`}
@@ -89,28 +86,19 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
           {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
         </ul>
         {monTerrain && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (nomScenario.trim()) {
-                creerScenario.mutate(nomScenario.trim(), {
-                  onSuccess: () => setNomScenario(''),
-                })
-              }
-            }}
-          >
-            <input
-              value={nomScenario}
-              onChange={(e) => setNomScenario(e.target.value)}
-              placeholder="Nom du nouveau scénario"
-            />
-            <button type="submit" disabled={!nomScenario.trim() || creerScenario.isPending}>
-              Créer un scénario
-            </button>
-          </form>
+          <button type="button" className="carte-domaine-nouveau" onClick={() => setNouveauOuvert(true)}>
+            + Nouveau scénario…
+          </button>
         )}
       </div>
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
+      {nouveauOuvert && (
+        <NouveauScenarioModal
+          terrainId={terrain.id}
+          depuisParDefaut={scenarios?.find((s) => s.est_reference)?.id ?? null}
+          onFermer={() => setNouveauOuvert(false)}
+        />
+      )}
     </article>
   )
 }
@@ -133,7 +121,8 @@ export function HomePage() {
     })
 
   const filtre = recherche.trim().toLowerCase()
-  const correspond = (t: Terrain) => !filtre || t.nom.toLowerCase().includes(filtre)
+  const correspond = (t: Terrain) =>
+    !filtre || t.nom.toLowerCase().includes(filtre) || t.code.toLowerCase().includes(filtre)
   const mesTerrains = (terrains ?? []).filter((t) => t.owner_id === me?.id)
   const autresTerrains = (terrains ?? []).filter((t) => t.owner_id !== me?.id)
   const prenom = (me?.nom ?? '').trim().split(/\s+/)[0]

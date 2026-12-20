@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ..db import get_session
@@ -9,7 +9,14 @@ from ..models import Terrain, User
 from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
 from ..ports.climat import ClimatPort
 from ..schemas.climat import ClimatOut
-from ..schemas.terrain import LimitesUpdate, MntOut, TerrainCreate, TerrainOut, TerrainUpdate
+from ..schemas.terrain import (
+    CodeProposeOut,
+    LimitesUpdate,
+    MntOut,
+    TerrainCreate,
+    TerrainOut,
+    TerrainUpdate,
+)
 from ..services import mnt as service_mnt
 from ..services import permissions
 from ..services import terrains as service
@@ -43,6 +50,16 @@ def lister_terrains(
     return [
         t for t in service.lister_terrains(session) if permissions.terrain_visible(session, t, user)
     ]
+
+
+@router.get("/code-propose", response_model=CodeProposeOut)
+def code_propose(
+    nom: str = Query(min_length=1),
+    terrain_id: int | None = Query(default=None, description="Terrain renommé (son code reste disponible)"),
+    session: Session = Depends(get_session),
+):
+    """Trigramme / quadrigramme libre proposé pour un nom de terrain (TST, TST2…)."""
+    return CodeProposeOut(code=service.proposer_code_terrain(session, nom, sauf_terrain_id=terrain_id))
 
 
 @router.get("/{terrain_id}", response_model=TerrainOut)

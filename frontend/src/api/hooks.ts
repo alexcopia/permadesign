@@ -11,9 +11,12 @@ import {
   type MotDePasseUpdate,
   type ProfilUpdate,
   type RegisterRequest,
+  type ScenarioCreate,
   type ScenarioDetail,
+  type ScenarioUpdate,
   type TerrainCreate,
   type TerrainUpdate,
+  type VersionCreate,
 } from './client'
 import { getToken, setToken } from './token'
 
@@ -271,17 +274,52 @@ export function useModifierTerrain(terrainId: number) {
 export function useCreerScenario(terrainId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (nom: string) => api.creerScenario(terrainId, nom),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] }),
+    mutationFn: (data: ScenarioCreate) => api.creerScenario(terrainId, data),
+    onSuccess: (_cree, data) => {
+      queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] })
+      // Dérivation : instantané pris d'office sur le scénario de départ.
+      if (data.depuis_scenario_id) {
+        queryClient.invalidateQueries({ queryKey: ['scenarios', data.depuis_scenario_id] })
+      }
+    },
   })
 }
 
-export function useDupliquerScenario(scenarioId: number) {
+// Nom et description d'un scénario.
+export function useModifierScenario(scenarioId: number, terrainId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (nom: string) => api.dupliquerScenario(scenarioId, nom),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terrains'] }),
+    mutationFn: (data: ScenarioUpdate) => api.modifierScenario(scenarioId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] })
+      queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] })
+    },
+  })
+}
+
+// Versions d'un scénario (sous sa clé : rafraîchies avec lui).
+export function useVersions(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'versions'],
+    queryFn: () => api.listerVersions(scenarioId),
+  })
+}
+
+export function usePropositionVersion(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'versions', 'proposition'],
+    queryFn: () => api.propositionVersion(scenarioId),
+  })
+}
+
+export function useCreerVersion(scenarioId: number, terrainId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: VersionCreate) => api.creerVersion(scenarioId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] })
+      queryClient.invalidateQueries({ queryKey: ['terrains', terrainId, 'scenarios'] })
+    },
   })
 }
 

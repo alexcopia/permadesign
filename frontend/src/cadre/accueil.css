@@ -161,10 +161,6 @@
   color: var(--pc-terre-900);
 }
 
-.carte-domaine .coords {
-  margin: 0;
-}
-
 /* Lien rendu en bouton (« Ouvrir »). */
 .bouton-lien {
   display: inline-flex;

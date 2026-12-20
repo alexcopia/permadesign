@@ -1,10 +1,27 @@
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+# Code court : 3 ou 4 lettres majuscules, éventuellement suivies d'un numéro.
+MOTIF_CODE = r"^[A-Z]{3,4}[0-9]*$"
+
+
+def _valider_code(code: str | None) -> str | None:
+    """Normalise (majuscules, sans espaces) et valide un code saisi."""
+    if code is None or not code.strip():
+        return None
+    code = code.strip().upper()
+    if not re.fullmatch(MOTIF_CODE, code):
+        raise ValueError("Le code doit compter 3 ou 4 lettres, éventuellement suivies d'un numéro (ex. TLOD, TST2)")
+    return code
+
+
 class TerrainCreate(BaseModel):
     nom: str = Field(min_length=1)
+    # Trigramme / quadrigramme ; proposé d'après le nom s'il est omis.
+    code: str | None = None
     # Mode point : ancrage GPS direct. Mode parcelle : polygone GPS tracé sur la
     # carte, converti en contour de grille côté serveur. Au moins l'un des deux.
     ancrage_lat: float | None = Field(default=None, ge=-90, le=90)
@@ -13,6 +30,7 @@ class TerrainCreate(BaseModel):
 
     @model_validator(mode="after")
     def _valider_source(self):
+        self.code = _valider_code(self.code)
         if self.contour_gps is not None:
             if len(self.contour_gps) < 3:
                 raise ValueError("Le contour de parcelle doit comporter au moins 3 points")
@@ -26,8 +44,14 @@ class TerrainCreate(BaseModel):
 
 class TerrainUpdate(BaseModel):
     nom: str | None = None
+    code: str | None = None
     taille_cellule_m: float | None = Field(default=None, gt=0)
     rotation_deg: float | None = None
+
+    @model_validator(mode="after")
+    def _normaliser_code(self):
+        self.code = _valider_code(self.code)
+        return self
 
 
 class LimitesUpdate(BaseModel):
@@ -50,6 +74,7 @@ class TerrainOut(BaseModel):
 
     id: int
     nom: str
+    code: str
     ancrage_lat: float
     ancrage_lon: float
     taille_cellule_m: float
@@ -74,3 +99,7 @@ class MntOut(BaseModel):
     alt_min: float
     alt_max: float
     importe_le: datetime
+
+
+class CodeProposeOut(BaseModel):
+    code: str

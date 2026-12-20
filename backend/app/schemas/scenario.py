@@ -10,6 +10,56 @@ from .perspective import PerspectiveOut
 
 class ScenarioCreate(BaseModel):
     nom: str = Field(min_length=1)
+    description: str | None = None
+    # Scénario de départ : instantané immuable pris d'office puis copié. Omis :
+    # scénario initial (terrain vide).
+    depuis_scenario_id: int | None = None
+
+
+class ScenarioUpdate(BaseModel):
+    nom: str | None = Field(default=None, min_length=1)
+    description: str | None = None
+
+
+class VersionResumeOut(BaseModel):
+    """Version d'origine d'un scénario dérivé."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    scenario_id: int
+    version: str
+    nom: str
+
+
+class VersionCreate(BaseModel):
+    nom: str = Field(min_length=1)
+    # Proposé (1.0, 1.1…) s'il est omis.
+    version: str | None = None
+    description: str | None = None
+
+
+class VersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    scenario_id: int
+    version: str
+    nom: str
+    description: str | None
+    origine: str  # manuelle | derivation
+    cree_le: datetime
+    auteur: str | None = None
+
+
+class VersionDetailOut(VersionOut):
+    contenu: dict
+
+
+class PropositionVersionOut(BaseModel):
+    version: str
+    # Dernière version si l'état n'a pas changé depuis (nouvelle version inutile).
+    inchangee_depuis: str | None
 
 
 class EditeurActif(BaseModel):
@@ -29,6 +79,9 @@ class ScenarioOut(BaseModel):
     visibilite: str
     # Scénario de référence du terrain : le seul exportable vers l'ERP.
     est_reference: bool = False
+    description: str | None = None
+    version_origine: VersionResumeOut | None = None
+    derniere_version: str | None = None
 
 
 class ScenarioDetailOut(ScenarioOut):

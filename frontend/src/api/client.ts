@@ -15,6 +15,11 @@ export type TerrainCreate = components['schemas']['TerrainCreate']
 export type TerrainUpdate = components['schemas']['TerrainUpdate']
 export type Scenario = components['schemas']['ScenarioOut']
 export type ScenarioDetail = components['schemas']['ScenarioDetailOut']
+export type ScenarioCreate = components['schemas']['ScenarioCreate']
+export type ScenarioUpdate = components['schemas']['ScenarioUpdate']
+export type VersionScenario = components['schemas']['VersionOut']
+export type VersionCreate = components['schemas']['VersionCreate']
+export type PropositionVersion = components['schemas']['PropositionVersionOut']
 export type ElementScenario = components['schemas']['ElementOut']
 export type ElementCreate = components['schemas']['ElementCreate']
 export type ElementUpdate = components['schemas']['ElementUpdate']
@@ -200,6 +205,10 @@ export const api = {
   listerTerrains: () => request<Terrain[]>('/terrains'),
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
+  proposerCodeTerrain: (nom: string, terrainId?: number) =>
+    request<{ code: string }>(
+      `/terrains/code-propose?${new URLSearchParams({ nom, ...(terrainId ? { terrain_id: String(terrainId) } : {}) })}`,
+    ),
   obtenirClimat: (terrainId: number) => request<Climat>(`/terrains/${terrainId}/climat`),
   obtenirRelief,
   obtenirModeleTerrain,
@@ -210,11 +219,18 @@ export const api = {
     request<Terrain>(`/terrains/${terrainId}`, put(data)),
 
   listerScenarios: (terrainId: number) => request<Scenario[]>(`/terrains/${terrainId}/scenarios`),
-  creerScenario: (terrainId: number, nom: string) =>
-    request<Scenario>(`/terrains/${terrainId}/scenarios`, post({ nom })),
+  // Scénario initial (terrain vide) ou dérivé (`depuis_scenario_id`).
+  creerScenario: (terrainId: number, data: ScenarioCreate) =>
+    request<Scenario>(`/terrains/${terrainId}/scenarios`, post(data)),
+  modifierScenario: (scenarioId: number, data: ScenarioUpdate) =>
+    request<Scenario>(`/scenarios/${scenarioId}`, put(data)),
+  // Versions : instantanés immuables, nommés et numérotés.
+  listerVersions: (scenarioId: number) => request<VersionScenario[]>(`/scenarios/${scenarioId}/versions`),
+  propositionVersion: (scenarioId: number) =>
+    request<PropositionVersion>(`/scenarios/${scenarioId}/versions/proposition`),
+  creerVersion: (scenarioId: number, data: VersionCreate) =>
+    request<VersionScenario>(`/scenarios/${scenarioId}/versions`, post(data)),
   obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),
-  dupliquerScenario: (scenarioId: number, nom: string) =>
-    request<Scenario>(`/scenarios/${scenarioId}/dupliquer`, post({ nom })),
   // Scénario de référence du terrain (seul exportable vers l'ERP).
   definirScenarioReference: (scenarioId: number) =>
     request<Scenario>(`/scenarios/${scenarioId}/reference`, { method: 'PUT' }),

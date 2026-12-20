@@ -9,6 +9,8 @@ export interface EtapeFil {
   libelle: ReactNode
   vers?: string
   titre?: string
+  // Étape qui s'allonge avec la fenêtre (ex. le terrain).
+  extensible?: boolean
 }
 
 // Barre d'application commune à la suite Permacopia (façon suite bureautique
@@ -70,11 +72,11 @@ export function BarreApplication({
                 ›
               </span>
               {etape.vers ? (
-                <Link to={etape.vers} title={etape.titre}>
+                <Link to={etape.vers} title={etape.titre} className={etape.extensible ? 'extensible' : undefined}>
                   {etape.libelle}
                 </Link>
               ) : (
-                <span className="fil-ariane-etape" title={etape.titre}>
+                <span className={`fil-ariane-etape${etape.extensible ? ' extensible' : ''}`} title={etape.titre}>
                   {etape.libelle}
                 </span>
               )}

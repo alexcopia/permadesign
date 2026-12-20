@@ -10,13 +10,18 @@ from ..dependencies import (
     exiger_role_editeur_scenario,
     get_current_user,
 )
-from ..models import Scenario, User
+from ..models import Scenario, User, VersionScenario
 from ..schemas.modele_terrain import ModeleTerrainOut
 from ..schemas.scenario import (
     DupliquerRequest,
     PartageIn,
     PartageOut,
+    PropositionVersionOut,
     ScenarioCreate,
+    ScenarioUpdate,
+    VersionCreate,
+    VersionDetailOut,
+    VersionOut,
     ScenarioDetailOut,
     ScenarioOut,
     VerrouActionOut,
@@ -32,6 +37,7 @@ from ..services import perspectives as perspectives_service
 from ..services import scenarios as service
 from ..services import terrains as terrains_service
 from ..services import verrou as verrou_service
+from ..services import versions as versions_service
 
 router = APIRouter(tags=["scenarios"])
 
@@ -43,10 +49,23 @@ def creer_scenario(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
+    """Nouveau scénario : initial (terrain vide) ou dérivé d'un scénario du
+    terrain (instantané immuable du parent pris d'office, puis copie)."""
     terrain = terrains_service.obtenir_terrain(session, terrain_id)
-    if not permissions.peut_editer_terrain(session, terrain, user):
-        raise HTTPException(status_code=403, detail="Terrain non modifiable")
-    return service.creer_scenario(session, terrain_id, data, owner_id=user.id)
+    if data.depuis_scenario_id is None:
+        if not permissions.peut_editer_terrain(session, terrain, user):
+            raise HTTPException(status_code=403, detail="Terrain non modifiable")
+        return service.creer_scenario(session, terrain_id, data, owner_id=user.id)
+    # Dérivation : comme la duplication, ouverte à qui peut lire le scénario de
+    # départ (le nouveau scénario lui appartient).
+    parent = service.obtenir_scenario(session, data.depuis_scenario_id)
+    if parent.terrain_id != terrain_id:
+        raise HTTPException(status_code=422, detail="Le scénario de départ appartient à un autre terrain")
+    if not permissions.peut_lire(session, parent, user):
+        raise HTTPException(status_code=403, detail="Accès au scénario de départ refusé")
+    return versions_service.deriver_scenario(
+        session, parent.id, data.nom, description=data.description, owner_id=user.id
+    )
 
 
 @router.get("/terrains/{terrain_id}/scenarios", response_model=list[ScenarioOut])
@@ -82,6 +101,9 @@ def obtenir_scenario(
         "owner_id": scenario.owner_id,
         "visibilite": scenario.visibilite,
         "est_reference": scenario.est_reference,
+        "description": scenario.description,
+        "version_origine": scenario.version_origine,
+        "derniere_version": scenario.derniere_version,
         "elements": [
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],
@@ -133,7 +155,76 @@ def dupliquer_scenario(
     user: User = Depends(get_current_user),
     _: Scenario = Depends(exiger_lecture_scenario),
 ):
-    return service.dupliquer_scenario(session, scenario_id, data.nom, owner_id=user.id)
+    # Dérivation : instantané immuable de l'original, puis copie.
+    return versions_service.deriver_scenario(session, scenario_id, data.nom, owner_id=user.id)
+
+
+@router.put("/scenarios/{scenario_id}", response_model=ScenarioOut)
+def modifier_scenario(
+    data: ScenarioUpdate,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_role_editeur_scenario),
+):
+    """Nom et description du scénario."""
+    return service.modifier_scenario(session, scenario, data)
+
+
+# --- Versions (instantanés immuables) -----------------------------------------
+
+
+def _version_out(version: VersionScenario, detail: bool = False) -> dict:
+    sortie = {
+        **{c: getattr(version, c) for c in ("id", "scenario_id", "version", "nom", "description", "origine", "cree_le")},
+        "auteur": version.auteur.nom if version.auteur else None,
+    }
+    if detail:
+        sortie["contenu"] = version.contenu
+    return sortie
+
+
+@router.get("/scenarios/{scenario_id}/versions", response_model=list[VersionOut])
+def lister_versions(
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    return [_version_out(v) for v in versions_service.lister_versions(session, scenario.id)]
+
+
+@router.get("/scenarios/{scenario_id}/versions/proposition", response_model=PropositionVersionOut)
+def proposition_version(
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    """Numéro proposé pour la prochaine version, et dernière version si l'état
+    n'a pas changé depuis."""
+    courante = versions_service.version_courante(session, scenario)
+    return {
+        "version": versions_service.proposer_version(scenario),
+        "inchangee_depuis": courante.version if courante else None,
+    }
+
+
+@router.post("/scenarios/{scenario_id}/versions", response_model=VersionOut, status_code=201)
+def creer_version(
+    data: VersionCreate,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    scenario: Scenario = Depends(exiger_role_editeur_scenario),
+):
+    """Instantané immuable du scénario, nommé et numéroté."""
+    version = versions_service.creer_version(
+        session, scenario, data.nom, version=data.version, description=data.description, auteur_id=user.id
+    )
+    return _version_out(version)
+
+
+@router.get("/scenarios/{scenario_id}/versions/{version_id}", response_model=VersionDetailOut)
+def obtenir_version(
+    version_id: int,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    return _version_out(versions_service.obtenir_version(session, scenario.id, version_id), detail=True)
 
 
 @router.put("/scenarios/{scenario_id}/reference", response_model=ScenarioOut)

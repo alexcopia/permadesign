@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 
 from ..models import Terrain
 from ..schemas.terrain import LimitesUpdate, TerrainCreate, TerrainUpdate
-from .erreurs import IntrouvableError
+from .codes import premier_libre, proposer_code
+from .erreurs import IntrouvableError, ValidationMetierError
 from .reperes import gps_vers_local, grille_vers_local, local_vers_gps, local_vers_grille
 
 TAILLE_CELLULE_DEFAUT = 0.4
@@ -41,7 +42,28 @@ def grille_vers_gps(x: float, y: float, terrain: Terrain) -> tuple[float, float]
     return local_vers_gps(est, nord, terrain.ancrage_lat, terrain.ancrage_lon)
 
 
+def codes_pris(session: Session, sauf_terrain_id: int | None = None) -> set[str]:
+    requete = select(Terrain.code)
+    if sauf_terrain_id is not None:
+        requete = requete.where(Terrain.id != sauf_terrain_id)
+    return set(session.scalars(requete).all())
+
+
+def proposer_code_terrain(session: Session, nom: str, sauf_terrain_id: int | None = None) -> str:
+    return proposer_code(nom, codes_pris(session, sauf_terrain_id))
+
+
+def _verifier_code_libre(session: Session, code: str, sauf_terrain_id: int | None = None) -> None:
+    if code in codes_pris(session, sauf_terrain_id):
+        raise ValidationMetierError(
+            f"Le code {code} est déjà utilisé ; {premier_libre(code.rstrip('0123456789'), codes_pris(session))} est libre"
+        )
+
+
 def creer_terrain(session: Session, data: TerrainCreate, owner_id: int | None = None) -> Terrain:
+    # Code saisi : doit être libre ; omis : proposé d'après le nom (before_flush).
+    if data.code:
+        _verifier_code_libre(session, data.code)
     contour = None
     if data.contour_gps:
         ancrage_lat, ancrage_lon, contour = gps_vers_grille(
@@ -51,6 +73,7 @@ def creer_terrain(session: Session, data: TerrainCreate, owner_id: int | None = 
         ancrage_lat, ancrage_lon = data.ancrage_lat, data.ancrage_lon
     terrain = Terrain(
         nom=data.nom,
+        code=data.code,
         ancrage_lat=ancrage_lat,
         ancrage_lon=ancrage_lon,
         contour=contour,
@@ -73,8 +96,10 @@ def obtenir_terrain(session: Session, terrain_id: int) -> Terrain:
 
 
 def modifier_terrain(session: Session, terrain_id: int, data: TerrainUpdate) -> Terrain:
-    """Échelle et rotation modifiables depuis les paramètres du terrain (spec 12.14)."""
+    """Nom, code, échelle et rotation modifiables depuis les paramètres du terrain (spec 12.14)."""
     terrain = obtenir_terrain(session, terrain_id)
+    if data.code:
+        _verifier_code_libre(session, data.code, sauf_terrain_id=terrain.id)
     for champ, valeur in data.model_dump(exclude_unset=True).items():
         if valeur is not None:
             setattr(terrain, champ, valeur)

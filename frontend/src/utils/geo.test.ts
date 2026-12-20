@@ -6,6 +6,7 @@ import { formatterGps, grilleVersGps, grilleVersLocal, localVersGrille } from '.
 const TERRAIN: Terrain = {
   id: 1,
   nom: 'T',
+  code: 'TTT',
   ancrage_lat: 47.6866,
   ancrage_lon: -0.8724,
   taille_cellule_m: 0.4,

@@ -73,7 +73,7 @@ const RUBRIQUES: Rubrique[] = [
       { geste: 'Fiche au survol', effet: 'Afficher la fiche d’un élément en le survolant' },
       { geste: '⤓ Image', effet: 'Télécharger le plan courant en PNG' },
       { geste: '⚠', effet: 'Ouvrir les signalements en attente' },
-      { geste: '⋯', effet: 'Dupliquer, point de contrôle, export ERP, import, rapport' },
+      { geste: '⋯', effet: 'Nouveau scénario, versions, point de contrôle, export ERP, import, rapport' },
     ],
   },
 ]

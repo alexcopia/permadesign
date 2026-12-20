@@ -382,3 +382,141 @@
 .carte-domaine h3 a:hover {
   text-decoration: underline;
 }
+
+/* --- Description, versions et dérivation des scénarios -------------------------- */
+.tuile-scenario-texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tuile-scenario-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--pc-taille-s);
+  font-weight: 400;
+  color: var(--pc-terre-500);
+}
+
+.tuile-scenario-actions .flexible {
+  flex: 1;
+}
+
+.tuile-scenario-actions button.icone {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+.tuile-scenario.nouveau > button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  height: 100%;
+  min-height: 110px;
+  padding: 0.85rem 0.9rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-vert-700);
+  font-weight: 700;
+}
+
+.tuile-scenario.nouveau > button:hover {
+  background: var(--pc-vert-50);
+}
+
+/* Numéro de version (instantané immuable). */
+.version-badge {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--pc-rayon-rond);
+  border: 1px solid var(--pc-ciel-500);
+  background: var(--pc-ciel-100);
+  color: var(--pc-ciel-500);
+  font-size: var(--pc-taille-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Bouton « Nouveau scénario… » des cartes de l'accueil. */
+.carte-domaine-nouveau {
+  align-self: flex-start;
+  font-size: var(--pc-taille-s);
+}
+
+/* Fenêtre des versions. */
+.modal-versions {
+  width: min(620px, 94vw);
+}
+
+.modal h3 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: var(--pc-taille-m);
+  color: var(--pc-terre-900);
+}
+
+.version-formulaire {
+  padding: 0.2rem 0.8rem 0.6rem;
+  border: 1px solid var(--pc-ligne);
+  border-radius: var(--pc-rayon-m);
+  background: var(--pc-papier-clair);
+}
+
+.version-ligne {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.version-ligne .version-numero {
+  width: 6.5rem;
+}
+
+.version-ligne .version-nom {
+  flex: 1;
+}
+
+.versions-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.versions-liste li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--pc-ligne);
+  border-radius: var(--pc-rayon-m);
+  background: #fffdf8;
+}
+
+.versions-liste p {
+  margin: 0.1rem 0;
+  font-size: var(--pc-taille-s);
+}
+
+.versions-liste .badge-public {
+  margin-left: 0.4rem;
+}
+
+.versions-liste .hint {
+  display: block;
+  font-size: var(--pc-taille-xs);
+}
+
+.modal .succes {
+  margin: 0.3rem 0;
+  color: var(--pc-vert-700);
+  font-size: var(--pc-taille-s);
+}
