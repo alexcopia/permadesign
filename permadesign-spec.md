@@ -6,7 +6,7 @@ Statut : document consolidé à partir d'une session de spécification. Couvre l
 
 PermaDesign est le troisième produit d'un triptyque logiciel bâti sur la méthodologie permacole de l'auteur :
 
-- **ERP habitat** : plateforme professionnelle de gestion de projet d'habitat permacole (conception, analyse, construction/fabrication, livraison, maintenance).
+- **ERP habitat** : plateforme professionnelle de gestion de projet d'habitat permacole (conception, analyse, construction/fabrication, livraison, maintenance). Pivot de l'écosystème, maître du processus et base documentaire des livrables, à la façon d'une plateforme BIM (10.1).
 - **PermaGuild** : application mobile de terrain, géoréférencée, gestion de guildes.
 - **PermaDesign** : outil de conception, interface web à l'ergonomie simple et ludique (inspiration city-builder / jeu de simulation), permettant de dessiner un aménagement permacole sur une carte.
 
@@ -121,7 +121,7 @@ Deux types distincts au sein de la catégorie Zone :
 
 ### 5.4 Catalogue produit et référentiel de compétences
 
-Deux référentiels distincts, à vocation commerciale et pédagogique, qui **vivent côté ERP** : PermaDesign ne stocke qu'une référence (identifiant) vers l'entrée produit et vers la ou les compétences associées à chaque type d'élément, sur le même principe que la référence externe déjà retenue pour les objets de conception détaillée (section 10.2).
+Deux référentiels distincts, à vocation commerciale et pédagogique, qui **vivent côté ERP** : PermaDesign ne stocke qu'une référence (identifiant) vers l'entrée produit et vers la ou les compétences associées à chaque type d'élément, sur le même principe que la référence externe déjà retenue pour les objets de conception détaillée (section 10.4).
 
 - **Catalogue produit** : usage commercial (vente).
 - **Référentiel de compétences** : double usage — alimente la notation du design (une compétence rare ou complexe peut peser sur l'autonomie ou la faisabilité) et permet de proposer des capsules de formation associées à un type d'élément.
@@ -142,7 +142,7 @@ Schéma de l'entité de base représentant tout élément placé dans un scénar
 | `zone_permacole_id` | Référence unique vers la zone permacole numérotée qui contient l'élément — voir 6.1 |
 | `zones_fonctionnelles_ids` | Liste de références vers les zones fonctionnelles libres qui contiennent l'élément (peut en contenir plusieurs simultanément) — voir 6.1 |
 | `visible` | Booléen — contrôle utilisateur, indépendant du parent (pas de cascade) |
-| `reference_externe` | Identifiant d'objet ERP, optionnel, vide tant qu'aucun export/liaison n'a eu lieu. Ne pointe jamais directement vers un fichier ou système technique externe (IFC, SketchUp) — voir section 10.2 |
+| `reference_externe` | Identifiant d'objet ERP, optionnel, vide tant qu'aucune livraison/liaison n'a eu lieu. Ne pointe jamais directement vers un fichier ou système technique externe (IFC, SketchUp) — voir section 10.4 |
 | `reference_produit` | Optionnel — identifiant vers le catalogue produit côté ERP (voir 5.4) |
 | `references_competences` | Optionnel — liste d'identifiants vers le référentiel de compétences côté ERP (voir 5.4) |
 | `historique_rendement` | Optionnel, actif si le `type_catalogue` est marqué cultivable — liste de snapshots d'estimation de rendement, voir 6.4 |
@@ -197,7 +197,7 @@ Une estimation manuelle est explicitement marquée comme telle dans `methode`, j
   - mare : berges 1V/3H jusqu'à la profondeur ;
   - **baissière** : creusement parabolique, plus un **bourrelet aval** fait de la terre extraite (déblai ≈ remblai) ;
   - **terrassement** : plateforme à `altitude_cible_m`, raccordée par des talus de pente `pente_talus` (H/V, 1,5 par défaut). **Sans cote saisie, la cote est calculée pour équilibrer déblai et remblai.**
-- Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent. Les volumes accompagnent l'élément (sortie API, export ERP).
+- Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent. Les volumes accompagnent l'élément (sortie API, livraison à l'ERP).
 
 ## 7. Flux entre éléments
 
@@ -238,30 +238,62 @@ Le flux est toujours dirigé, de la source vers la destination.
 - **Terrain** : porte l'ancrage géographique (transformation grille ↔ GPS), la référence de topographie, et les éléments préexistants communs (CMP) partagés par tous les scénarios de ce terrain.
 - **Scénario** : variante de design sur un Terrain donné. Porte son propre ensemble d'éléments conçus (GLD/WRK/ELT/GNR). Référence le Terrain pour hériter des éléments préexistants sans duplication.
 - Pas de mécanisme de branches/fusion façon contrôle de version entre scénarios (architecture volontairement plus simple).
-- **Pas de statut explicite de scénario** côté PermaDesign (pas de brouillon/soumis/retenu/archivé). La promotion et le suivi du cycle de vie se font entièrement côté ERP, après export.
+- **Pas de statut explicite de scénario** côté PermaDesign (pas de brouillon/soumis/retenu/archivé). La promotion et le suivi du cycle de vie se font entièrement côté ERP, après livraison (10.3) ; PermaDesign peut afficher l'étape d'une livraison sans l'interpréter.
 - Capture terrain disponible librement sur tout scénario, cohérent avec l'absence de statut.
 
-## 10. Sauvegarde, versionnement et export
+## 10. Versions, livraisons et intégration ERP
 
-### 10.1 Support de travail
+### 10.1 Rôles dans l'écosystème
+
+- **PermaDesign** fait des **scénarios** et des **versions** (conception). Il **livre** des versions à l'ERP et **obtient de l'ERP des informations complémentaires** sur les éléments livrés. C'est tout : il ne pilote aucun processus aval.
+- **ERP** : **pivot de l'écosystème**, à la façon d'une plateforme BIM (environnement commun de données). Il est **maître du processus** : les étapes peuvent suivre la loi MOP (esquisse, APS, APD, PRO, DCE, EXE, récolement…), un processus BIM ou une méthode permacole, au choix du projet. Il stocke les **livrables** (base documentaire), assure le **suivi des réalisations** par la maîtrise d'œuvre et **fait le lien entre les outils** : il rattache aux éléments livrés un produit, des plans, une maquette IFC ou SketchUp, une implantation réelle…
+- **PermaGuild** : propose le **référentiel de guildes** (consultable depuis PermaDesign, 11) ; les **plantations réelles et les entretiens** se font dans PermaGuild, qui peut aussi faire évoluer le modèle de guilde d'une implantation.
+- **Outils métier** (BIM, SketchUp…, selon les professionnels) : plans des bâtiments, description des travaux. PermaDesign ne les connaît pas ; l'ERP fait le lien.
+
+**Agnosticisme de processus** : PermaDesign peut connaître et afficher l'**étape** à laquelle une version a été livrée (libellé fourni par l'ERP), mais aucune de ses règles n'en dépend. Il n'embarque ni liste d'étapes, ni workflow, ni statut de scénario (9).
+
+### 10.2 Support de travail et versions
 
 - La **base de données** (cohérente avec la stack Django/PostgreSQL/PostGIS déjà en place sur l'ERP et PermaGuild) est le support opérationnel des interactions en direct.
-- Les **versions de scénario** sont les points de sauvegarde délibérés : instantanés **immuables** de l'état complet (JSON, en base, dans la même transaction que le reste), nommés et numérotés, pris à la demande, d'office à la dérivation d'un scénario, et à chaque export ERP. Elles servent au suivi des évolutions d'un projet client et se consultent en lecture seule.
-- *Révision* : le prototype initial versionnait des snapshots JSON dans un dépôt git séparé ; ce mécanisme a été fusionné dans les versions (un seul historique, pas de dépôt à sauvegarder à part, et la base de l'export ERP ne peut plus être déplacée par un point de contrôle intermédiaire).
+- Les **versions de scénario** sont les points de sauvegarde délibérés : instantanés **immuables** de l'état complet de la conception (JSON, en base, dans la même transaction que le reste), nommés et numérotés, pris à la demande, d'office à la dérivation d'un scénario (12.15) et à chaque livraison. Elles servent au suivi des évolutions d'un projet client et se consultent en lecture seule.
+- Les informations complémentaires reçues de l'ERP (10.5) **ne font pas partie de la conception** : elles n'entrent pas dans une version ni dans son empreinte (un rafraîchissement ne crée pas de « changement »).
+- *Révision* : le prototype initial versionnait des snapshots JSON dans un dépôt git séparé ; ce mécanisme a été fusionné dans les versions (un seul historique, pas de dépôt à sauvegarder à part).
 - Pas d'UI de diff visuelle grand public nécessaire au MVP.
 
-### 10.2 Référence externe
+### 10.3 Livraison à l'ERP
 
-- `reference_externe` pointe **uniquement** vers un identifiant d'objet ERP, jamais directement vers un fichier ou système technique externe (IFC, SketchUp). L'ERP est la source de vérité unique pour ces objets, leurs fichiers et leurs révisions.
-- Champ optionnel : vide tant qu'aucun export/liaison n'a eu lieu (un élément peut exister en esquisse avant qu'un objet ERP correspondant existe).
-- **Identité unique d'écosystème** : la référence est typée `type_objet:id` (ex. `guild_implantation:42`). PermaGuild appartient au même écosystème que l'ERP (une guilde implantée *est* l'objet ERP `GuildImplantation`) : la même référence sert à l'export ERP et à la synchronisation des relevés PermaGuild (import idempotent). Les sources hors écosystème (fichiers de relevé, outils tiers) se lient par un couple distinct `source_externe` / `id_source_externe`.
+- **Livrer = publier une version** (existante, ou créée à l'occasion) : elle devient un **livrable** dans l'ERP.
+- **Immuabilité des deux côtés** : l'ERP ne modifie jamais les éléments d'un livrable ; toute évolution de la conception passe par une **nouvelle version livrée** (nouvelle révision ou nouvel indice côté ERP, selon son processus). PermaDesign ne calcule plus de créations / mises à jour / archivages : un élément retiré est simplement absent du livrable suivant, et c'est l'ERP qui compare les livrables si son processus l'exige.
+- **Contenu du livrable** : le modèle de la version (éléments avec leur identité, géométrie, attributs, zones, flux ; éléments préexistants du terrain en contexte), des pièces (rapport, image du plan) et des métadonnées (terrain, scénario, version, auteur, date).
+- **Étape** : au moment de livrer, l'utilisateur choisit l'étape parmi celles que l'ERP propose pour le projet (liste et libellés fournis par l'ERP, opaques pour PermaDesign).
+- **Retour de l'ERP** : identifiant du livrable, étape retenue et, à la première livraison d'un élément, sa référence ERP (10.4). La version garde la trace de ses livraisons (« livrée comme APS, indice B, le … ») ; c'est une information, pas un état de la conception.
+- **Tout scénario peut être livré** (une étape peut présenter plusieurs variantes au client). Le choix du scénario retenu relève du processus de l'ERP ; le « scénario de référence » de PermaDesign n'est qu'un repère de travail (proposé par défaut).
 
-### 10.3 Export vers l'ERP
+### 10.4 Référence externe et identité des éléments
 
-- Action réservée au **scénario de référence** du terrain (un seul par terrain, désigné par le propriétaire du terrain ; par défaut le premier scénario créé), à tout moment, sans verrou de statut. Les variantes partagent les références ERP de leurs éléments (12.15) : les exporter écraserait les objets du scénario de référence.
-- La **dernière version exportée** sert de référence de comparaison (les versions prises entre deux exports ne la déplacent pas) : l'état courant du scénario est comparé à cette version pour produire trois listes — **créations**, **mises à jour**, **archivages**.
-- La suppression d'un élément déjà exporté est **propagée** à l'ERP au prochain export, comme signal d'archivage (pas de perte silencieuse d'information côté ERP).
-- Flux **à sens unique** pour le MVP (PermaDesign → ERP). Un canal retour (ERP → PermaDesign, ex. pour pousser un stade *réalisé* après construction) est explicitement **hors périmètre** pour l'instant, mais reste compatible avec l'extensibilité déjà prévue du mécanisme d'historique de géométrie.
+- Chaque élément livré porte un **identifiant stable** d'une version et d'une livraison à l'autre (comme le GUID d'un objet IFC) : c'est ce qui permet à l'ERP de suivre « la mare » d'un livrable au suivant et d'y rattacher ses enrichissements.
+- `reference_externe` pointe **uniquement** vers un objet ERP — l'**entrée pivot** de l'élément dans l'écosystème —, jamais directement vers un fichier ou un outil externe (IFC, SketchUp) : c'est l'ERP qui porte les liens vers ces ressources.
+- Champ optionnel : vide tant qu'aucune livraison ou liaison n'a eu lieu (un élément peut exister en esquisse avant qu'un objet ERP lui corresponde).
+- **Identité unique d'écosystème** : la référence est typée `type_objet:id` (ex. `guild_implantation:42`). PermaGuild appartient au même écosystème que l'ERP (une guilde implantée *est* l'objet ERP `GuildImplantation`) : la même référence sert à la livraison et à la synchronisation des relevés PermaGuild (import idempotent). Les sources hors écosystème (fichiers de relevé, outils tiers) se lient par un couple distinct `source_externe` / `id_source_externe`.
+
+### 10.5 Informations complémentaires de l'ERP
+
+L'ERP **enrichit** les éléments livrés sans modifier leur conception. Exemples : un modèle de guilde lié à son **implantation réelle** et à ses entretiens (PermaGuild) ; un poulailler lié à un **produit** (5.4) ou à des **plans** ; la zone 0 liée à une **maquette IFC** ou SketchUp et à la description des travaux ; l'**avancement de réalisation** suivi par la maîtrise d'œuvre.
+
+Règle de stockage — **ce que PermaDesign utilise dans ses calculs, il le copie ; ce qu'il ne fait qu'afficher ou consulter, il le demande ou l'ouvre** :
+
+| Besoin | Mode | Ce que PermaDesign garde |
+|---|---|---|
+| Identité de l'élément dans l'ERP | stockage | `reference_externe` (10.4) |
+| Savoir qu'un élément a des ressources liées (pastille sur le plan, fiche Élément, rapport) | **résumé en cache**, rafraîchi par webservice | par ressource : nature (implantation, produit, plans, maquette, travaux…), libellé, application, lien d'ouverture, état ou étape éventuels, date de synchronisation |
+| Détail d'une ressource (révision des plans, nomenclature, prix, historique d'entretien) | **webservice à la demande** (ouverture de la fiche) | rien |
+| Visualiser la ressource | **lien profond fourni par l'ERP** (« Ouvrir dans PermaGuild », « Ouvrir la maquette ») | rien — jamais de copie de fichier IFC ou de plan |
+| Données qui changent la conception ou ses indicateurs (implantation réelle, emprise et hauteur issues d'une maquette, coût d'un produit) | **copie importée**, horodatée, avec sa provenance | un relevé (6.2, 6.4), sur le modèle de l'import PermaGuild |
+
+- **L'ERP résout les liens** : PermaDesign demande « quelles ressources sont liées à telle référence ? » et reçoit des couples application + lien. Il n'a pas à connaître chaque outil ; on peut en ajouter un sans toucher à PermaDesign.
+- **La réalité n'écrase jamais le dessin** : une implantation réelle qui diffère, ou un modèle de guilde changé dans PermaGuild, arrive comme relevé ou information ; un **signalement de divergence** (12.6) est levé et le concepteur décide de reprendre ou non l'écart dans son scénario (puis dans une nouvelle version). Les livrables déjà publiés restent inchangés.
+- **Mode dégradé** : ERP injoignable → la fiche affiche le résumé en cache avec sa date ; la consultation détaillée et l'ouverture des outils sont indisponibles, la conception continue.
+- **Canal retour** : l'ERP → PermaDesign est un canal d'**information** (enrichissements, étapes, réalisation), jamais une écriture directe dans un scénario.
 
 ## 11. Contrat d'intégration — API d'évaluation
 
@@ -379,9 +411,9 @@ Seul le point GPS bloque la création. L'échelle (mètres par cellule de grille
 
 - Un nouveau scénario peut être créé vide (héritant uniquement des éléments préexistants CMP du Terrain, section 9), ou par **duplication ponctuelle** d'un scénario existant, qui en copie l'état courant comme point de départ indépendant. Pas de lien vivant ensuite entre l'original et la copie, cohérent avec l'absence de branches/fusion.
 - La duplication ne copie **pas** l'historique : chaque élément dupliqué repart avec un unique stade esquisse correspondant à son état courant au moment de la copie, sans reprendre les stades vérifié terrain antérieurs ni l'historique de rendement (6.4) — un scénario dupliqué est une nouvelle variante hypothétique, pas la continuation d'un relevé terrain réel.
-- La duplication **conserve** `reference_externe` : la variante reste liée aux mêmes objets réels (ex. guildes implantées) et reçoit leurs relevés PermaGuild. Elle n'est pas le scénario de référence, donc jamais exportée vers l'ERP (10.3) — sauf si elle est désignée comme nouvelle référence.
+- La duplication **conserve** `reference_externe` : la variante reste liée aux mêmes objets réels (ex. guildes implantées) et reçoit leurs relevés PermaGuild. Elle peut être livrée comme toute version (10.3) ; le choix du scénario retenu appartient au processus de l'ERP.
 - La notation permacole persistée (11) n'est pas copiée : un scénario dupliqué démarre sans historique d'évaluation, à réévaluer.
-- La bascule entre scénarios d'un même terrain se fait par un **sélecteur direct dans le canvas** (barre ou en-tête persistant), sans quitter la vue de dessin. Ce même en-tête porte vraisemblablement aussi la bascule esquisse/terrain (12.5) et les actions dupliquer/nouveau scénario/exporter vers l'ERP (10.3).
+- La bascule entre scénarios d'un même terrain se fait par un **sélecteur direct dans le canvas** (barre ou en-tête persistant), sans quitter la vue de dessin. Ce même en-tête porte vraisemblablement aussi la bascule esquisse/terrain (12.5) et les actions dupliquer/nouveau scénario/livrer à l'ERP (10.3).
 
 ### 12.16 Tableau de bord — indicateurs légers
 
@@ -444,7 +476,9 @@ Hors périmètre pour le MVP : chaque scénario se consulte individuellement, pa
 - Modalités d'appel au référentiel de guildes (ponctuel au placement vs réévaluation continue).
 - Choix entre PermaGuild existant et quatrième application dédiée pour la capture terrain.
 - Extension éventuelle du mécanisme de détection de divergence à la validité des associations de guildes après déplacement.
-- Canal retour ERP → PermaDesign (différé, explicitement hors MVP).
+- Contrat d'API de livraison (10.3) : format du paquet livrable, pièces jointes, liste des étapes proposées par l'ERP pour un projet, accusé de réception.
+- API des ressources liées (10.5) : résolution des liens par l'ERP, natures de ressources, fréquence de rafraîchissement du cache (à l'ouverture, périodique, ou notification de l'ERP).
+- Identité stable d'un élément à travers une dérivation de scénario (10.4) : nouvelle identité pour la copie, ou rattachement à l'élément d'origine (`origine_id`).
 - Stockage des points de contrôle de courbe (mode ligne courbe) : polyligne échantillonnée seule, ou conservation aussi des points de contrôle d'origine.
 - Opportunité de mettre en cache climat et pédologie au niveau du Terrain plutôt que de les redéduire à chaque appel de rendement (voir 11.4).
 - Vue de comparaison entre scénarios (12.18), différée au-delà du MVP.
