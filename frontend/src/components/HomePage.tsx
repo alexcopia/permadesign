@@ -1,19 +1,16 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import type { Scenario, Terrain } from '../api/client'
-import {
-  useCreerScenario,
-  useDefinirScenarioReference,
-  useMe,
-  useScenarios,
-  useTerrains,
-} from '../api/hooks'
-import { useUIStore } from '../state/uiStore'
-import { MenuApplications } from './MenuApplications'
-import { MenuProfil } from './MenuProfil'
+import { useCreerScenario, useDefinirScenarioReference, useMe, useScenarios, useTerrains } from '../api/hooks'
+import { BarreApplication, RechercheBarre } from '../cadre/BarreApplication'
+import { CadreApplication } from '../cadre/CadreApplication'
+import { trait, useEntreesMenuTerrains, VUES_ACCUEIL, type VueAccueil } from './menuTerrains'
 import { PartageModal } from './PartageModal'
+import { PaysageTerrain } from './PaysageTerrain'
 import { TerrainCreateModal } from './TerrainCreateModal'
+
+const CLE_MENU = 'permacopia.menuDeplie'
 
 function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: boolean }) {
   const { data: scenarios } = useScenarios(terrain.id)
@@ -23,74 +20,96 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
   const [partage, setPartage] = useState<Scenario | null>(null)
 
   return (
-    <article className="terrain-card">
-      <h3>{terrain.nom}</h3>
-      <p className="coords">
-        {terrain.ancrage_lat.toFixed(4)}, {terrain.ancrage_lon.toFixed(4)} · cellule{' '}
-        {terrain.taille_cellule_m} m
-        {monTerrain && (
+    <article className="terrain-card carte-domaine">
+      <Link to={`/terrains/${terrain.id}`} className="carte-domaine-bandeau" title="Voir la fiche du terrain">
+        <PaysageTerrain id={terrain.id} />
+        <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
+      </Link>
+      <div className="carte-domaine-corps">
+        <div className="carte-domaine-tete">
+          <div>
+            <h3>
+              <Link to={`/terrains/${terrain.id}`} title="Voir la fiche du terrain">
+                {terrain.nom}
+              </Link>
+            </h3>
+            <p className="coords">
+              {terrain.ancrage_lat.toFixed(4)}, {terrain.ancrage_lon.toFixed(4)} · cellule{' '}
+              {terrain.taille_cellule_m} m
+            </p>
+          </div>
           <Link
-            to={`/terrains/${terrain.id}/limites`}
-            className="lien-partager"
-            title="Ajuster le contour de la parcelle sur le relief réel (propriétaire)"
+            to={`/terrains/${terrain.id}`}
+            className="bouton-lien primaire"
+            title="Délimitation, informations, climat et scénarios du terrain"
           >
-            Limites du terrain
+            Voir le terrain
           </Link>
-        )}
-      </p>
-      <ul className="scenario-list">
-        {(scenarios ?? []).map((scenario) => (
-          <li key={scenario.id}>
-            <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
-            {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
-            {scenario.est_reference && (
-              <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
-                référence
+        </div>
+        <ul className="scenario-list">
+          {(scenarios ?? []).map((scenario) => (
+            <li key={scenario.id}>
+              <span
+                className={`scenario-puce${scenario.est_reference ? ' reference' : ''}`}
+                aria-hidden="true"
+                title={scenario.est_reference ? 'Scénario de référence' : undefined}
+              >
+                {scenario.est_reference ? '★' : '•'}
               </span>
-            )}
-            {monTerrain && !scenario.est_reference && (
-              <button
-                type="button"
-                className="lien-partager"
-                onClick={() => definirReference.mutate(scenario.id)}
-                title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
-              >
-                Définir comme référence
-              </button>
-            )}
-            {monTerrain && (
-              <button
-                type="button"
-                className="lien-partager"
-                onClick={() => setPartage(scenario)}
-                title="Partager ce scénario"
-              >
-                Partager
-              </button>
-            )}
-          </li>
-        ))}
-        {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
-      </ul>
-      {monTerrain && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (nomScenario.trim()) {
-              creerScenario.mutate(nomScenario.trim(), { onSuccess: () => setNomScenario('') })
-            }
-          }}
-        >
-          <input
-            value={nomScenario}
-            onChange={(e) => setNomScenario(e.target.value)}
-            placeholder="Nom du nouveau scénario"
-          />
-          <button type="submit" disabled={!nomScenario.trim() || creerScenario.isPending}>
-            Créer un scénario
-          </button>
-        </form>
-      )}
+              <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
+              {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
+              {scenario.est_reference && (
+                <span className="badge-reference" title="Scénario de référence : le seul exporté vers l’ERP">
+                  référence
+                </span>
+              )}
+              <span className="flexible" />
+              {monTerrain && !scenario.est_reference && (
+                <button
+                  type="button"
+                  className="lien-partager"
+                  onClick={() => definirReference.mutate(scenario.id)}
+                  title="En faire le scénario de référence du terrain (le seul exporté vers l’ERP)"
+                >
+                  ☆ Référence
+                </button>
+              )}
+              {monTerrain && (
+                <button
+                  type="button"
+                  className="lien-partager"
+                  onClick={() => setPartage(scenario)}
+                  title="Partager ce scénario"
+                >
+                  Partager
+                </button>
+              )}
+            </li>
+          ))}
+          {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
+        </ul>
+        {monTerrain && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (nomScenario.trim()) {
+                creerScenario.mutate(nomScenario.trim(), {
+                  onSuccess: () => setNomScenario(''),
+                })
+              }
+            }}
+          >
+            <input
+              value={nomScenario}
+              onChange={(e) => setNomScenario(e.target.value)}
+              placeholder="Nom du nouveau scénario"
+            />
+            <button type="submit" disabled={!nomScenario.trim() || creerScenario.isPending}>
+              Créer un scénario
+            </button>
+          </form>
+        )}
+      </div>
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
     </article>
   )
@@ -100,75 +119,105 @@ export function HomePage() {
   const { data: me } = useMe()
   const { data: terrains, isLoading } = useTerrains()
   const [modalOuverte, setModalOuverte] = useState(false)
-  const basculerPanneaux = useUIStore((s) => s.basculerPanneaux)
+  const [params] = useSearchParams()
+  const vueUrl = params.get('vue') as VueAccueil | null
+  const vue: VueAccueil = vueUrl && VUES_ACCUEIL.includes(vueUrl) ? vueUrl : 'tous'
+  const menu = useEntreesMenuTerrains(vue)
+  const [recherche, setRecherche] = useState('')
+  const [menuDeplie, setMenuDeplie] = useState(() => localStorage.getItem(CLE_MENU) !== '0')
 
+  const basculerMenu = () =>
+    setMenuDeplie((d) => {
+      localStorage.setItem(CLE_MENU, d ? '0' : '1')
+      return !d
+    })
+
+  const filtre = recherche.trim().toLowerCase()
+  const correspond = (t: Terrain) => !filtre || t.nom.toLowerCase().includes(filtre)
   const mesTerrains = (terrains ?? []).filter((t) => t.owner_id === me?.id)
   const autresTerrains = (terrains ?? []).filter((t) => t.owner_id !== me?.id)
+  const prenom = (me?.nom ?? '').trim().split(/\s+/)[0]
 
   return (
-    <>
-      {/* Même bandeau que la page scénario, réduit aux commandes globales :
-          accueil, hamburger, lanceur d'applications, profil. */}
-      <header className="scenario-header">
+    <CadreApplication
+      application="permadesign"
+      menuDeplie={menuDeplie}
+      barre={
+        <BarreApplication
+          application="permadesign"
+          onMenu={basculerMenu}
+          titreMenu={menuDeplie ? 'Réduire le menu' : 'Déplier le menu'}
+          filAriane={[{ libelle: 'Mes terrains' }]}
+          centre={
+            <RechercheBarre valeur={recherche} onChange={setRecherche} placeholder="Rechercher un terrain" />
+          }
+        />
+      }
+      actionPrincipale={
         <button
           type="button"
-          className="btn-icone"
-          onClick={basculerPanneaux}
-          title="Menu"
+          className="menu-lateral-action"
+          onClick={() => setModalOuverte(true)}
+          title="Nouveau terrain"
         >
-          ☰
+          <span className="menu-lateral-icone">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" {...trait} strokeWidth={2.4} />
+            </svg>
+          </span>
+          <span className="menu-lateral-libelle">Nouveau terrain</span>
         </button>
-        <Link to="/" className="btn-icone btn-accueil" title="Accueil" aria-label="Accueil">
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-            <path
-              d="M3 9.5 10 3.5l7 6M5 8.5V16h10V8.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </Link>
-        <strong className="app-titre">PermaDesign</strong>
-        <span className="flexible" />
-        <MenuApplications />
-        <MenuProfil />
-      </header>
-
+      }
+      menu={menu}
+    >
       <div className="home">
+        <header className="accueil-entete">
+          <div>
+            <h1>{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</h1>
+            <p className="hint">Choisissez un terrain pour concevoir ou faire évoluer ses scénarios.</p>
+          </div>
+          <div className="accueil-chiffres">
+            <span>
+              <strong>{mesTerrains.length}</strong> terrain
+              {mesTerrains.length > 1 ? 's' : ''}
+            </span>
+            <span>
+              <strong>{autresTerrains.length}</strong> partagé
+              {autresTerrains.length > 1 ? 's' : ''}
+            </span>
+          </div>
+        </header>
+
         {isLoading && <p className="page-message">Chargement…</p>}
 
-        <section className="home-section">
-          <div className="home-section-tete">
+        {vue !== 'partages' && (
+          <section className="home-section">
+            {/* Création d'un terrain : action principale du menu latéral. */}
             <h2>Mes terrains</h2>
-            <button type="button" onClick={() => setModalOuverte(true)}>
-              Nouveau terrain
-            </button>
-          </div>
-          {!isLoading && mesTerrains.length === 0 && (
-            <p className="placeholder">Aucun terrain pour l’instant — créez-en un.</p>
-          )}
-        <div className="terrain-grid">
-          {mesTerrains.map((terrain) => (
-            <TerrainCard key={terrain.id} terrain={terrain} monTerrain />
-          ))}
-        </div>
-      </section>
+            {!isLoading && mesTerrains.length === 0 && (
+              <p className="placeholder">Aucun terrain pour l’instant — créez-en un.</p>
+            )}
+            <div className="terrain-grid">
+              {mesTerrains.filter(correspond).map((terrain) => (
+                <TerrainCard key={terrain.id} terrain={terrain} monTerrain />
+              ))}
+            </div>
+          </section>
+        )}
 
-      {autresTerrains.length > 0 && (
-        <section className="home-section">
-          <h2>Partagés avec moi &amp; publics</h2>
-          <div className="terrain-grid">
-            {autresTerrains.map((terrain) => (
-              <TerrainCard key={terrain.id} terrain={terrain} monTerrain={false} />
-            ))}
-          </div>
-        </section>
-      )}
+        {vue !== 'mes' && autresTerrains.length > 0 && (
+          <section className="home-section">
+            <h2>Partagés avec moi &amp; publics</h2>
+            <div className="terrain-grid">
+              {autresTerrains.filter(correspond).map((terrain) => (
+                <TerrainCard key={terrain.id} terrain={terrain} monTerrain={false} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {modalOuverte && <TerrainCreateModal onClose={() => setModalOuverte(false)} />}
       </div>
-    </>
+    </CadreApplication>
   )
 }

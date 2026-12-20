@@ -6,6 +6,7 @@ import { getToken } from './api/token'
 import { HomePage } from './components/HomePage'
 import { LoginPage } from './components/LoginPage'
 import { ScenarioPage } from './components/ScenarioPage'
+import { TerrainPage } from './components/TerrainPage'
 import { useUIStore } from './state/uiStore'
 
 // Vue 3D des limites du terrain, chargée à la demande (Three.js).
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/terrains/:terrainId" element={<TerrainPage />} />
       <Route path="/scenarios/:scenarioId" element={<ScenarioPage />} />
       <Route
         path="/terrains/:terrainId/limites"

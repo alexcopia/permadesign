@@ -44,6 +44,7 @@ export type ExportErp = components['schemas']['ExportErpOut']
 export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
+export type Climat = components['schemas']['ClimatOut']
 export type LimitesUpdate = components['schemas']['LimitesUpdate']
 export type JetonIntegration = components['schemas']['JetonIntegrationOut']
 export type JetonIntegrationCree = components['schemas']['JetonIntegrationCree']
@@ -199,6 +200,7 @@ export const api = {
   listerTerrains: () => request<Terrain[]>('/terrains'),
   creerTerrain: (data: TerrainCreate) => request<Terrain>('/terrains', post(data)),
   obtenirTerrain: (terrainId: number) => request<Terrain>(`/terrains/${terrainId}`),
+  obtenirClimat: (terrainId: number) => request<Climat>(`/terrains/${terrainId}/climat`),
   obtenirRelief,
   obtenirModeleTerrain,
   modifierLimites: (terrainId: number, data: LimitesUpdate) =>

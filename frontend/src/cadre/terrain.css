@@ -1,0 +1,384 @@
+/* ==========================================================================
+   Fiche d'un terrain : délimitation, situation, informations, climat, scénarios.
+   ========================================================================== */
+
+.fiche-terrain {
+  max-width: 1180px;
+  padding: 1.6rem 2rem 3rem;
+}
+
+/* --- En-tête illustré -------------------------------------------------------- */
+.fiche-terrain-entete {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 148px;
+  padding: 1.1rem 1.4rem;
+  overflow: hidden;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  box-shadow:
+    var(--pc-ombre-1),
+    0 3px 0 rgba(169, 130, 79, 0.18);
+}
+
+.fiche-terrain-entete .paysage-terrain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* Voile clair sous le titre pour la lisibilité. */
+.fiche-terrain-entete::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(253, 251, 246, 0.92) 0%,
+    rgba(253, 251, 246, 0.55) 55%,
+    transparent 100%
+  );
+  z-index: 0;
+}
+
+.fiche-terrain-titre,
+.fiche-terrain-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.fiche-terrain-titre .carte-domaine-proprio {
+  position: static;
+  display: inline-block;
+  margin-bottom: 0.35rem;
+}
+
+.fiche-terrain-titre h1 {
+  margin: 0;
+  font-family: var(--pc-police-titre);
+  font-size: 1.8rem;
+  color: var(--pc-terre-900);
+}
+
+.fiche-terrain-titre p {
+  margin: 0.2rem 0 0;
+  color: var(--pc-terre-700);
+}
+
+.fiche-terrain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.fiche-terrain-actions .bouton-lien:not(.primaire) {
+  background: var(--pc-papier-clair);
+  color: var(--pc-terre-900);
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+}
+
+/* --- Grille des encarts ------------------------------------------------------- */
+.fiche-terrain-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.85fr);
+  grid-template-areas:
+    'plan situation climat'
+    'infos infos infos';
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+
+.fiche-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-papier-clair);
+  box-shadow: var(--pc-ombre-1);
+}
+
+.fiche-carte h2,
+.fiche-terrain-scenarios h2 {
+  margin: 0;
+  font-family: var(--pc-police-titre);
+  font-size: var(--pc-taille-l);
+  color: var(--pc-terre-900);
+}
+
+.fiche-carte.plan {
+  grid-area: plan;
+}
+.fiche-carte.situation {
+  grid-area: situation;
+}
+.fiche-carte.infos {
+  grid-area: infos;
+}
+.fiche-carte.climat {
+  grid-area: climat;
+}
+
+@media (max-width: 1100px) {
+  .fiche-terrain-grille {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'plan situation'
+      'climat climat'
+      'infos infos';
+  }
+}
+
+/* Plan de la parcelle (papier quadrillé). */
+.plan-parcelle {
+  display: block;
+  width: 100%;
+  height: 300px;
+  border: 1px solid var(--pc-ligne);
+  border-radius: var(--pc-rayon-m);
+  background: #fbf6ea;
+}
+
+.plan-cote {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--pc-terre-700);
+  paint-order: stroke;
+  stroke: #fbf6ea;
+  stroke-width: 3px;
+}
+
+.plan-nord {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--pc-terre-900);
+}
+
+/* Situation sur photo aérienne, avec médaillon de localisation. */
+.carte-situation-cadre {
+  position: relative;
+}
+
+.carte-situation-medaillon {
+  position: absolute;
+  right: 10px;
+  bottom: 26px;
+  width: 112px;
+  height: 112px;
+  border: 2px solid var(--pc-papier-clair);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-2);
+  z-index: 500;
+  cursor: default;
+}
+
+.carte-situation {
+  height: 300px;
+  border: 1px solid var(--pc-ligne);
+  border-radius: var(--pc-rayon-m);
+  z-index: 0;
+}
+
+/* Informations brutes. */
+.fiche-infos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.55rem 0.9rem;
+  margin: 0;
+}
+
+.fiche-info dt {
+  font-size: var(--pc-taille-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pc-terre-500);
+}
+
+.fiche-info dd {
+  margin: 0.05rem 0 0;
+  font-weight: 700;
+  color: var(--pc-terre-900);
+}
+
+.fiche-info-detail {
+  display: block;
+  font-size: var(--pc-taille-xs);
+  font-weight: 400;
+  color: var(--pc-terre-500);
+}
+
+/* Climat. */
+.climat-zone {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--pc-rayon-m);
+  background: linear-gradient(90deg, var(--pc-ciel-100) 0%, var(--pc-vert-50) 100%);
+}
+
+.climat-pastille {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--pc-ciel-500);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+}
+
+.fiche-infos.compact {
+  grid-template-columns: 1fr 1fr;
+}
+
+.climat-source {
+  margin: 0;
+  font-size: var(--pc-taille-xs);
+}
+
+/* --- Scénarios ------------------------------------------------------------------ */
+.fiche-terrain-scenarios {
+  margin: 1.6rem 0 1.2rem;
+}
+
+.tuiles-scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0.9rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tuile-scenario {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-papier-clair);
+  box-shadow:
+    var(--pc-ombre-1),
+    0 3px 0 rgba(169, 130, 79, 0.18);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.tuile-scenario:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    var(--pc-ombre-2),
+    0 5px 0 rgba(169, 130, 79, 0.2);
+}
+
+.tuile-scenario.reference {
+  border-color: var(--pc-ocre-500);
+}
+
+.tuile-scenario-corps {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.85rem 0.9rem 0.6rem;
+  color: var(--pc-terre-900);
+  text-decoration: none;
+}
+
+.tuile-scenario-embleme {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--pc-rayon-m);
+  background: var(--pc-matiere-bois);
+  border: 1px solid var(--pc-bois-300);
+  color: var(--pc-vert-700);
+  font-family: var(--pc-police-titre);
+  font-size: 1.2rem;
+  font-weight: 800;
+  box-shadow: var(--pc-relief);
+}
+
+.tuile-scenario.reference .tuile-scenario-embleme {
+  background: linear-gradient(180deg, #fbe9c6 0%, #f0cf93 100%);
+  border-color: var(--pc-ocre-500);
+  color: var(--pc-bois-700);
+}
+
+.tuile-scenario-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.tuile-scenario-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.tuile-scenario-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding: 0.55rem 0.9rem 0.75rem;
+  border-top: 1px solid var(--pc-ligne);
+  background: #fffdf8;
+}
+
+.tuile-scenario-actions .bouton-lien {
+  height: 30px;
+}
+
+.tuile-scenario-actions button {
+  font-size: var(--pc-taille-s);
+  white-space: nowrap;
+}
+
+.tuile-scenario.nouveau {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tuile-scenario.nouveau form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.85rem 0.9rem;
+}
+
+.tuile-scenario.nouveau input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Bandeau et titre des cartes de l'accueil : liens vers la fiche. */
+.carte-domaine-bandeau {
+  display: block;
+}
+
+.carte-domaine h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.carte-domaine h3 a:hover {
+  text-decoration: underline;
+}

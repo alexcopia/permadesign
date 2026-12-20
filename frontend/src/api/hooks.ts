@@ -152,6 +152,16 @@ export function useTerrain(terrainId: number) {
   })
 }
 
+// Zone climatique du terrain (dépend de l'ancrage et du relief → sous la clé du terrain).
+export function useClimat(terrainId: number) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'climat'],
+    queryFn: () => api.obtenirClimat(terrainId),
+    enabled: terrainId > 0,
+    staleTime: Infinity,
+  })
+}
+
 // Relief réel (MNT) du terrain ; null tant qu'il n'est pas importé.
 export function useRelief(terrainId: number) {
   return useQuery({
@@ -187,7 +197,8 @@ export function useImporterRelief(terrainId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api.importerRelief(terrainId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['terrains', terrainId, 'relief'] }),
+    // Relief et climat (affiné par l'altitude) du terrain.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['terrains', terrainId] }),
   })
 }
 

@@ -605,6 +605,54 @@
         }
       }
     },
+    "/terrains/{terrain_id}/climat": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Climat Terrain",
+        "description": "Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne\ndu relief importé s'il existe.",
+        "operationId": "climat_terrain_terrains__terrain_id__climat_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/scenarios": {
       "post": {
         "tags": [
@@ -3934,6 +3982,62 @@
           "ordre"
         ],
         "title": "CategorieMenuOut"
+      },
+      "ClimatOut": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "code_koppen": {
+            "type": "string",
+            "title": "Code Koppen"
+          },
+          "rusticite_usda": {
+            "type": "string",
+            "title": "Rusticite Usda"
+          },
+          "temperature_moyenne_c": {
+            "type": "number",
+            "title": "Temperature Moyenne C"
+          },
+          "precipitations_mm": {
+            "type": "number",
+            "title": "Precipitations Mm"
+          },
+          "jours_de_gel": {
+            "type": "integer",
+            "title": "Jours De Gel"
+          },
+          "altitude_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude M"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "code_koppen",
+          "rusticite_usda",
+          "temperature_moyenne_c",
+          "precipitations_mm",
+          "jours_de_gel",
+          "altitude_m",
+          "source"
+        ],
+        "title": "ClimatOut",
+        "description": "Zone climatique d'un terrain (valeurs indicatives, normales annuelles)."
       },
       "DupliquerRequest": {
         "properties": {

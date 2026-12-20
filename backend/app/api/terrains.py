@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..dependencies import get_altimetrie_port, get_current_user
+from ..dependencies import get_altimetrie_port, get_climat_port, get_current_user
 from ..models import Terrain, User
 from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
+from ..ports.climat import ClimatPort
+from ..schemas.climat import ClimatOut
 from ..schemas.terrain import LimitesUpdate, MntOut, TerrainCreate, TerrainOut, TerrainUpdate
 from ..services import mnt as service_mnt
 from ..services import permissions
@@ -158,3 +160,17 @@ def supprimer_mnt(
     terrain = _terrain_editable(session, terrain_id, user)
     terrain.mnt = None
     session.flush()
+
+
+@router.get("/{terrain_id}/climat", response_model=ClimatOut)
+async def climat_terrain(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    climat: ClimatPort = Depends(get_climat_port),
+):
+    """Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne
+    du relief importé s'il existe."""
+    terrain = _terrain_visible(session, terrain_id, user)
+    altitude = None if terrain.mnt is None else (terrain.mnt.alt_min + terrain.mnt.alt_max) / 2
+    return await climat.caracteriser(terrain.ancrage_lat, terrain.ancrage_lon, altitude)

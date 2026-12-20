@@ -1,0 +1,621 @@
+/* ==========================================================================
+   Écran scénario façon jeu de construction : barre de ressources en haut de
+   la carte, barre de construction (catalogue) en bas, fiche de l'élément
+   sélectionné à droite, HUD de la carte. Habillage seulement : la logique
+   des canvas (2D Pixi / 3D Three) est inchangée.
+   ========================================================================== */
+
+/* --- Disposition --------------------------------------------------------------- */
+.scenario-body {
+  background: var(--pc-papier);
+}
+
+.scene-centrale {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.scene-centrale > .canvas-wrapper {
+  flex: 1;
+  min-height: 0;
+}
+
+/* --- Barre de ressources -------------------------------------------------------- */
+.barre-ressources {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  padding: 0.35rem 0.6rem;
+  background: var(--pc-matiere-bois);
+  border-bottom: 1px solid var(--pc-bois-300);
+  box-shadow:
+    var(--pc-relief),
+    0 2px 4px rgba(47, 42, 34, 0.1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.compteur-ressource {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 30px;
+  padding: 0 0.7rem 0 0.2rem;
+  border-radius: var(--pc-rayon-rond);
+  border: 1px solid var(--pc-bois-300);
+  background: linear-gradient(180deg, #fffaf0 0%, #f3e6cb 100%);
+  box-shadow:
+    var(--pc-relief),
+    0 1px 1px rgba(111, 82, 50, 0.18);
+  font-size: var(--pc-taille-s);
+  font-weight: 700;
+  color: var(--pc-terre-700);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.compteur-ressource:hover:not(:disabled) {
+  border-color: var(--pc-bois-500);
+}
+
+.compteur-ressource.alerte {
+  border-color: #8fb0cf;
+  background: linear-gradient(180deg, #f6faff 0%, #dfe9f3 100%);
+  color: var(--pc-ciel-500);
+}
+
+.compteur-pastille {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+.valeur-deblai {
+  color: #a0503a;
+  margin-right: 0.3rem;
+}
+
+.valeur-remblai {
+  color: #3e6c99;
+  margin-right: 0.2rem;
+}
+
+.valeur-unite {
+  font-weight: 500;
+  color: var(--pc-terre-500);
+}
+
+/* Infobulle en carte (compteurs). */
+.infobulle-carte {
+  display: none;
+  position: fixed;
+  z-index: 60;
+  margin-top: 40px;
+  min-width: 190px;
+  max-width: 260px;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--pc-papier-clair);
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-3);
+  color: var(--pc-terre-900);
+  font-size: var(--pc-taille-s);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.infobulle-carte strong {
+  font-family: var(--pc-police-titre);
+  font-size: var(--pc-taille-m);
+}
+
+.compteur-ressource:hover .infobulle-carte,
+.compteur-ressource:focus-visible .infobulle-carte {
+  display: flex;
+}
+
+/* --- Barre de construction -------------------------------------------------------- */
+.barre-construction {
+  position: relative;
+  z-index: 15;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--pc-matiere-bois);
+  border-top: 2px solid var(--pc-bois-300);
+  box-shadow:
+    0 -3px 10px rgba(47, 42, 34, 0.12),
+    var(--pc-relief);
+}
+
+.barre-construction-onglets {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.35rem 0.6rem 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.barre-construction-titre {
+  font-family: var(--pc-police-titre);
+  font-weight: 800;
+  font-size: var(--pc-taille-s);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pc-bois-700);
+  margin: 0 0.5rem 0 0.15rem;
+}
+
+.barre-construction-replier {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  color: var(--pc-bois-700);
+}
+
+.onglet-categorie {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--pc-rayon-m) var(--pc-rayon-m) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-bois-700);
+  font-size: var(--pc-taille-s);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.onglet-categorie:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: transparent;
+}
+
+.onglet-categorie.actif {
+  background: #fbf5e8;
+  border-color: var(--pc-bois-300);
+  color: var(--pc-vert-700);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.7) inset;
+  position: relative;
+  top: 1px;
+}
+
+.barre-construction-recherche {
+  width: 180px;
+  min-width: 110px;
+  flex-shrink: 1;
+  height: 30px;
+  margin-bottom: 0.25rem;
+  border-radius: var(--pc-rayon-rond);
+  padding: 0 0.8rem;
+  font-size: var(--pc-taille-s);
+}
+
+.barre-construction-corps {
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+  margin: 0 0.6rem 0.55rem;
+  padding: 0.5rem;
+  background: #fbf5e8;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: 0 var(--pc-rayon-m) var(--pc-rayon-m) var(--pc-rayon-m);
+  box-shadow: inset 0 2px 4px rgba(111, 82, 50, 0.1);
+}
+
+.barre-construction-tuiles {
+  flex: 1;
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  min-width: 0;
+  padding: 0.15rem 0.1rem 0.3rem;
+  scrollbar-width: thin;
+}
+
+.barre-construction-fixes {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.15rem 0 0.3rem 0.6rem;
+  border-left: 1px dashed var(--pc-bois-300);
+}
+
+.tuile-construction-boite {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Tuile de construction : bouton de jeu en relief (socle bois, ombre portée). */
+.tuile-construction {
+  position: relative;
+  width: 86px;
+  height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.1rem;
+  padding: 0.3rem 0.25rem 0.35rem;
+  border: 1px solid var(--pc-bois-300);
+  border-bottom-width: 3px;
+  border-radius: var(--pc-rayon-m);
+  background: linear-gradient(180deg, #fffdf7 0%, #f4ead6 100%);
+  box-shadow:
+    var(--pc-relief),
+    0 2px 3px rgba(111, 82, 50, 0.18);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s,
+    border-color 0.1s;
+}
+
+.tuile-construction:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--pc-vert-500);
+  box-shadow:
+    var(--pc-relief),
+    0 5px 8px rgba(111, 82, 50, 0.22);
+}
+
+.tuile-construction:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+}
+
+.tuile-construction.actif {
+  border-color: var(--pc-ocre-500);
+  background: linear-gradient(180deg, #fff6e8 0%, #f6deba 100%);
+  box-shadow:
+    0 0 0 2px rgba(192, 123, 58, 0.35),
+    var(--pc-relief);
+}
+
+.tuile-construction:disabled {
+  opacity: 0.55;
+  filter: saturate(0.4);
+}
+
+.tuile-construction.libre .vignette-type,
+.tuile-construction.outil-flux svg {
+  opacity: 0.9;
+}
+
+.tuile-libelle {
+  width: 100%;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--pc-terre-700);
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tuile-variantes {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--pc-bois-500);
+  color: #fffdf6;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Sous-choix de primitive : popover fixe, ouvert au-dessus de la tuile. */
+.barre-construction .popover-primitives {
+  position: fixed;
+  z-index: 45;
+  transform: translate(-50%, calc(-100% - 8px));
+  flex-wrap: nowrap;
+  background: var(--pc-papier-clair);
+  border-color: var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.barre-construction .primitive-icone {
+  box-shadow: none;
+}
+
+.barre-construction.repliee .barre-construction-onglets {
+  padding-bottom: 0.35rem;
+}
+
+/* Raison de l'indisponibilité : posée sur les tuiles grisées. */
+.barre-construction-raison {
+  position: absolute;
+  left: 50%;
+  bottom: 2.6rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  border-radius: var(--pc-rayon-rond);
+  background: rgba(47, 58, 42, 0.88);
+  color: var(--pc-barre-texte);
+  font-size: var(--pc-taille-s);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Consigne de pose de l'outil armé : carte au-dessus de la barre. */
+.carte-consigne {
+  position: absolute;
+  left: 12px;
+  bottom: calc(100% + 10px);
+  width: 290px;
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--pc-bois-300);
+  border-top: none;
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-matiere-lin);
+  box-shadow: var(--pc-ombre-3);
+  color: var(--pc-terre-700);
+  font-size: var(--pc-taille-s);
+}
+
+.carte-consigne-tete {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+  color: var(--pc-terre-900);
+}
+
+.carte-consigne p {
+  margin: 0.3rem 0;
+}
+
+/* --- Fiche (panneau latéral) ---------------------------------------------------- */
+.panneau-lateral.fiche-jeu {
+  width: 300px;
+  background: var(--pc-matiere-lin);
+  border-left: 1px solid var(--pc-bois-300);
+  box-shadow: -2px 0 8px rgba(47, 42, 34, 0.08);
+}
+
+.fiche-jeu .onglets {
+  gap: 3px;
+  padding: 0.45rem 0.45rem 0;
+  background: var(--pc-matiere-bois);
+  border-bottom: 1px solid var(--pc-bois-300);
+}
+
+.fiche-jeu .onglets button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: var(--pc-rayon-s) var(--pc-rayon-s) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-bois-700);
+  font-weight: 600;
+  font-size: 0.74rem;
+}
+
+.fiche-jeu .onglets button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.5);
+  border-color: transparent;
+}
+
+.fiche-jeu .onglets button.actif {
+  background: #fbf7ee;
+  border-color: var(--pc-bois-300);
+  border-bottom-color: #fbf7ee;
+  color: var(--pc-vert-700);
+}
+
+.fiche-jeu .onglets .onglet-epingle {
+  margin-left: auto;
+  padding: 0.35rem 0.3rem !important;
+}
+
+.fiche-jeu .pastille {
+  background: var(--pc-ciel-500);
+}
+
+.fiche-jeu .panneau-contenu {
+  padding: 0.9rem 1rem 1rem;
+}
+
+.fiche-jeu .panneau-contenu h2 {
+  font-size: var(--pc-taille-l);
+  color: var(--pc-terre-900);
+}
+
+.fiche-jeu .panneau-contenu h3 {
+  font-family: var(--pc-police-titre);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--pc-taille-xs);
+  color: var(--pc-bois-700);
+  border-bottom: 1px solid var(--pc-ligne);
+  padding-bottom: 0.25rem;
+}
+
+/* Portrait de l'élément (fiche d'unité). */
+.fiche-portrait {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: -0.2rem -0.2rem 0.8rem;
+  padding: 0.6rem;
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-l);
+  background: var(--pc-matiere-bois);
+  box-shadow: var(--pc-relief), var(--pc-ombre-1);
+}
+
+.fiche-portrait .vignette-type {
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: var(--pc-rayon-m);
+  background: radial-gradient(circle at 50% 40%, #fdfbf3 0%, #e9dcc0 100%);
+  border: 1px solid var(--pc-bois-300);
+  box-shadow: inset 0 1px 3px rgba(111, 82, 50, 0.25);
+  box-sizing: content-box;
+}
+
+.fiche-identite {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fiche-type {
+  font-size: var(--pc-taille-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--pc-bois-700);
+}
+
+.fiche-nom {
+  font-family: var(--pc-police-titre);
+  font-size: var(--pc-taille-l);
+  line-height: 1.15;
+  color: var(--pc-terre-900);
+  overflow-wrap: anywhere;
+}
+
+.fiche-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: var(--pc-taille-xs);
+  color: var(--pc-terre-500);
+}
+
+.fiche-badges > span {
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--pc-rayon-rond);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--pc-ligne);
+}
+
+.fiche-badges .badge-erp {
+  background: var(--pc-vert-100);
+  border-color: var(--pc-vert-300);
+  color: var(--pc-vert-900);
+  font-weight: 700;
+}
+
+.fiche-vide .hint {
+  margin-top: 1rem;
+}
+
+/* --- HUD de la carte --------------------------------------------------------------- */
+.canvas-hud-btn {
+  height: 30px;
+  padding: 0 0.7rem;
+  font-weight: 600;
+  color: var(--pc-terre-700);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.97) 0%, rgba(242, 231, 208, 0.97) 100%);
+  border: 1px solid var(--pc-bois-300);
+  border-bottom-width: 2px;
+  border-radius: var(--pc-rayon-m);
+  box-shadow:
+    var(--pc-relief),
+    0 2px 5px rgba(47, 42, 34, 0.18);
+}
+
+.canvas-hud-btn:hover:not(:disabled) {
+  border-color: var(--pc-vert-500);
+}
+
+.canvas-hud-btn[aria-pressed='true'] {
+  background: linear-gradient(180deg, #eef4e8 0%, #d9e7cc 100%);
+  border-color: var(--pc-vert-500);
+  color: var(--pc-vert-900);
+}
+
+.canvas-vue-liste {
+  background: var(--pc-papier-clair);
+  border-color: var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.canvas-bandeau {
+  background: rgba(47, 58, 42, 0.86);
+  border-color: transparent;
+  color: var(--pc-barre-texte);
+  box-shadow: var(--pc-ombre-2);
+}
+
+.canvas-bandeau.interactif button {
+  margin-left: 0.4rem;
+}
+
+/* Cartes d'information posées sur la carte (bilan, légende 3D, survol). */
+.bilan-modele,
+.carte3d-legende {
+  background: rgba(253, 250, 242, 0.95);
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-2);
+}
+
+.survol-carte {
+  background: var(--pc-papier-clair);
+  border-color: var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+  box-shadow: var(--pc-ombre-3);
+}
+
+.survol-carte::before {
+  background: var(--pc-papier-clair);
+  border-color: var(--pc-bois-300);
+}
+
+.survol-titre {
+  font-family: var(--pc-police-titre);
+}
+
+/* Onglets compacts : pictogramme seul, libellé pour l'onglet actif. */
+.fiche-jeu .onglets {
+  flex-wrap: nowrap;
+}
+
+.fiche-jeu .onglets button:not(.actif) > span:not(.pastille) {
+  display: none;
+}
+
+.fiche-jeu .onglets button:not(.actif) {
+  padding: 0.35rem 0.45rem;
+}

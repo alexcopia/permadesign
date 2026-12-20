@@ -172,6 +172,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/{terrain_id}/climat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Climat Terrain
+         * @description Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne
+         *     du relief importé s'il existe.
+         */
+        get: operations["climat_terrain_terrains__terrain_id__climat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}/scenarios": {
         parameters: {
             query?: never;
@@ -1179,6 +1200,28 @@ export interface components {
             libelle: string;
             /** Ordre */
             ordre: number;
+        };
+        /**
+         * ClimatOut
+         * @description Zone climatique d'un terrain (valeurs indicatives, normales annuelles).
+         */
+        ClimatOut: {
+            /** Zone */
+            zone: string;
+            /** Code Koppen */
+            code_koppen: string;
+            /** Rusticite Usda */
+            rusticite_usda: string;
+            /** Temperature Moyenne C */
+            temperature_moyenne_c: number;
+            /** Precipitations Mm */
+            precipitations_mm: number;
+            /** Jours De Gel */
+            jours_de_gel: number;
+            /** Altitude M */
+            altitude_m: number | null;
+            /** Source */
+            source: string;
         };
         /** DupliquerRequest */
         DupliquerRequest: {
@@ -2853,6 +2896,37 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    climat_terrain_terrains__terrain_id__climat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClimatOut"];
                 };
             };
             /** @description Validation Error */
