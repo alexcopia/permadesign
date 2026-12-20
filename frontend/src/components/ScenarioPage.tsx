@@ -176,7 +176,13 @@ export function ScenarioPage() {
                 <ElementPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
               ))}
             {panneau === 'calques' && (
-              <LayersPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
+              <LayersPanel
+                scenario={scenario}
+                catalogue={catalogue}
+                peutEditer={peutEditer}
+                peutMasquer={edition.enDesign}
+                raisonMasquage="Passez en édition (bouton « Éditer ») pour masquer ou afficher"
+              />
             )}
             {panneau === 'signalements' && (
               <SignalementsPanel scenario={scenario} signalements={signalements ?? []} />

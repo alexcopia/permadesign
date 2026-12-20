@@ -48,10 +48,16 @@ export function LayersPanel({
   scenario,
   catalogue,
   peutEditer = true,
+  peutMasquer = peutEditer,
+  raisonMasquage,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   peutEditer?: boolean
+  // Masquer / afficher (visibilité persistée) : il suffit de tenir le stylo,
+  // quels que soient le palier de zoom, le moteur ou la vue géométrique.
+  peutMasquer?: boolean
+  raisonMasquage?: string
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
@@ -117,22 +123,26 @@ export function LayersPanel({
     analysePerspectives(scenario, catalogue)
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
 
+  // Bouton œil désactivé : on dit pourquoi plutôt que d'ignorer le clic.
+  const titreOeil = (action: string) =>
+    peutMasquer ? action : (raisonMasquage ?? 'Masquage impossible en lecture seule')
+
   const basculerEls = (els: ElementScenario[]) => {
-    if (!peutEditer) return
+    if (!peutMasquer) return
     const cible = !els.every((e) => e.visible)
     for (const e of els) {
       if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
     }
   }
   const basculerFlux = (fs: FluxScenario[]) => {
-    if (!peutEditer) return
+    if (!peutMasquer) return
     const cible = !fs.every((f) => f.visible)
     for (const f of fs) {
       if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
     }
   }
   const basculerAnnotations = (as: Annotation[]) => {
-    if (!peutEditer) return
+    if (!peutMasquer) return
     const cible = !as.every((a) => a.visible)
     for (const a of as) {
       if (a.visible !== cible)
@@ -155,9 +165,10 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        title={e.visible ? 'Masquer' : 'Afficher'}
+        disabled={!peutMasquer}
+        title={titreOeil(e.visible ? 'Masquer' : 'Afficher')}
         onClick={() =>
-          peutEditer && modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })
+          peutMasquer && modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })
         }
       >
         {e.visible ? '●' : '○'}
@@ -175,9 +186,10 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        title={f.visible ? 'Masquer' : 'Afficher'}
+        disabled={!peutMasquer}
+        title={titreOeil(f.visible ? 'Masquer' : 'Afficher')}
         onClick={() =>
-          peutEditer && modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })
+          peutMasquer && modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })
         }
       >
         {f.visible ? '●' : '○'}
@@ -193,9 +205,10 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        title={a.visible ? 'Masquer' : 'Afficher'}
+        disabled={!peutMasquer}
+        title={titreOeil(a.visible ? 'Masquer' : 'Afficher')}
         onClick={() =>
-          peutEditer &&
+          peutMasquer &&
           modifierAnnotation.mutate({ annotationId: a.id, data: { visible: !a.visible } })
         }
       >
@@ -286,7 +299,8 @@ export function LayersPanel({
           <button
             type="button"
             className="calque-oeil"
-            title="Afficher / masquer la perspective"
+            disabled={!peutMasquer}
+            title={titreOeil('Afficher / masquer la perspective')}
             onClick={onOeil}
           >
             {oeil}
@@ -340,7 +354,7 @@ export function LayersPanel({
     ...scenario.annotations.map((a) => a.visible),
   ]
   const basculerTout = () => {
-    if (!peutEditer) return
+    if (!peutMasquer) return
     const cible = !etatsVisibles.every(Boolean)
     for (const e of scenario.elements)
       if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
@@ -359,7 +373,8 @@ export function LayersPanel({
           <button
             type="button"
             className="calque-oeil"
-            title="Afficher / masquer toutes les perspectives"
+            disabled={!peutMasquer}
+            title={titreOeil('Afficher / masquer toutes les perspectives')}
             onClick={basculerTout}
           >
             {oeilGroupe(etatsVisibles)}
