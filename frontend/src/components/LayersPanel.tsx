@@ -27,6 +27,7 @@ import {
 } from '../state/historique'
 import { analysePerspectives } from '../state/perspectives'
 import { useUIStore } from '../state/uiStore'
+import { cleAnnotation, cleElement, cleFlux } from '../utils/visibiliteLocale'
 
 // Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
 // calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
@@ -48,16 +49,15 @@ export function LayersPanel({
   scenario,
   catalogue,
   peutEditer = true,
-  peutMasquer = peutEditer,
-  raisonMasquage,
+  masquageEnregistre = peutEditer,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   peutEditer?: boolean
-  // Masquer / afficher (visibilité persistée) : il suffit de tenir le stylo,
-  // quels que soient le palier de zoom, le moteur ou la vue géométrique.
-  peutMasquer?: boolean
-  raisonMasquage?: string
+  // Masquer / afficher est toujours possible. En tenant le stylo, la visibilité
+  // est enregistrée (quels que soient le zoom, le moteur ou la vue) ; sinon
+  // elle reste locale à l'affichage (utils/visibiliteLocale.ts).
+  masquageEnregistre?: boolean
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
@@ -85,6 +85,7 @@ export function LayersPanel({
   const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
   const setAfficherVecteursPente = useUIStore((s) => s.setAfficherVecteursPente)
   const { data: typesFlux } = useTypesFlux()
+  const setVisibiliteLocale = useUIStore((s) => s.setVisibiliteLocale)
 
   // On suit les accordéons *fermés* : ainsi toute perspective (dont les
   // nouvelles) est ouverte par défaut.
@@ -123,32 +124,39 @@ export function LayersPanel({
     analysePerspectives(scenario, catalogue)
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
 
-  // Bouton œil désactivé : on dit pourquoi plutôt que d'ignorer le clic.
   const titreOeil = (action: string) =>
-    peutMasquer ? action : (raisonMasquage ?? 'Masquage impossible en lecture seule')
+    masquageEnregistre ? action : `${action} (affichage seulement : non enregistré dans le scénario)`
 
-  const basculerEls = (els: ElementScenario[]) => {
-    if (!peutMasquer) return
-    const cible = !els.every((e) => e.visible)
-    for (const e of els) {
-      if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
+  // Rend visibles (ou masque) éléments, flux et annotations : enregistré en
+  // tenant le stylo, local à l'affichage sinon.
+  const appliquerVisibilite = (
+    visible: boolean,
+    els: ElementScenario[],
+    fs: FluxScenario[] = [],
+    as: Annotation[] = [],
+  ) => {
+    const [e2, f2, a2] = [els, fs, as].map((l) =>
+      (l as { visible: boolean }[]).filter((o) => o.visible !== visible),
+    ) as [ElementScenario[], FluxScenario[], Annotation[]]
+    if (!masquageEnregistre) {
+      setVisibiliteLocale(
+        [
+          ...e2.map((e) => cleElement(e.id)),
+          ...f2.map((f) => cleFlux(f.id)),
+          ...a2.map((a) => cleAnnotation(a.id)),
+        ],
+        visible,
+      )
+      return
     }
+    for (const e of e2) modifier.mutate({ elementId: e.id, data: { visible } })
+    for (const f of f2) modifierFlux.mutate({ fluxId: f.id, data: { visible } })
+    for (const a of a2) modifierAnnotation.mutate({ annotationId: a.id, data: { visible } })
   }
-  const basculerFlux = (fs: FluxScenario[]) => {
-    if (!peutMasquer) return
-    const cible = !fs.every((f) => f.visible)
-    for (const f of fs) {
-      if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
-    }
-  }
-  const basculerAnnotations = (as: Annotation[]) => {
-    if (!peutMasquer) return
-    const cible = !as.every((a) => a.visible)
-    for (const a of as) {
-      if (a.visible !== cible)
-        modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
-    }
-  }
+  const basculerEls = (els: ElementScenario[]) => appliquerVisibilite(!els.every((e) => e.visible), els)
+  const basculerFlux = (fs: FluxScenario[]) => appliquerVisibilite(!fs.every((f) => f.visible), [], fs)
+  const basculerAnnotations = (as: Annotation[]) =>
+    appliquerVisibilite(!as.every((a) => a.visible), [], [], as)
 
   const apercuAnnotation = (a: Annotation) => {
     const ligne =
@@ -165,11 +173,8 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        disabled={!peutMasquer}
         title={titreOeil(e.visible ? 'Masquer' : 'Afficher')}
-        onClick={() =>
-          peutMasquer && modifier.mutate({ elementId: e.id, data: { visible: !e.visible } })
-        }
+        onClick={() => appliquerVisibilite(!e.visible, [e])}
       >
         {e.visible ? '●' : '○'}
       </button>
@@ -186,11 +191,8 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        disabled={!peutMasquer}
         title={titreOeil(f.visible ? 'Masquer' : 'Afficher')}
-        onClick={() =>
-          peutMasquer && modifierFlux.mutate({ fluxId: f.id, data: { visible: !f.visible } })
-        }
+        onClick={() => appliquerVisibilite(!f.visible, [], [f])}
       >
         {f.visible ? '●' : '○'}
       </button>
@@ -205,12 +207,8 @@ export function LayersPanel({
       <button
         type="button"
         className="calque-oeil"
-        disabled={!peutMasquer}
         title={titreOeil(a.visible ? 'Masquer' : 'Afficher')}
-        onClick={() =>
-          peutMasquer &&
-          modifierAnnotation.mutate({ annotationId: a.id, data: { visible: !a.visible } })
-        }
+        onClick={() => appliquerVisibilite(!a.visible, [], [], [a])}
       >
         {a.visible ? '●' : '○'}
       </button>
@@ -299,7 +297,6 @@ export function LayersPanel({
           <button
             type="button"
             className="calque-oeil"
-            disabled={!peutMasquer}
             title={titreOeil('Afficher / masquer la perspective')}
             onClick={onOeil}
           >
@@ -322,8 +319,13 @@ export function LayersPanel({
       .filter((e): e is ElementScenario => e != null)
     return (
       <div className="perspective" key={cle}>
-        {enTete(cle, p.nom, membres.length, oeilGroupe(membres.map((e) => e.visible)), () =>
-          basculerEls(membres), {
+        {enTete(
+          cle,
+          p.nom,
+          membres.length,
+          oeilGroupe(membres.map((e) => e.visible)),
+          () => basculerEls(membres),
+          {
           onSupprimer: () => setASupprimer(p),
           onRenommer: (nom: string) => {
             renommerPerspective.mutate({ perspectiveId: p.id, nom })
@@ -336,12 +338,9 @@ export function LayersPanel({
               ),
             )
           },
-        })}
-        {corps(
-          cle,
-          membres.map(rangElement),
-          'Vide — ajoutez des éléments via un clic droit sur le canvas.',
+          },
         )}
+        {corps(cle, membres.map(rangElement), 'Vide — ajoutez des éléments via un clic droit sur le canvas.')}
       </div>
     )
   }
@@ -353,17 +352,8 @@ export function LayersPanel({
     ...scenario.flux.map((f) => f.visible),
     ...scenario.annotations.map((a) => a.visible),
   ]
-  const basculerTout = () => {
-    if (!peutMasquer) return
-    const cible = !etatsVisibles.every(Boolean)
-    for (const e of scenario.elements)
-      if (e.visible !== cible) modifier.mutate({ elementId: e.id, data: { visible: cible } })
-    for (const f of scenario.flux)
-      if (f.visible !== cible) modifierFlux.mutate({ fluxId: f.id, data: { visible: cible } })
-    for (const a of scenario.annotations)
-      if (a.visible !== cible)
-        modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
-  }
+  const basculerTout = () =>
+    appliquerVisibilite(!etatsVisibles.every(Boolean), scenario.elements, scenario.flux, scenario.annotations)
 
   return (
     <div className="calques">
@@ -373,7 +363,6 @@ export function LayersPanel({
           <button
             type="button"
             className="calque-oeil"
-            disabled={!peutMasquer}
             title={titreOeil('Afficher / masquer toutes les perspectives')}
             onClick={basculerTout}
           >
@@ -461,12 +450,8 @@ export function LayersPanel({
       </div>
 
       <div className="perspective">
-        {enTete(
-          'topologie',
-          'Topologie',
-          topologie.length,
-          oeilGroupe(topologie.map((e) => e.visible)),
-          () => basculerEls(topologie),
+        {enTete('topologie', 'Topologie', topologie.length, oeilGroupe(topologie.map((e) => e.visible)), () =>
+          basculerEls(topologie),
         )}
         {estOuvert('topologie') && (
           <div className="perspective-corps">
@@ -506,9 +491,7 @@ export function LayersPanel({
 
       <h3>Personnalisées</h3>
       {scenario.perspectives.map(rendrePerspectivePerso)}
-      {scenario.perspectives.length === 0 && (
-        <p className="placeholder">Aucune perspective personnalisée.</p>
-      )}
+      {scenario.perspectives.length === 0 && <p className="placeholder">Aucune perspective personnalisée.</p>}
       <form
         className="perspective-creer"
         onSubmit={(e) => {
@@ -544,8 +527,8 @@ export function LayersPanel({
           <div className="modal modal-confirm" onClick={(e) => e.stopPropagation()}>
             <h2>Supprimer la perspective</h2>
             <p>
-              Supprimer la perspective « <strong>{aSupprimer.nom}</strong> » ? Les éléments qu'elle
-              regroupe ne sont pas supprimés, seul le regroupement l'est.
+              Supprimer la perspective « <strong>{aSupprimer.nom}</strong> » ? Les éléments qu'elle regroupe
+              ne sont pas supprimés, seul le regroupement l'est.
             </p>
             <div className="modal-actions">
               <button type="button" onClick={() => setASupprimer(null)}>

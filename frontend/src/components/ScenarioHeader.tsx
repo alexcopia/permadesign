@@ -242,9 +242,11 @@ export function ScenarioHeader({
                         role="menuitem"
                         disabled={!edition.enDesign || !scenario.est_reference}
                         title={
-                          scenario.est_reference
-                            ? `Créer / mettre à jour les objets ERP de ce scénario (comparaison à la dernière version exportée${scenario.version_export_erp ? `, v${scenario.version_export_erp.version}` : ''})`
-                            : 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
+                          !scenario.est_reference
+                            ? 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
+                            : !edition.enDesign
+                              ? 'Passez en édition (bouton « Éditer ») pour exporter vers l’ERP'
+                              : `Créer / mettre à jour les objets ERP de ce scénario (comparaison à la dernière version exportée${scenario.version_export_erp ? `, v${scenario.version_export_erp.version}` : ''})`
                         }
                         onClick={() => {
                           setMenuOuvert(false)

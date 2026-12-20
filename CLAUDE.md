@@ -129,6 +129,10 @@ cd frontend && npm run generate:types                       # → src/types/api.
   pas dans uiStore.
 - `api/client.ts` : `request<T>` injecte le token, gère les 401 (purge + reload).
 - Historique annuler/rétablir : `state/historique.ts`.
+- Masquer / afficher (perspectives) : enregistré (`visible`) en tenant le stylo ;
+  en lecture, **local à l'affichage** (`uiStore.visibiliteLocale`, appliqué au
+  scénario affiché par `ScenarioPage` via `utils/visibiliteLocale.ts`), effacé
+  en prenant le stylo.
 
 ### Canvas isométrique (`canvas/`)
 

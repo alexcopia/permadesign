@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 import type { ElementScenario, PrimitiveGeometrique } from '../api/client'
 import type { Camera } from '../canvas/projection'
+import type { VisibiliteLocale } from '../utils/visibiliteLocale'
 
 // État local/UI uniquement — l'état serveur reste dans React Query.
 export interface OutilArme {
@@ -85,6 +86,12 @@ interface UIState {
   afficherVecteursPente: boolean
   setAfficherVecteursPente: (actif: boolean) => void
 
+  // Masquage en lecture (sans tenir le stylo) : local à l'affichage, jamais
+  // enregistré (utils/visibiliteLocale.ts).
+  visibiliteLocale: VisibiliteLocale
+  setVisibiliteLocale: (cles: string[], visible: boolean) => void
+  effacerVisibiliteLocale: () => void
+
   // Demande d'ouverture du dialogue de texture (depuis le menu contextuel) sur
   // l'élément sélectionné ; le panneau élément l'ouvre puis remet à false.
   demandeTexture: boolean
@@ -100,8 +107,7 @@ interface UIState {
 const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
 
 const unitesInitiales = (): SystemeUnites =>
-  (typeof localStorage !== 'undefined' &&
-    (localStorage.getItem('permadesign.unites') as SystemeUnites)) ||
+  (typeof localStorage !== 'undefined' && (localStorage.getItem('permadesign.unites') as SystemeUnites)) ||
   'metrique'
 
 export const useUIStore = create<UIState>((set) => ({
@@ -146,8 +152,7 @@ export const useUIStore = create<UIState>((set) => ({
 
   modeFlux: false,
   fluxSourceId: null,
-  setModeFlux: (actif) =>
-    set({ modeFlux: actif, fluxSourceId: null, outilArme: null, traceEnCours: [] }),
+  setModeFlux: (actif) => set({ modeFlux: actif, fluxSourceId: null, outilArme: null, traceEnCours: [] }),
   setFluxSource: (id) => set({ fluxSourceId: id }),
 
   vueGeometrie: 'esquisse',
@@ -173,6 +178,12 @@ export const useUIStore = create<UIState>((set) => ({
 
   afficherVecteursPente: false,
   setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),
+  visibiliteLocale: {},
+  setVisibiliteLocale: (cles, visible) =>
+    set((s) => ({
+      visibiliteLocale: { ...s.visibiliteLocale, ...Object.fromEntries(cles.map((c) => [c, visible])) },
+    })),
+  effacerVisibiliteLocale: () => set({ visibiliteLocale: {} }),
 
   demandeTexture: false,
   setDemandeTexture: (actif) => set({ demandeTexture: actif }),

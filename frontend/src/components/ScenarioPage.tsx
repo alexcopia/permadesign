@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { api, type FluxCreate } from '../api/client'
@@ -16,6 +16,7 @@ import { editionPossible, palierPourZoom } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useVerrouEdition } from '../state/useVerrouEdition'
+import { appliquerVisibiliteLocale } from '../utils/visibiliteLocale'
 import { BarreConstruction } from './BarreConstruction'
 import { BarreRessources } from './BarreRessources'
 import { DashboardPanel } from './DashboardPanel'
@@ -46,10 +47,10 @@ export function ScenarioPage() {
   const idVersion = versionId ? Number(versionId) : null
   const actuel = useScenario(id, idVersion === null)
   const aLaVersion = useScenarioVersion(id, idVersion)
-  const { data: scenario, isLoading, error } = idVersion === null ? actuel : aLaVersion
+  const { data: scenarioServeur, isLoading, error } = idVersion === null ? actuel : aLaVersion
   const { data: catalogue } = useCatalogue()
   const { data: signalements } = useSignalements(id)
-  const { data: terrain } = useTerrain(scenario?.terrain_id ?? 0)
+  const { data: terrain } = useTerrain(scenarioServeur?.terrain_id ?? 0)
   const { data: typesFlux } = useTypesFlux()
   const creerFlux = useCreerFlux(id)
   const enregistrerHist = useHistoriqueStore((s) => s.enregistrer)
@@ -79,7 +80,17 @@ export function ScenarioPage() {
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const panneauxMasques = useUIStore((s) => s.panneauxMasques)
   const moteur3D = useUIStore((s) => s.moteur3D)
-  const edition = useVerrouEdition(scenario)
+  const edition = useVerrouEdition(scenarioServeur)
+  // En lecture, masquer / afficher reste local à l'affichage (non enregistré).
+  const visibiliteLocale = useUIStore((s) => s.visibiliteLocale)
+  const effacerVisibiliteLocale = useUIStore((s) => s.effacerVisibiliteLocale)
+  const scenario = useMemo(
+    () =>
+      scenarioServeur && !edition.enDesign
+        ? appliquerVisibiliteLocale(scenarioServeur, visibiliteLocale)
+        : scenarioServeur,
+    [scenarioServeur, edition.enDesign, visibiliteLocale],
+  )
 
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
@@ -92,6 +103,12 @@ export function ScenarioPage() {
     setModeFlux(false)
     useHistoriqueStore.getState().reinitialiser()
   }, [id, idVersion, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
+
+  // Visibilité locale : propre à une consultation ; en prenant le stylo, on
+  // retrouve la visibilité enregistrée.
+  useEffect(() => {
+    effacerVisibiliteLocale()
+  }, [id, idVersion, edition.enDesign, effacerVisibiliteLocale])
 
   // Une sélection ramène le panneau « Élément » par défaut — sauf si le panneau
   // courant est épinglé (l'utilisateur reste alors sur sa vue, ex. Perspectives).
@@ -229,8 +246,7 @@ export function ScenarioPage() {
                 scenario={scenario}
                 catalogue={catalogue}
                 peutEditer={peutEditer}
-                peutMasquer={edition.enDesign}
-                raisonMasquage="Passez en édition (bouton « Éditer ») pour masquer ou afficher"
+                  masquageEnregistre={edition.enDesign}
               />
             )}
             {panneauAffiche === 'signalements' && (
@@ -252,7 +268,8 @@ export function ScenarioPage() {
           <div className="modal modal-flux" onClick={(e) => e.stopPropagation()}>
             <h2>Type de flux</h2>
             <p className="hint">
-              {nomElement(scenario, fluxEnCreation.source)} → {nomElement(scenario, fluxEnCreation.destination)}
+              {nomElement(scenario, fluxEnCreation.source)} →{' '}
+              {nomElement(scenario, fluxEnCreation.destination)}
             </p>
             <div className="choix-flux">
               {(typesFlux ?? []).map((t) => (
@@ -297,7 +314,10 @@ export function ScenarioPage() {
   )
 }
 
-function nomElement(scenario: { elements: { id: number; nom: string | null; type_catalogue: string }[] }, id: number) {
+function nomElement(
+  scenario: { elements: { id: number; nom: string | null; type_catalogue: string }[] },
+  id: number,
+) {
   const e = scenario.elements.find((el) => el.id === id)
   return e?.nom || e?.type_catalogue || `#${id}`
 }
