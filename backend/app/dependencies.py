@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from .adapters.altimetrie_ign import AltimetrieIgnAdapter
 from .adapters.altimetrie_mock import AltimetrieMock
+from .adapters.climat_mock import ClimatMock
 from .adapters.evaluation_mock import EvaluationServiceMock
 from .adapters.export_erp_mock import ExportErpMock
 from .adapters.import_permaguild_mock import PermaguildImportMock
@@ -14,6 +15,7 @@ from .adapters.nominatim import NominatimGeocodingAdapter
 from .adapters.referentiel_guildes_mock import ReferentielGuildesMock
 from .adapters.rendement_mock import RendementServiceMock
 from .ports.altimetrie import AltimetriePort
+from .ports.climat import ClimatPort
 from .ports.evaluation import EvaluationServicePort
 from .ports.export_erp import ExportErpPort
 from .ports.geocoding import GeocodingPort
@@ -214,6 +216,11 @@ def get_export_erp_port() -> ExportErpPort:
 @lru_cache
 def get_import_permaguild_port() -> PermaguildImportPort:
     return PermaguildImportMock()
+
+
+@lru_cache
+def get_climat_port() -> ClimatPort:
+    return ClimatMock()
 
 
 @lru_cache

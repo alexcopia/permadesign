@@ -1,48 +1,16 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import type { Scenario, Terrain } from '../api/client'
 import { useCreerScenario, useDefinirScenarioReference, useMe, useScenarios, useTerrains } from '../api/hooks'
 import { BarreApplication, RechercheBarre } from '../cadre/BarreApplication'
 import { CadreApplication } from '../cadre/CadreApplication'
+import { trait, useEntreesMenuTerrains, VUES_ACCUEIL, type VueAccueil } from './menuTerrains'
 import { PartageModal } from './PartageModal'
 import { PaysageTerrain } from './PaysageTerrain'
 import { TerrainCreateModal } from './TerrainCreateModal'
 
-type VueAccueil = 'tous' | 'mes' | 'partages'
-
 const CLE_MENU = 'permacopia.menuDeplie'
-
-const trait = {
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.8,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-}
-
-const ICONE_TOUS = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M3 9 12 4l9 5-9 5z" {...trait} />
-    <path d="m3 14 9 5 9-5" {...trait} />
-  </svg>
-)
-const ICONE_MES = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M4 11 12 5l8 6v8H4z" {...trait} />
-    <path d="M10 19v-5h4v5" {...trait} />
-  </svg>
-)
-const ICONE_PARTAGES = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="9" cy="9" r="3" {...trait} />
-    <circle cx="17" cy="10" r="2.5" {...trait} />
-    <path
-      d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2 0 3.6 1.2 4 3.5"
-      {...trait}
-    />
-  </svg>
-)
 
 function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: boolean }) {
   const { data: scenarios } = useScenarios(terrain.id)
@@ -50,32 +18,33 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
   const definirReference = useDefinirScenarioReference()
   const [nomScenario, setNomScenario] = useState('')
   const [partage, setPartage] = useState<Scenario | null>(null)
-  const reference = scenarios?.find((s) => s.est_reference) ?? scenarios?.[0]
 
   return (
     <article className="terrain-card carte-domaine">
-      <div className="carte-domaine-bandeau">
+      <Link to={`/terrains/${terrain.id}`} className="carte-domaine-bandeau" title="Voir la fiche du terrain">
         <PaysageTerrain id={terrain.id} />
         <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
-      </div>
+      </Link>
       <div className="carte-domaine-corps">
         <div className="carte-domaine-tete">
           <div>
-            <h3>{terrain.nom}</h3>
+            <h3>
+              <Link to={`/terrains/${terrain.id}`} title="Voir la fiche du terrain">
+                {terrain.nom}
+              </Link>
+            </h3>
             <p className="coords">
               {terrain.ancrage_lat.toFixed(4)}, {terrain.ancrage_lon.toFixed(4)} · cellule{' '}
               {terrain.taille_cellule_m} m
             </p>
           </div>
-          {reference && (
-            <Link
-              to={`/scenarios/${reference.id}`}
-              className="bouton-lien primaire"
-              title={`Ouvrir « ${reference.nom} »`}
-            >
-              Ouvrir
-            </Link>
-          )}
+          <Link
+            to={`/terrains/${terrain.id}`}
+            className="bouton-lien primaire"
+            title="Délimitation, informations, climat et scénarios du terrain"
+          >
+            Voir le terrain
+          </Link>
         </div>
         <ul className="scenario-list">
           {(scenarios ?? []).map((scenario) => (
@@ -120,32 +89,25 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
           {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
         </ul>
         {monTerrain && (
-          <>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (nomScenario.trim()) {
-                  creerScenario.mutate(nomScenario.trim(), { onSuccess: () => setNomScenario('') })
-                }
-              }}
-            >
-              <input
-                value={nomScenario}
-                onChange={(e) => setNomScenario(e.target.value)}
-                placeholder="Nom du nouveau scénario"
-              />
-              <button type="submit" disabled={!nomScenario.trim() || creerScenario.isPending}>
-                Créer un scénario
-              </button>
-            </form>
-            <Link
-              to={`/terrains/${terrain.id}/limites`}
-              className="lien-partager carte-domaine-limites"
-              title="Ajuster le contour de la parcelle sur le relief réel (propriétaire)"
-            >
-              Limites du terrain
-            </Link>
-          </>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (nomScenario.trim()) {
+                creerScenario.mutate(nomScenario.trim(), {
+                  onSuccess: () => setNomScenario(''),
+                })
+              }
+            }}
+          >
+            <input
+              value={nomScenario}
+              onChange={(e) => setNomScenario(e.target.value)}
+              placeholder="Nom du nouveau scénario"
+            />
+            <button type="submit" disabled={!nomScenario.trim() || creerScenario.isPending}>
+              Créer un scénario
+            </button>
+          </form>
         )}
       </div>
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
@@ -157,7 +119,10 @@ export function HomePage() {
   const { data: me } = useMe()
   const { data: terrains, isLoading } = useTerrains()
   const [modalOuverte, setModalOuverte] = useState(false)
-  const [vue, setVue] = useState<VueAccueil>('tous')
+  const [params] = useSearchParams()
+  const vueUrl = params.get('vue') as VueAccueil | null
+  const vue: VueAccueil = vueUrl && VUES_ACCUEIL.includes(vueUrl) ? vueUrl : 'tous'
+  const menu = useEntreesMenuTerrains(vue)
   const [recherche, setRecherche] = useState('')
   const [menuDeplie, setMenuDeplie] = useState(() => localStorage.getItem(CLE_MENU) !== '0')
 
@@ -203,31 +168,7 @@ export function HomePage() {
           <span className="menu-lateral-libelle">Nouveau terrain</span>
         </button>
       }
-      menu={[
-        {
-          cle: 'tous',
-          libelle: 'Tous les terrains',
-          icone: ICONE_TOUS,
-          actif: vue === 'tous',
-          onClick: () => setVue('tous'),
-        },
-        {
-          cle: 'mes',
-          libelle: 'Mes terrains',
-          icone: ICONE_MES,
-          actif: vue === 'mes',
-          badge: mesTerrains.length,
-          onClick: () => setVue('mes'),
-        },
-        {
-          cle: 'partages',
-          libelle: 'Partagés & publics',
-          icone: ICONE_PARTAGES,
-          actif: vue === 'partages',
-          badge: autresTerrains.length,
-          onClick: () => setVue('partages'),
-        },
-      ]}
+      menu={menu}
     >
       <div className="home">
         <header className="accueil-entete">
@@ -237,10 +178,12 @@ export function HomePage() {
           </div>
           <div className="accueil-chiffres">
             <span>
-              <strong>{mesTerrains.length}</strong> terrain{mesTerrains.length > 1 ? 's' : ''}
+              <strong>{mesTerrains.length}</strong> terrain
+              {mesTerrains.length > 1 ? 's' : ''}
             </span>
             <span>
-              <strong>{autresTerrains.length}</strong> partagé{autresTerrains.length > 1 ? 's' : ''}
+              <strong>{autresTerrains.length}</strong> partagé
+              {autresTerrains.length > 1 ? 's' : ''}
             </span>
           </div>
         </header>

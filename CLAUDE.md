@@ -6,7 +6,7 @@ référence : `permadesign-spec.md` (+ `01_synthese_methodologique_glossaire.md`
 `02_entites_modele_donnees.md`, `03_ERP_guild_API.yaml`).
 
 Toutes les intégrations externes (évaluation permacole, référentiel de guildes,
-rendement, export ERP, capture PermaGuild, géocodage) sont **mockées** derrière
+rendement, export ERP, capture PermaGuild, géocodage, climat) sont **mockées** derrière
 des ports (`backend/app/ports/` → `backend/app/adapters/*_mock.py`).
 
 ## Stack
@@ -177,8 +177,15 @@ les autres outils.
   « fiche » (Élément / Perspectives / Signalements / Indicateurs / Notation ;
   portrait d'unité en tête de l'Élément). Le hamburger masque les panneaux et
   les barres ; l'épingle 📌 fige la vue active.
-- En-tête (`ScenarioHeader.tsx`) dans `BarreApplication` : fil terrain ›
-  scénario, recherche d'éléments (`RechercheElements` : sélection +
+- Navigation à trois niveaux : accueil (`HomePage`, cartes de terrains ;
+  vue « tous / mes / partagés » portée par l'URL `/?vue=…`, menu partagé
+  `menuTerrains.tsx`) → **fiche du terrain** (`TerrainPage`, `/terrains/:id` :
+  plan de délimitation coté, situation sur photo aérienne IGN + médaillon,
+  informations brutes calculées par `utils/mesuresTerrain.ts` — surface,
+  périmètre, altitudes, pente, exposition —, climat `GET /terrains/{id}/climat`
+  (port `climat`, mock estimé), tuiles des scénarios) → édition d'un scénario.
+- En-tête (`ScenarioHeader.tsx`) dans `BarreApplication` : fil Terrains (accueil)
+  › terrain (fiche) › scénario (sélecteur), recherche d'éléments (`RechercheElements` : sélection +
   recentrage), verrou d'édition, annuler / rétablir, menu « ⋯ » des actions
   rares, paramètres du terrain.
 

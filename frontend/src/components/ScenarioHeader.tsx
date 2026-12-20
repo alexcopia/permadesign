@@ -91,7 +91,12 @@ export function ScenarioHeader({
         menuActif={panneauxMasques}
         titreMenu={panneauxMasques ? 'Afficher les panneaux latéraux' : 'Masquer les panneaux latéraux'}
         filAriane={[
-          { libelle: terrainNom, vers: '/', titre: `Terrain « ${terrainNom} » — retour à mes terrains` },
+          { libelle: 'Terrains', vers: '/', titre: 'Retour à l’accueil des terrains' },
+          {
+            libelle: terrainNom,
+            vers: `/terrains/${scenario.terrain_id}`,
+            titre: `Fiche du terrain « ${terrainNom} » : délimitation, informations, climat, scénarios`,
+          },
           {
             libelle: (
               <select

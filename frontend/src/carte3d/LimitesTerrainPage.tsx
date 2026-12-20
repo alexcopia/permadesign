@@ -90,7 +90,8 @@ export function LimitesTerrainPage() {
       <BarreApplication
         application="permadesign"
         filAriane={[
-          { libelle: terrain?.nom ?? "Terrain", vers: "/" },
+          { libelle: "Terrains", vers: "/" },
+          { libelle: terrain?.nom ?? "Terrain", vers: `/terrains/${terrainId}` },
           { libelle: "Limites du terrain" },
         ]}
       />
@@ -289,7 +290,7 @@ function EditeurLimites({
         translation_est_m: etat.translation.est,
         translation_nord_m: etat.translation.nord,
       },
-      { onSuccess: () => navigate("/") },
+      { onSuccess: () => navigate(`/terrains/${terrain.id}`) },
     );
   };
 
@@ -460,7 +461,7 @@ function EditeurLimites({
           >
             Réinitialiser
           </button>
-          <button type="button" onClick={() => navigate("/")}>
+          <button type="button" onClick={() => navigate(`/terrains/${terrain.id}`)}>
             {modifie ? "Abandonner" : "Fermer"}
           </button>
           <button
