@@ -46,7 +46,6 @@ export type RendementSnapshot = components['schemas']['RendementSnapshotOut']
 export type CaptureTerrain = components['schemas']['GeometrieSnapshotOut']
 export type Ecart = components['schemas']['EcartOut']
 export type ExportErp = components['schemas']['ExportErpOut']
-export type PointDeControle = components['schemas']['PointDeControleOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type Climat = components['schemas']['ClimatOut']
@@ -329,8 +328,6 @@ export const api = {
   listerNotations: (scenarioId: number) =>
     request<Notation[]>(`/scenarios/${scenarioId}/notations`),
 
-  creerPointDeControle: (scenarioId: number) =>
-    request<PointDeControle>(`/scenarios/${scenarioId}/points-de-controle`, { method: 'POST' }),
   exporterVersErp: (scenarioId: number) =>
     request<ExportErp>(`/scenarios/${scenarioId}/export-erp`, { method: 'POST' }),
 

@@ -3541,53 +3541,6 @@
         }
       }
     },
-    "/scenarios/{scenario_id}/points-de-controle": {
-      "post": {
-        "tags": [
-          "export"
-        ],
-        "summary": "Creer Point De Controle",
-        "operationId": "creer_point_de_controle_scenarios__scenario_id__points_de_controle_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "scenario_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Scenario Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PointDeControleOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/scenarios/{scenario_id}/export-erp": {
       "post": {
         "tags": [
@@ -5441,8 +5394,12 @@
             "type": "object",
             "title": "References Attribuees"
           },
-          "point_de_controle": {
-            "$ref": "#/components/schemas/PointDeControleOut"
+          "version": {
+            "$ref": "#/components/schemas/VersionOut"
+          },
+          "version_creee": {
+            "type": "boolean",
+            "title": "Version Creee"
           }
         },
         "type": "object",
@@ -5451,10 +5408,11 @@
           "mises_a_jour",
           "archivages",
           "references_attribuees",
-          "point_de_controle"
+          "version",
+          "version_creee"
         ],
         "title": "ExportErpOut",
-        "description": "Résultat d'un export vers l'ERP mock : trois listes (spec 10.3)."
+        "description": "Résultat d'un export vers l'ERP mock : trois listes (spec 10.3), et la\nversion qui enregistre l'état exporté (base du prochain export)."
       },
       "FluxCreate": {
         "properties": {
@@ -7258,35 +7216,6 @@
         ],
         "title": "PlantInGuildOut"
       },
-      "PointDeControleOut": {
-        "properties": {
-          "fichier": {
-            "type": "string",
-            "title": "Fichier"
-          },
-          "commit": {
-            "type": "string",
-            "title": "Commit"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          },
-          "cree": {
-            "type": "boolean",
-            "title": "Cree",
-            "default": true
-          }
-        },
-        "type": "object",
-        "required": [
-          "fichier",
-          "commit",
-          "message"
-        ],
-        "title": "PointDeControleOut",
-        "description": "Snapshot JSON canonique committé en git (spec 10.1)."
-      },
       "ProfilUpdate": {
         "properties": {
           "nom": {
@@ -7772,6 +7701,16 @@
             ],
             "title": "Derniere Version"
           },
+          "version_export_erp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionResumeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "elements": {
             "items": {
               "$ref": "#/components/schemas/ElementOut"
@@ -7952,6 +7891,16 @@
               }
             ],
             "title": "Derniere Version"
+          },
+          "version_export_erp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionResumeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

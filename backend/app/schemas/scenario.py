@@ -82,6 +82,8 @@ class ScenarioOut(BaseModel):
     description: str | None = None
     version_origine: VersionResumeOut | None = None
     derniere_version: str | None = None
+    # Dernière version exportée vers l'ERP (base du prochain export).
+    version_export_erp: VersionResumeOut | None = None
 
 
 class ScenarioDetailOut(ScenarioOut):

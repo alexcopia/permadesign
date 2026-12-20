@@ -39,7 +39,7 @@ def test_reference_de_terrain_et_duplication(session):
 
     from app.adapters.export_erp_mock import ExportErpMock
     from app.schemas.scenario import ScenarioCreate
-    from app.services import snapshots as snapshots_service
+    from app.services import export_erp as snapshots_service
     from app.services.erreurs import ValidationMetierError
 
     terrain = Terrain(nom="T", ancrage_lat=47.0, ancrage_lon=-0.8)

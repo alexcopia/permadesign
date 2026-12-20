@@ -23,8 +23,7 @@ des ports (`backend/app/ports/` → `backend/app/adapters/*_mock.py`).
 # Backend (terminal 1) — depuis backend/
 cd backend
 .venv/bin/uvicorn app.main:app --port 8000        # ajouter --reload en dev
-# Premier lancement : crée+seed backend/permadesign.db et init le dépôt git
-# backend/snapshots/ (points de contrôle).
+# Premier lancement : crée+seed backend/permadesign.db.
 
 # Frontend (terminal 2) — depuis frontend/
 cd frontend
@@ -86,11 +85,13 @@ cd frontend && npm run generate:types                       # → src/types/api.
   (`GET /scenarios/{id}/versions/{vid}/scenario`, détail reconstitué depuis
   l'instantané avec des objets ORM transitoires ; `version_consultee` non nul) :
   bandeau, pas d'indicateurs / signalements / notation ni de modelé 3D.
-  Distinctes des points de contrôle git ci-dessous (base de l'export ERP).
-- **Points de contrôle** = snapshots JSON canoniques committés dans le dépôt git
-  séparé `backend/snapshots/`. `creer_point_de_controle` renvoie `cree=false` +
-  message si l'état est inchangé (aucun nouveau commit). Base de comparaison de
-  l'export ERP.
+- **Export ERP** (`services/export_erp.py`) : compare l'état à la **dernière
+  version exportée** (`Scenario.version_export_erp_id`), jamais à la dernière
+  version tout court ; chaque export crée une version d'origine `export_erp`
+  (réutilisée si rien n'a changé). Les anciens points de contrôle git
+  (`backend/snapshots/`) ont été fusionnés dans les versions (migration 0010 :
+  dernier instantané repris en version « Export ERP ») ; le dossier n'est plus
+  utilisé.
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.

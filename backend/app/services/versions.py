@@ -1,8 +1,8 @@
 """Versions des scénarios : instantanés immuables, nommés et numérotés, et
 dérivation d'un nouveau scénario à partir d'un autre (instantané d'office du
 parent, base de la dérivation). Le suivi des évolutions d'un projet client
-repose sur ces versions ; les points de contrôle git (snapshots.py) restent la
-base de comparaison de l'export ERP."""
+repose sur ces versions ; l'export ERP aussi (export_erp.py) : chaque export est
+une version, base de comparaison du suivant."""
 
 import hashlib
 import json
@@ -105,6 +105,11 @@ def creer_version(
     return instantane
 
 
+def etat_identique(session: Session, scenario: Scenario, version: VersionScenario) -> bool:
+    """Vrai si la conception n'a pas changé depuis cette version."""
+    return version.empreinte == _empreinte(etat_complet(session, scenario))
+
+
 def version_courante(session: Session, scenario: Scenario) -> VersionScenario | None:
     """Dernière version si l'état n'a pas changé depuis, sinon None."""
     if not scenario.versions:
@@ -201,6 +206,7 @@ def scenario_depuis_version(session: Session, version: VersionScenario, version_
         "est_reference": scenario.est_reference,
         "version_origine": scenario.version_origine,
         "derniere_version": scenario.derniere_version,
+        "version_export_erp": scenario.version_export_erp,
         "elements": [elements_service.serialiser(e) for e in elements],
         "flux": [
             flux_service.serialiser(session, f, taille, trouver=par_id.get)

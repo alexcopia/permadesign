@@ -981,23 +981,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenarios/{scenario_id}/points-de-controle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Creer Point De Controle */
-        post: operations["creer_point_de_controle_scenarios__scenario_id__points_de_controle_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/scenarios/{scenario_id}/export-erp": {
         parameters: {
             query?: never;
@@ -1551,7 +1534,8 @@ export interface components {
         };
         /**
          * ExportErpOut
-         * @description Résultat d'un export vers l'ERP mock : trois listes (spec 10.3).
+         * @description Résultat d'un export vers l'ERP mock : trois listes (spec 10.3), et la
+         *     version qui enregistre l'état exporté (base du prochain export).
          */
         ExportErpOut: {
             /** Creations */
@@ -1564,7 +1548,9 @@ export interface components {
             references_attribuees: {
                 [key: string]: string;
             };
-            point_de_controle: components["schemas"]["PointDeControleOut"];
+            version: components["schemas"]["VersionOut"];
+            /** Version Creee */
+            version_creee: boolean;
         };
         /** FluxCreate */
         FluxCreate: {
@@ -2176,23 +2162,6 @@ export interface components {
             /** Use */
             use: string;
         };
-        /**
-         * PointDeControleOut
-         * @description Snapshot JSON canonique committé en git (spec 10.1).
-         */
-        PointDeControleOut: {
-            /** Fichier */
-            fichier: string;
-            /** Commit */
-            commit: string;
-            /** Message */
-            message: string;
-            /**
-             * Cree
-             * @default true
-             */
-            cree: boolean;
-        };
         /** ProfilUpdate */
         ProfilUpdate: {
             /** Nom */
@@ -2383,6 +2352,7 @@ export interface components {
             version_origine?: components["schemas"]["VersionResumeOut"] | null;
             /** Derniere Version */
             derniere_version?: string | null;
+            version_export_erp?: components["schemas"]["VersionResumeOut"] | null;
             /** Elements */
             elements: components["schemas"]["ElementOut"][];
             /** Flux */
@@ -2428,6 +2398,7 @@ export interface components {
             version_origine?: components["schemas"]["VersionResumeOut"] | null;
             /** Derniere Version */
             derniere_version?: string | null;
+            version_export_erp?: components["schemas"]["VersionResumeOut"] | null;
         };
         /** ScenarioUpdate */
         ScenarioUpdate: {
@@ -4950,37 +4921,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotationOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    creer_point_de_controle_scenarios__scenario_id__points_de_controle_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scenario_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PointDeControleOut"];
                 };
             };
             /** @description Validation Error */

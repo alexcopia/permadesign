@@ -104,6 +104,7 @@ def obtenir_scenario(
         "description": scenario.description,
         "version_origine": scenario.version_origine,
         "derniere_version": scenario.derniere_version,
+        "version_export_erp": scenario.version_export_erp,
         "elements": [
             elements_service.serialiser(e) for e in service.elements_du_scenario(session, scenario)
         ],

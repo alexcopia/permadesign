@@ -70,7 +70,11 @@ export function VersionsModal({
               </label>
               <label className="version-nom">
                 Nom
-                <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Avant-projet présenté au client" />
+                <input
+                  value={nom}
+                  onChange={(e) => setNom(e.target.value)}
+                  placeholder="Avant-projet présenté au client"
+                />
               </label>
             </div>
             <label>
@@ -87,7 +91,9 @@ export function VersionsModal({
                 Enregistrer la version
               </button>
             </div>
-            <p className="hint">Une version est un instantané immuable : elle ne suit plus les modifications du scénario.</p>
+            <p className="hint">
+              Une version est un instantané immuable : elle ne suit plus les modifications du scénario.
+            </p>
           </form>
         )}
 
@@ -100,6 +106,11 @@ export function VersionsModal({
               <div className="version-corps">
                 <strong>{v.nom}</strong>
                 {v.origine === 'derivation' && <span className="badge-public">base de dérivation</span>}
+                {v.origine === 'export_erp' && (
+                  <span className="badge-public">
+                    {scenario.version_export_erp?.id === v.id ? 'dernier export ERP' : 'export ERP'}
+                  </span>
+                )}
                 {v.description && <p>{v.description}</p>}
                 <span className="hint">
                   {new Date(v.cree_le).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}

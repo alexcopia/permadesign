@@ -206,7 +206,7 @@ def test_export_erp_guildes_importees_mises_a_jour(session, scenario):
     """Guildes implantées importées : objets ERP existants → mises à jour, pas
     de création (ni de nouvelle référence)."""
     from app.adapters.export_erp_mock import ExportErpMock
-    from app.services import snapshots as snapshots_service
+    from app.services import export_erp as snapshots_service
 
     scenario.est_reference = True
     service.importer(session, scenario.id, PermaguildImportMock().recuperer(scenario.id))

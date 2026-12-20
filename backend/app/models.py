@@ -157,6 +157,10 @@ class Scenario(Base):
     version_origine_id: Mapped[int | None] = mapped_column(
         ForeignKey("versions_scenario.id", ondelete="SET NULL", use_alter=True), nullable=True
     )
+    # Dernière version exportée vers l'ERP : base de comparaison du prochain export.
+    version_export_erp_id: Mapped[int | None] = mapped_column(
+        ForeignKey("versions_scenario.id", ondelete="SET NULL", use_alter=True), nullable=True
+    )
 
     owner: Mapped["User | None"] = relationship(foreign_keys=[owner_id])
     editeur_actif: Mapped["User | None"] = relationship(foreign_keys=[editeur_actif_id])
@@ -165,6 +169,9 @@ class Scenario(Base):
     )
     terrain: Mapped[Terrain] = relationship(back_populates="scenarios")
     version_origine: Mapped["VersionScenario | None"] = relationship(foreign_keys=[version_origine_id])
+    version_export_erp: Mapped["VersionScenario | None"] = relationship(
+        foreign_keys=[version_export_erp_id]
+    )
     versions: Mapped[list["VersionScenario"]] = relationship(
         back_populates="scenario",
         cascade="all, delete-orphan",
@@ -218,6 +225,7 @@ class VersionScenario(Base):
     nom: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(String, nullable=True)
     # manuelle | derivation (prise d'office à la création d'un scénario dérivé)
+    # | export_erp (état envoyé à l'ERP, base du prochain export)
     origine: Mapped[str] = mapped_column(String, default="manuelle")
     contenu: Mapped[dict] = mapped_column(JSON)
     # Empreinte du contenu : repère un état inchangé depuis une version.

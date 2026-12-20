@@ -246,9 +246,9 @@ Le flux est toujours dirigé, de la source vers la destination.
 ### 10.1 Support de travail
 
 - La **base de données** (cohérente avec la stack Django/PostgreSQL/PostGIS déjà en place sur l'ERP et PermaGuild) est le support opérationnel des interactions en direct.
-- Le **JSON versionné en git** n'est **pas** le support transactionnel : c'est un mécanisme de sauvegarde à des **points de contrôle délibérés** (fin de session, export explicite, avant promotion).
-- Format : JSON canonique (sérialisation déterministe, diff-friendly) plutôt que YAML.
-- Le flux de revue par pull request sur ces commits est un **usage technique interne** (développeur/équipe), pas une revue destinée à des utilisateurs non techniques. Pas d'UI de diff visuelle grand public nécessaire au MVP.
+- Les **versions de scénario** sont les points de sauvegarde délibérés : instantanés **immuables** de l'état complet (JSON, en base, dans la même transaction que le reste), nommés et numérotés, pris à la demande, d'office à la dérivation d'un scénario, et à chaque export ERP. Elles servent au suivi des évolutions d'un projet client et se consultent en lecture seule.
+- *Révision* : le prototype initial versionnait des snapshots JSON dans un dépôt git séparé ; ce mécanisme a été fusionné dans les versions (un seul historique, pas de dépôt à sauvegarder à part, et la base de l'export ERP ne peut plus être déplacée par un point de contrôle intermédiaire).
+- Pas d'UI de diff visuelle grand public nécessaire au MVP.
 
 ### 10.2 Référence externe
 
@@ -259,7 +259,7 @@ Le flux est toujours dirigé, de la source vers la destination.
 ### 10.3 Export vers l'ERP
 
 - Action réservée au **scénario de référence** du terrain (un seul par terrain, désigné par le propriétaire du terrain ; par défaut le premier scénario créé), à tout moment, sans verrou de statut. Les variantes partagent les références ERP de leurs éléments (12.15) : les exporter écraserait les objets du scénario de référence.
-- Le dernier snapshot JSON committé sert de référence de comparaison : l'état courant du scénario est comparé à ce snapshot pour produire trois listes — **créations**, **mises à jour**, **archivages**.
+- La **dernière version exportée** sert de référence de comparaison (les versions prises entre deux exports ne la déplacent pas) : l'état courant du scénario est comparé à cette version pour produire trois listes — **créations**, **mises à jour**, **archivages**.
 - La suppression d'un élément déjà exporté est **propagée** à l'ERP au prochain export, comme signal d'archivage (pas de perte silencieuse d'information côté ERP).
 - Flux **à sens unique** pour le MVP (PermaDesign → ERP). Un canal retour (ERP → PermaDesign, ex. pour pousser un stade *réalisé* après construction) est explicitement **hors périmètre** pour l'instant, mais reste compatible avec l'extensibilité déjà prévue du mécanisme d'historique de géométrie.
 

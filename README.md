@@ -13,7 +13,6 @@ export ERP, capture PermaGuild) sont **mockées** derrière des ports.
 
 - Python 3.12+
 - Node.js 20+
-- git (pour les points de contrôle JSON versionnés)
 
 ## Backend (FastAPI)
 
@@ -26,8 +25,7 @@ python3 -m venv .venv
 
 Au premier lancement : base `backend/permadesign.db` créée et préchargée
 (catalogue de types, terrain de démo avec zones, guildes, flux, un ELT, une
-capture terrain divergente et un rendement), dépôt git `backend/snapshots/`
-initialisé pour les points de contrôle.
+capture terrain divergente et un rendement).
 
 Tests : `.venv/bin/python -m pytest` (depuis `backend/`).
 
@@ -85,9 +83,10 @@ calcul d'écart par primitive.
 notation permacole complète sur bouton (fleur à 12 ombelles, persistée par
 scénario et couple modèle/version épinglé).
 
-**Sauvegarde/export** — points de contrôle JSON canoniques committés en git
-(`backend/snapshots/`), export ERP mock par diff (créations / mises à jour /
-archivages) avec attribution de références externes.
+**Sauvegarde/export** — versions de scénario immuables (nommées, numérotées,
+consultables en lecture seule), export ERP mock par diff avec la dernière
+version exportée (créations / mises à jour / archivages), attribution de
+références externes ; chaque export est enregistré comme version.
 
 **Scénarios** — création vide (héritant des CMP du Terrain), duplication
 (références externes réinitialisées, historique non copié), bascule par

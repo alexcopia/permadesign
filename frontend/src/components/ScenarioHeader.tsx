@@ -21,7 +21,7 @@ import { VersionsModal } from './VersionsModal'
 // En-tête persistant du canvas (spec 12.15), dans la barre d'application
 // commune de la suite (fil terrain › scénario, recherche d'éléments). Allégé : seuls le verrou d'édition,
 // l'annuler/rétablir et le partage restent à plat ; les actions plus rares
-// (nouveau scénario, versions, point de contrôle, export ERP, import, rapport, vue géométrie)
+// (nouveau scénario, versions, export ERP, import, rapport, vue géométrie)
 // sont regroupées dans un menu « ⋯ ».
 
 export function ScenarioHeader({
@@ -63,20 +63,14 @@ export function ScenarioHeader({
     setTimeout(() => setMessage(null), 6000)
   }
 
-  const pointDeControle = async () => {
-    const point = await api.creerPointDeControle(scenario.id)
-    signaler(
-      point.cree
-        ? `Point de contrôle enregistré (${point.commit})`
-        : 'État inchangé — aucun nouveau point de contrôle',
-    )
-  }
-
   const exporterErp = async () => {
     const resultat = await api.exporterVersErp(scenario.id)
     queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
+    // L'état exporté est enregistré comme version (base du prochain export).
     signaler(
-      `Export ERP : ${resultat.creations.length} création(s), ${resultat.mises_a_jour.length} mise(s) à jour, ${resultat.archivages.length} archivage(s)`,
+      resultat.version_creee
+        ? `Export ERP : ${resultat.creations.length} création(s), ${resultat.mises_a_jour.length} mise(s) à jour, ${resultat.archivages.length} archivage(s) — version ${resultat.version.version} enregistrée`
+        : `Export ERP : rien de changé depuis la version ${resultat.version.version} exportée`,
     )
   }
 
@@ -246,22 +240,10 @@ export function ScenarioHeader({
                       <button
                         type="button"
                         role="menuitem"
-                        disabled={!edition.enDesign}
-                        title="Snapshot JSON canonique versionné en git"
-                        onClick={() => {
-                          setMenuOuvert(false)
-                          void pointDeControle()
-                        }}
-                      >
-                        Point de contrôle
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
                         disabled={!edition.enDesign || !scenario.est_reference}
                         title={
                           scenario.est_reference
-                            ? 'Créer / mettre à jour les objets ERP de ce scénario'
+                            ? `Créer / mettre à jour les objets ERP de ce scénario (comparaison à la dernière version exportée${scenario.version_export_erp ? `, v${scenario.version_export_erp.version}` : ''})`
                             : 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
                         }
                         onClick={() => {

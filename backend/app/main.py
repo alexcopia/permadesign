@@ -26,13 +26,11 @@ from .migrations import appliquer_migrations
 from .seed import seed_si_vide
 from .ports.altimetrie import AltimetrieErreur
 from .services.erreurs import IntrouvableError, ValidationMetierError
-from .services.snapshots import initialiser_depot
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     appliquer_migrations(engine)
-    initialiser_depot()
     with SessionLocal() as session:
         seed_si_vide(session)
     yield
