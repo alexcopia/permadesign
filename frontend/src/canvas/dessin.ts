@@ -7,6 +7,7 @@ import { texture as definitionTexture } from './textures/textures'
 import {
   assombrir,
   COULEUR_BADGE,
+  COULEUR_RESSOURCES,
   COULEUR_SELECTION,
   COULEUR_ZONE_FONCTIONNELLE,
   couleurZonePermacole,
@@ -467,4 +468,19 @@ export function dessinerBadge(g: Graphics, p: Point2D) {
   g.fill(0xfdfbf5)
   g.circle(p.x, p.y + t * 0.45, 1.4)
   g.fill(0xfdfbf5)
+}
+
+// Pastille « ressources liées » (spec 10.5) : rond bois cerclé, deux maillons
+// de chaîne (lien vers d'autres outils via l'ERP). Forme distincte du badge de
+// signalement (triangle bleu).
+export function dessinerPastilleRessources(g: Graphics, p: Point2D) {
+  const r = 7.5
+  g.circle(p.x, p.y, r)
+  g.fill(COULEUR_RESSOURCES)
+  g.circle(p.x, p.y, r)
+  g.stroke({ width: 1.5, color: 0xfdfbf5 })
+  for (const d of [-1.6, 1.6]) {
+    g.roundRect(p.x + d - 2.6, p.y - d - 1.6, 5.2, 3.2, 1.6)
+    g.stroke({ width: 1.3, color: 0xfdfbf5 })
+  }
 }

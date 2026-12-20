@@ -40,6 +40,9 @@ export const COULEUR_SOL = 0xece5d3
 export const COULEUR_GRILLE = 0xd9d2c0
 export const COULEUR_FLUX = 0x55677a
 export const COULEUR_BADGE = 0x3d6b99 // bleu, jamais rouge/vert (spec 13.4)
+// Pastille « ressources liées par l'ERP » : rond (≠ triangle du signalement),
+// teinte bois, jamais rouge/vert (spec 13.4).
+export const COULEUR_RESSOURCES = 0x8a6a3e
 
 // Zone 6 : nature à part (bleu ardoise), rendue en trame de hachures obliques
 // par dessinerZone plutôt qu'en aplat.

@@ -102,7 +102,12 @@ cd frontend && npm run generate:types                       # → src/types/api.
   à la demande** (jamais stocké), liens d'ouverture **résolus par l'ERP**. ERP
   injoignable (`ErpIndisponible`, mock : `PERMADESIGN_ERP=indisponible`) →
   cache daté, `disponible=false`. Hors conception (jamais dans une version).
-  Front : section « Ressources liées » de la fiche Élément (`RessourcesLiees.tsx`).
+  Front : section « Ressources liées » de la fiche Élément (`RessourcesLiees.tsx`)
+  et **pastille** sur le plan (`useElementsAvecRessources` ; 2D :
+  `dessinerPastilleRessources`, rond bois à gauche du badge de signalement,
+  tous paliers ; 3D : sprite dans `ElementsDrapes`), masquable par le bouton
+  « Ressources » des HUD 2D/3D (`BasculeRessources`, `uiStore.afficherRessources`,
+  mémorisé).
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.

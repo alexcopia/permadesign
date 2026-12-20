@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 
 import {
   api,
@@ -19,6 +20,7 @@ import {
   type TerrainUpdate,
   type VersionCreate,
 } from './client'
+import { useUIStore } from '../state/uiStore'
 import { getToken, setToken } from './token'
 
 // --- Authentification & profil ---
@@ -351,6 +353,25 @@ export function useRafraichirRessources(scenarioId: number) {
     mutationFn: () => api.ressourcesLiees(scenarioId, true),
     onSuccess: (data) => queryClient.setQueryData(['scenarios', scenarioId, 'ressources-liees'], data),
   })
+}
+
+// Éléments du scénario auxquels l'ERP rattache au moins une ressource
+// (pastille sur le plan, en 2D et en 3D).
+// Vide quand l'utilisateur a masqué les pastilles.
+export function useElementsAvecRessources(scenario: ScenarioDetail): Set<number> {
+  const { data } = useRessourcesLiees(scenario.id)
+  const afficher = useUIStore((s) => s.afficherRessources)
+  return useMemo(
+    () =>
+      new Set(
+        afficher
+          ? scenario.elements
+              .filter((e) => e.reference_externe && (data?.par_reference[e.reference_externe]?.length ?? 0) > 0)
+              .map((e) => e.id)
+          : [],
+      ),
+    [data, scenario.elements, afficher],
+  )
 }
 
 // Détail d'une ressource, demandé à l'ERP à l'ouverture (jamais stocké).

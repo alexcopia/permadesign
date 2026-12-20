@@ -17,7 +17,7 @@ import type {
   SignalementScenario,
   TypeCatalogue,
 } from '../api/client'
-import { useTerrain } from '../api/hooks'
+import { useElementsAvecRessources, useTerrain } from '../api/hooks'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps, grilleVersGps } from '../utils/geo'
@@ -33,7 +33,13 @@ import {
   dessinerSolEtGrille,
 } from './couchesDessin'
 import { trierParProfondeur } from './depthSort'
-import { dessinerBadge, dessinerFleche, dessinerFlecheSolide, dessinerZone } from './dessin'
+import {
+  dessinerBadge,
+  dessinerFleche,
+  dessinerFlecheSolide,
+  dessinerPastilleRessources,
+  dessinerZone,
+} from './dessin'
 import { EchelleCarre } from './EchelleCarre'
 import { ElementSprite } from './ElementSprite'
 import { calculerEmprise, contourParcelle, dansEmprise, empriseVisible } from './emprise'
@@ -273,6 +279,7 @@ export function IsoCanvas({
   const zonesTriees = trierParProfondeur(zones)
 
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
+  const idsAvecRessources = useElementsAvecRessources(scenario)
   const idsAvecSignalement = new Set(
     signalements.filter((s) => s.statut === 'en_attente' && s.element_id != null).map((s) => s.element_id),
   )
@@ -707,6 +714,14 @@ export function IsoCanvas({
   const drawBadges = useCallback(
     (g: Graphics) => {
       g.clear()
+      // Ressources liées par l'ERP (spec 10.5) : à tous les paliers (un grand
+      // terrain se voit en entier aux paliers éloignés), masquables (HUD).
+      for (const id of idsAvecRessources) {
+        const element = elementsParId.get(id)
+        if (!element || !element.visible) continue
+        const p = mondeVersEcran(pointReference(geometrieAffichee(element).geometrie), camera)
+        dessinerPastilleRessources(g, { x: p.x - 14, y: p.y - 16 })
+      }
       if (palier > 2) return // les badges disparaissent aux paliers lecture seule (spec 12.6)
       for (const id of idsAvecSignalement) {
         const element = id != null ? elementsParId.get(id) : null
@@ -716,7 +731,7 @@ export function IsoCanvas({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [signalements, scenario.elements, camera, palier, vueGeometrie],
+    [signalements, idsAvecRessources, scenario.elements, camera, palier, vueGeometrie],
   )
 
   const drawPoignees = useCallback(
@@ -834,7 +849,16 @@ export function IsoCanvas({
       }}
       onPointerLeave={() => setSurvol(null)}
     >
-      <Application resizeTo={wrapperRef} background={COULEUR_FOND} antialias preserveDrawingBuffer>
+      <Application
+        resizeTo={wrapperRef}
+        background={COULEUR_FOND}
+        antialias
+        preserveDrawingBuffer
+        // Initialisation asynchrone : un cadrage fait avant qu'elle aboutisse
+        // (ouverture directe en 2D) ne serait pas dessiné ; on repose la caméra
+        // pour que toutes les couches se redessinent.
+        onInit={() => setCamera({ ...useUIStore.getState().camera })}
+      >
         <pixiContainer
           eventMode="static"
           hitArea={HIT_AREA}

@@ -4,9 +4,10 @@ import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, PerspectiveCamera } from 'three'
 
 import type { Catalogue, ReliefTerrain, ScenarioDetail } from '../api/client'
-import { COULEUR_SELECTION } from '../canvas/iconRegistry'
+import { pointReference } from '../canvas/geometrieUtils'
+import { COULEUR_RESSOURCES, COULEUR_SELECTION } from '../canvas/iconRegistry'
 import { useUIStore } from '../state/uiStore'
-import type { RepereScene } from './relief'
+import { grilleVersScene, type RepereScene } from './relief'
 import type { GeometrieTemporaire } from './useInteractions3D'
 import { construireRendus, type Libelle, type RenduPoint, type RenduSurface } from './rendusElements'
 
@@ -21,6 +22,7 @@ export function ElementsDrapes({
   rs,
   remplacement,
   texture,
+  idsRessources,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
@@ -29,6 +31,8 @@ export function ElementsDrapes({
   // Géométrie en cours de glisser (déplacement, poignée), affichée à la place.
   remplacement?: GeometrieTemporaire | null
   texture: CanvasTexture
+  // Éléments auxquels l'ERP rattache des ressources (pastille, spec 10.5).
+  idsRessources?: Set<number>
 }) {
   const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
   const selection = useUIStore((s) => s.selectionIds)
@@ -74,6 +78,7 @@ export function ElementsDrapes({
       {libelles.map((l) => (
         <Etiquette key={`t${l.id}`} libelle={l} />
       ))}
+      <PastillesRessources elements={scenario.elements} ids={idsRessources} relief={relief} rs={rs} />
     </>
   )
 }
@@ -155,6 +160,71 @@ function Pastille({
   )
 }
 
+
+// Pastilles « ressources liées » : sprite à taille fixe à l'écran, au-dessus du
+// point de référence de l'élément (même repère que le badge 2D).
+const HAUTEUR_PASTILLE_PX = 20
+const ELEVATION_PASTILLE_M = 1.4
+
+function PastillesRessources({
+  elements,
+  ids,
+  relief,
+  rs,
+}: {
+  elements: ScenarioDetail['elements']
+  ids?: Set<number>
+  relief: ReliefTerrain | null
+  rs: RepereScene
+}) {
+  const texture = useMemo(creerTexturePastille, [])
+  useEffect(() => () => texture.dispose(), [texture])
+  const camera = useThree((s) => s.camera)
+  const hauteurEcran = useThree((s) => s.size.height)
+  const positions = useMemo(
+    () =>
+      elements
+        .filter((e) => e.visible && ids?.has(e.id))
+        .map((e) => {
+          const p = grilleVersScene(pointReference(e.geometrie), relief, rs, ELEVATION_PASTILLE_M)
+          return { id: e.id, position: [p.x, p.y, p.z] as [number, number, number] }
+        }),
+    [elements, ids, relief, rs],
+  )
+  const fov = camera instanceof PerspectiveCamera ? camera.fov : 40
+  const echelle = (HAUTEUR_PASTILLE_PX * 2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, hauteurEcran)
+  return (
+    <>
+      {positions.map(({ id, position }) => (
+        <sprite key={id} position={position} scale={[echelle, echelle, 1]} renderOrder={11}>
+          <spriteMaterial map={texture} sizeAttenuation={false} transparent depthTest={false} />
+        </sprite>
+      ))}
+    </>
+  )
+}
+
+// Même dessin que la pastille 2D (dessinerPastilleRessources).
+function creerTexturePastille(): CanvasTexture {
+  const t = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = t
+  const ctx = canvas.getContext('2d')!
+  ctx.beginPath()
+  ctx.arc(t / 2, t / 2, t / 2 - 4, 0, Math.PI * 2)
+  ctx.fillStyle = `#${COULEUR_RESSOURCES.toString(16).padStart(6, '0')}`
+  ctx.fill()
+  ctx.lineWidth = 5
+  ctx.strokeStyle = '#fdfbf5'
+  ctx.stroke()
+  ctx.lineWidth = 4.5
+  for (const d of [-7, 7]) {
+    ctx.beginPath()
+    ctx.roundRect(t / 2 + d - 11, t / 2 - d - 7, 22, 14, 7)
+    ctx.stroke()
+  }
+  return new CanvasTexture(canvas)
+}
 
 // Libellé en sprite à taille fixe à l'écran (texte dessiné sur canvas) : pas
 // de Html drei, dont le démontage pendant un rendu produit des avertissements.

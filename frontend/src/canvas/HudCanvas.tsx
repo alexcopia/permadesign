@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
+import { BasculeRessources } from './BasculeRessources'
 import { useUIStore } from '../state/uiStore'
 
 // Boutons flottants du canvas : à droite la fiche au survol et le menu « Vue »
@@ -110,6 +111,7 @@ export function HudCanvas({
       </div>
       <div className="canvas-outils-vue">
         <BasculeMoteur />
+        <BasculeRessources />
         <button
           type="button"
           className="canvas-hud-btn"

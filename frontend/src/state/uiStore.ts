@@ -86,6 +86,11 @@ interface UIState {
   afficherVecteursPente: boolean
   setAfficherVecteursPente: (actif: boolean) => void
 
+  // Pastilles « ressources liées par l'ERP » sur le plan (2D et 3D), affichées
+  // par défaut ; préférence mémorisée.
+  afficherRessources: boolean
+  basculerRessources: () => void
+
   // Masquage en lecture (sans tenir le stylo) : local à l'affichage, jamais
   // enregistré (utils/visibiliteLocale.ts).
   visibiliteLocale: VisibiliteLocale
@@ -178,6 +183,12 @@ export const useUIStore = create<UIState>((set) => ({
 
   afficherVecteursPente: false,
   setAfficherVecteursPente: (actif) => set({ afficherVecteursPente: actif }),
+  afficherRessources: typeof localStorage === 'undefined' || localStorage.getItem('permadesign.ressources') !== '0',
+  basculerRessources: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.ressources', s.afficherRessources ? '0' : '1')
+      return { afficherRessources: !s.afficherRessources }
+    }),
   visibiliteLocale: {},
   setVisibiliteLocale: (cles, visible) =>
     set((s) => ({

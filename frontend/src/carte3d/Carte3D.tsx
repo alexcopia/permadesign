@@ -5,7 +5,13 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import type { Camera } from 'three'
 
 import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
-import { useImporterRelief, useModeleTerrain, useRelief, useTerrain } from '../api/hooks'
+import {
+  useElementsAvecRessources,
+  useImporterRelief,
+  useModeleTerrain,
+  useRelief,
+  useTerrain,
+} from '../api/hooks'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { pointDansPolygone } from '../canvas/hitTest'
 import { FicheSurvol } from '../canvas/FicheSurvol'
@@ -16,6 +22,7 @@ import type { Point2D } from '../canvas/projection'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps } from '../utils/geo'
 import { BasculeMoteur } from './BasculeMoteur'
+import { BasculeRessources } from '../canvas/BasculeRessources'
 import { ElementsDrapes } from './ElementsDrapes'
 import { creerTextureRonde } from './textures3d'
 import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
@@ -51,6 +58,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
   const { data: reliefInitial, isLoading } = useRelief(scenario.terrain_id)
   // Version consultée : le modelé courant ne lui correspond pas (même en cache),
   // relief initial seul.
+  const idsRessources = useElementsAvecRessources(scenario)
   const { data: modeleActuel } = useModeleTerrain(scenario.id, !scenario.version_consultee)
   const modele = scenario.version_consultee ? undefined : modeleActuel
   const [vueInitiale, setVueInitiale] = useState(false)
@@ -166,6 +174,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
               rs={rs}
               remplacement={interactions.geoTemporaire}
               texture={texture}
+              idsRessources={idsRessources}
             />
             <SurcouchesEdition3D
               scenario={scenario}
@@ -187,6 +196,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
 
       <div className="canvas-outils-vue">
         <BasculeMoteur />
+        <BasculeRessources />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
         </button>
