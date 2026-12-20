@@ -48,6 +48,9 @@ export type Ecart = components['schemas']['EcartOut']
 export type EtapeLivraison = components['schemas']['EtapeOut']
 export type LivraisonCreate = components['schemas']['LivraisonCreate']
 export type LivraisonResultat = components['schemas']['LivraisonResultatOut']
+export type RessourceLiee = components['schemas']['RessourceLieeOut']
+export type RessourcesScenario = components['schemas']['RessourcesScenarioOut']
+export type DetailRessource = components['schemas']['DetailRessourceOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type Climat = components['schemas']['ClimatOut']
@@ -330,6 +333,13 @@ export const api = {
   listerNotations: (scenarioId: number) =>
     request<Notation[]>(`/scenarios/${scenarioId}/notations`),
 
+  // Ressources liées par l'ERP (résumé en cache ; détail à la demande).
+  ressourcesLiees: (scenarioId: number, rafraichir = false) =>
+    request<RessourcesScenario>(`/scenarios/${scenarioId}/ressources-liees${rafraichir ? '?rafraichir=true' : ''}`),
+  detailRessource: (scenarioId: number, ressourceId: string) =>
+    request<DetailRessource>(
+      `/scenarios/${scenarioId}/ressources-liees/detail?ressource_id=${encodeURIComponent(ressourceId)}`,
+    ),
   // Livraison d'une version à l'ERP (étapes fournies par l'ERP).
   etapesLivraison: (scenarioId: number) =>
     request<EtapeLivraison[]>(`/scenarios/${scenarioId}/livraisons/etapes`),

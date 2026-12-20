@@ -1021,6 +1021,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/ressources-liees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ressources Liees
+         * @description Résumé des ressources liées aux éléments (cache rafraîchi s'il date ;
+         *     `rafraichir` force l'appel à l'ERP).
+         */
+        get: operations["ressources_liees_scenarios__scenario_id__ressources_liees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/ressources-liees/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detail Ressource
+         * @description Détail d'une ressource, demandé à l'ERP (jamais stocké).
+         */
+        get: operations["detail_ressource_scenarios__scenario_id__ressources_liees_detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rapport-config": {
         parameters: {
             query?: never;
@@ -1340,6 +1381,28 @@ export interface components {
         CodeProposeOut: {
             /** Code */
             code: string;
+        };
+        /**
+         * DetailRessourceOut
+         * @description Détail demandé à l'ERP (jamais stocké).
+         */
+        DetailRessourceOut: {
+            /** Id */
+            id: string;
+            /** Nature */
+            nature: string;
+            /** Libelle */
+            libelle: string;
+            /** Application */
+            application: string;
+            /** Lien */
+            lien: string | null;
+            /** Etat */
+            etat: string | null;
+            /** Details */
+            details: {
+                [key: string]: string;
+            }[];
         };
         /** DupliquerRequest */
         DupliquerRequest: {
@@ -2362,6 +2425,40 @@ export interface components {
              * @enum {string}
              */
             action: "appliquer" | "ignorer";
+        };
+        /**
+         * RessourceLieeOut
+         * @description Ressource que l'ERP rattache à un objet (spec 10.5), résumé en cache.
+         */
+        RessourceLieeOut: {
+            /** Ressource Id */
+            ressource_id: string;
+            /** Nature */
+            nature: string;
+            /** Libelle */
+            libelle: string;
+            /** Application */
+            application: string;
+            /** Lien */
+            lien: string | null;
+            /** Etat */
+            etat: string | null;
+            /**
+             * Synchronise Le
+             * Format: date-time
+             */
+            synchronise_le: string;
+        };
+        /** RessourcesScenarioOut */
+        RessourcesScenarioOut: {
+            /** Disponible */
+            disponible: boolean;
+            /** Synchronise Le */
+            synchronise_le: string | null;
+            /** Par Reference */
+            par_reference: {
+                [key: string]: components["schemas"]["RessourceLieeOut"][];
+            };
         };
         /** ResultatGeocodage */
         ResultatGeocodage: {
@@ -5050,6 +5147,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LivraisonResultatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ressources_liees_scenarios__scenario_id__ressources_liees_get: {
+        parameters: {
+            query?: {
+                rafraichir?: boolean;
+            };
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RessourcesScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_ressource_scenarios__scenario_id__ressources_liees_detail_get: {
+        parameters: {
+            query: {
+                ressource_id: string;
+            };
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailRessourceOut"];
                 };
             };
             /** @description Validation Error */

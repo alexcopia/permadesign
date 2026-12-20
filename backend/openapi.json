@@ -3544,7 +3544,7 @@
     "/scenarios/{scenario_id}/livraisons/etapes": {
       "get": {
         "tags": [
-          "livraisons"
+          "erp"
         ],
         "summary": "Etapes",
         "description": "Étapes proposées par l'ERP pour ce projet (maître du processus).",
@@ -3596,7 +3596,7 @@
     "/scenarios/{scenario_id}/livraisons": {
       "post": {
         "tags": [
-          "livraisons"
+          "erp"
         ],
         "summary": "Livrer",
         "description": "Livre une version à l'ERP (l'état actuel par défaut).",
@@ -3634,6 +3634,121 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LivraisonResultatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/ressources-liees": {
+      "get": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Ressources Liees",
+        "description": "Résumé des ressources liées aux éléments (cache rafraîchi s'il date ;\n`rafraichir` force l'appel à l'ERP).",
+        "operationId": "ressources_liees_scenarios__scenario_id__ressources_liees_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "rafraichir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Rafraichir"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RessourcesScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/ressources-liees/detail": {
+      "get": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Detail Ressource",
+        "description": "Détail d'une ressource, demandé à l'ERP (jamais stocké).",
+        "operationId": "detail_ressource_scenarios__scenario_id__ressources_liees_detail_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          },
+          {
+            "name": "ressource_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ressource Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailRessourceOut"
                 }
               }
             }
@@ -4459,6 +4574,70 @@
           "code"
         ],
         "title": "CodeProposeOut"
+      },
+      "DetailRessourceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nature": {
+            "type": "string",
+            "title": "Nature"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "application": {
+            "type": "string",
+            "title": "Application"
+          },
+          "lien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lien"
+          },
+          "etat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat"
+          },
+          "details": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nature",
+          "libelle",
+          "application",
+          "lien",
+          "etat",
+          "details"
+        ],
+        "title": "DetailRessourceOut",
+        "description": "Détail demandé à l'ERP (jamais stocké)."
       },
       "DupliquerRequest": {
         "properties": {
@@ -7710,6 +7889,102 @@
           "action"
         ],
         "title": "ResolutionRequest"
+      },
+      "RessourceLieeOut": {
+        "properties": {
+          "ressource_id": {
+            "type": "string",
+            "title": "Ressource Id"
+          },
+          "nature": {
+            "type": "string",
+            "title": "Nature"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "application": {
+            "type": "string",
+            "title": "Application"
+          },
+          "lien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lien"
+          },
+          "etat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etat"
+          },
+          "synchronise_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Synchronise Le"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ressource_id",
+          "nature",
+          "libelle",
+          "application",
+          "lien",
+          "etat",
+          "synchronise_le"
+        ],
+        "title": "RessourceLieeOut",
+        "description": "Ressource que l'ERP rattache à un objet (spec 10.5), résumé en cache."
+      },
+      "RessourcesScenarioOut": {
+        "properties": {
+          "disponible": {
+            "type": "boolean",
+            "title": "Disponible"
+          },
+          "synchronise_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synchronise Le"
+          },
+          "par_reference": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/RessourceLieeOut"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Par Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disponible",
+          "synchronise_le",
+          "par_reference"
+        ],
+        "title": "RessourcesScenarioOut"
       },
       "ResultatGeocodage": {
         "properties": {

@@ -96,6 +96,13 @@ cd frontend && npm run generate:types                       # → src/types/api.
   conception : exclues de l'empreinte des versions. Historique : les points de
   contrôle git puis l'export par comparaison (versions `export_erp`) ont été
   remplacés (migrations 0010-0011).
+- **Ressources liées par l'ERP** (spec §10.5 ; `services/ressources.py`, port
+  `ressources_erp`) : résumé en **cache** par référence ERP (`RessourceLiee`,
+  `SynchroRessources`, rafraîchi au-delà de 10 min ou sur demande), **détail
+  à la demande** (jamais stocké), liens d'ouverture **résolus par l'ERP**. ERP
+  injoignable (`ErpIndisponible`, mock : `PERMADESIGN_ERP=indisponible`) →
+  cache daté, `disponible=false`. Hors conception (jamais dans une version).
+  Front : section « Ressources liées » de la fiche Élément (`RessourcesLiees.tsx`).
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.

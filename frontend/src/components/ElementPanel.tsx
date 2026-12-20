@@ -21,6 +21,7 @@ import { texture as definitionTexture } from '../canvas/textures/textures'
 import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { RessourcesLiees } from './RessourcesLiees'
 import { TextureModal } from './TextureModal'
 import { VignetteType } from './VignetteType'
 
@@ -621,6 +622,8 @@ function DetailElement({
       )}
 
       {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}
+
+      <RessourcesLiees scenario={scenario} element={element} />
 
       <h3>Capture terrain</h3>
       {element.derniere_capture ? (

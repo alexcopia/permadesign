@@ -171,3 +171,36 @@ class LivraisonResultatOut(BaseModel):
     version: VersionOut
     version_creee: bool
     references_attribuees: dict[str, str]  # element_id -> reference_externe
+
+
+class RessourceLieeOut(BaseModel):
+    """Ressource que l'ERP rattache à un objet (spec 10.5), résumé en cache."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    ressource_id: str
+    nature: str
+    libelle: str
+    application: str
+    lien: str | None
+    etat: str | None
+    synchronise_le: datetime
+
+
+class RessourcesScenarioOut(BaseModel):
+    # False : ERP injoignable, résumé issu du cache (daté).
+    disponible: bool
+    synchronise_le: datetime | None
+    par_reference: dict[str, list[RessourceLieeOut]]
+
+
+class DetailRessourceOut(BaseModel):
+    """Détail demandé à l'ERP (jamais stocké)."""
+
+    id: str
+    nature: str
+    libelle: str
+    application: str
+    lien: str | None
+    etat: str | None
+    details: list[dict[str, str]]

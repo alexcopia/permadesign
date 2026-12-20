@@ -588,3 +588,36 @@ class Notation(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     scenario: Mapped[Scenario] = relationship(back_populates="notations")
+
+
+class RessourceLiee(Base):
+    """Résumé en cache d'une ressource que l'ERP rattache à un objet de
+    l'écosystème (spec 10.5) : implantation, produit, plans, maquette… Clé :
+    la référence ERP (partagée par les variantes d'un même objet réel). Hors
+    conception (jamais dans une version) ; le détail se demande à l'ERP."""
+
+    __tablename__ = "ressources_liees"
+    __table_args__ = (
+        UniqueConstraint("reference_externe", "ressource_id", name="uq_ressource_liee"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference_externe: Mapped[str] = mapped_column(String, index=True)
+    ressource_id: Mapped[str] = mapped_column(String)  # identifiant fourni par l'ERP
+    nature: Mapped[str] = mapped_column(String)  # implantation | produit | plans | maquette…
+    libelle: Mapped[str] = mapped_column(String)
+    application: Mapped[str] = mapped_column(String)
+    lien: Mapped[str | None] = mapped_column(String, nullable=True)  # ouverture, résolu par l'ERP
+    etat: Mapped[str | None] = mapped_column(String, nullable=True)
+    synchronise_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class SynchroRessources(Base):
+    """Dernière synchronisation des ressources d'une référence (y compris
+    quand l'ERP n'en rattache aucune)."""
+
+    __tablename__ = "synchro_ressources"
+
+    reference_externe: Mapped[str] = mapped_column(String, primary_key=True)
+    synchronise_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+

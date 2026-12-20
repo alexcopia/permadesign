@@ -335,6 +335,34 @@ export function useCreerVersion(scenarioId: number, terrainId: number) {
   })
 }
 
+// Ressources que l'ERP rattache aux éléments (spec 10.5) : résumé servi depuis
+// le cache du serveur (rafraîchi s'il date) ; `rafraichir` force l'appel à l'ERP.
+export function useRessourcesLiees(scenarioId: number) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'ressources-liees'],
+    queryFn: () => api.ressourcesLiees(scenarioId),
+    staleTime: 60_000,
+  })
+}
+
+export function useRafraichirRessources(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.ressourcesLiees(scenarioId, true),
+    onSuccess: (data) => queryClient.setQueryData(['scenarios', scenarioId, 'ressources-liees'], data),
+  })
+}
+
+// Détail d'une ressource, demandé à l'ERP à l'ouverture (jamais stocké).
+export function useDetailRessource(scenarioId: number, ressourceId: string | null) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'ressources-liees', 'detail', ressourceId],
+    queryFn: () => api.detailRessource(scenarioId, ressourceId!),
+    enabled: ressourceId !== null,
+    retry: false,
+  })
+}
+
 // Étapes de livraison proposées par l'ERP (maître du processus).
 export function useEtapesLivraison(scenarioId: number) {
   return useQuery({

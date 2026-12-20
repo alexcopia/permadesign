@@ -10,6 +10,7 @@ from .adapters.altimetrie_mock import AltimetrieMock
 from .adapters.climat_mock import ClimatMock
 from .adapters.evaluation_mock import EvaluationServiceMock
 from .adapters.livraison_erp_mock import LivraisonErpMock
+from .adapters.ressources_erp_mock import RessourcesErpMock
 from .adapters.import_permaguild_mock import PermaguildImportMock
 from .adapters.nominatim import NominatimGeocodingAdapter
 from .adapters.referentiel_guildes_mock import ReferentielGuildesMock
@@ -18,6 +19,7 @@ from .ports.altimetrie import AltimetriePort
 from .ports.climat import ClimatPort
 from .ports.evaluation import EvaluationServicePort
 from .ports.livraison_erp import LivraisonErpPort
+from .ports.ressources_erp import RessourcesErpPort
 from .ports.geocoding import GeocodingPort
 from .ports.import_permaguild import PermaguildImportPort
 from .ports.referentiel_guildes import ReferentielGuildesPort
@@ -211,6 +213,11 @@ def get_referentiel_guildes_port() -> ReferentielGuildesPort:
 @lru_cache
 def get_livraison_erp_port() -> LivraisonErpPort:
     return LivraisonErpMock()
+
+
+@lru_cache
+def get_ressources_erp_port() -> RessourcesErpPort:
+    return RessourcesErpMock()
 
 
 @lru_cache
