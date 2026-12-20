@@ -1687,6 +1687,63 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/versions/{version_id}/scenario": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Scenario A La Version",
+        "description": "Le scénario tel qu'il était à cette version, en lecture seule.",
+        "operationId": "scenario_a_la_version_scenarios__scenario_id__versions__version_id__scenario_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/elements": {
       "post": {
         "tags": [
@@ -7775,6 +7832,16 @@
           "je_suis_editeur": {
             "type": "boolean",
             "title": "Je Suis Editeur"
+          },
+          "version_consultee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

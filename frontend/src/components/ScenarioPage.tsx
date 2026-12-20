@@ -1,8 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { api, type FluxCreate } from '../api/client'
-import { useCatalogue, useCreerFlux, useScenario, useSignalements, useTerrain, useTypesFlux } from '../api/hooks'
+import {
+  useCatalogue,
+  useCreerFlux,
+  useScenario,
+  useScenarioVersion,
+  useSignalements,
+  useTerrain,
+  useTypesFlux,
+} from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
 import { editionPossible, palierPourZoom } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
@@ -32,9 +40,13 @@ const ONGLETS: { cle: PanneauLateral; libelle: string; titre: string }[] = [
 ]
 
 export function ScenarioPage() {
-  const { scenarioId } = useParams()
+  const { scenarioId, versionId } = useParams()
   const id = Number(scenarioId)
-  const { data: scenario, isLoading, error } = useScenario(id)
+  // Version consultée (lecture seule d'un instantané) ou état actuel.
+  const idVersion = versionId ? Number(versionId) : null
+  const actuel = useScenario(id, idVersion === null)
+  const aLaVersion = useScenarioVersion(id, idVersion)
+  const { data: scenario, isLoading, error } = idVersion === null ? actuel : aLaVersion
   const { data: catalogue } = useCatalogue()
   const { data: signalements } = useSignalements(id)
   const { data: terrain } = useTerrain(scenario?.terrain_id ?? 0)
@@ -79,7 +91,7 @@ export function ScenarioPage() {
     desarmerOutil()
     setModeFlux(false)
     useHistoriqueStore.getState().reinitialiser()
-  }, [id, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
+  }, [id, idVersion, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
   // Une sélection ramène le panneau « Élément » par défaut — sauf si le panneau
   // courant est épinglé (l'utilisateur reste alors sur sa vue, ex. Perspectives).
@@ -93,6 +105,12 @@ export function ScenarioPage() {
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
+  const version = scenario.version_consultee ?? null
+  // Une version ne montre que son instantané : pas d'indicateurs, signalements
+  // ni notation (calculés sur l'état actuel).
+  const onglets = version ? ONGLETS.filter((o) => o.cle === 'element' || o.cle === 'calques') : ONGLETS
+  const signalementsAffiches = version ? [] : (signalements ?? [])
+  const panneauAffiche = onglets.some((o) => o.cle === panneau) ? panneau : 'element'
   // Édition possible uniquement en mode design (droits + verrou), à l'esquisse
   // et à un palier de zoom éditable (2D ; la carte 3D n'a pas de paliers).
   const peutEditer =
@@ -116,6 +134,17 @@ export function ScenarioPage() {
         edition={edition}
         onOuvrirParametres={() => setParametresOuverts(true)}
       />
+      {version && (
+        <div className="bandeau-version" role="status">
+          <span className="version-badge">v{version.version}</span>
+          Version « {version.nom} » du{' '}
+          {new Date(version.cree_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}
+          {version.auteur ? ` par ${version.auteur}` : ''} — lecture seule.
+          <Link to={`/scenarios/${scenario.id}`} className="bouton-lien">
+            Revenir à l’état actuel
+          </Link>
+        </div>
+      )}
       {edition.message && (
         <div className="bandeau-edition" role="status">
           {edition.message}
@@ -129,7 +158,7 @@ export function ScenarioPage() {
             barre de construction en bas. Mode viewer épuré : pas de catalogue
             hors mode design ; panneaux masquables (hamburger). */}
         <div className="scene-centrale">
-        {!panneauxMasques && <BarreRessources scenario={scenario} />}
+        {!panneauxMasques && !version && <BarreRessources scenario={scenario} />}
         {moteur3D ? (
           <Suspense fallback={<div className="canvas-wrapper" />}>
             <Carte3D
@@ -143,7 +172,7 @@ export function ScenarioPage() {
           <IsoCanvas
             scenario={scenario}
             catalogue={catalogue}
-            signalements={signalements ?? []}
+            signalements={signalementsAffiches}
             onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
             editable={edition.enDesign}
           />
@@ -159,11 +188,11 @@ export function ScenarioPage() {
         {!panneauxMasques && (
         <aside className="panneau-lateral fiche-jeu">
           <nav className="onglets">
-            {ONGLETS.map((o) => (
+            {onglets.map((o) => (
               <button
                 key={o.cle}
                 type="button"
-                className={panneau === o.cle ? 'actif' : ''}
+                className={panneauAffiche === o.cle ? 'actif' : ''}
                 onClick={() => setPanneau(o.cle)}
                 title={o.titre}
               >
@@ -189,13 +218,13 @@ export function ScenarioPage() {
             </button>
           </nav>
           <div className="panneau-contenu">
-            {panneau === 'element' &&
+            {panneauAffiche === 'element' &&
               (fluxSelectionne ? (
                 <FluxPanel scenario={scenario} flux={fluxSelectionne} />
               ) : (
                 <ElementPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
               ))}
-            {panneau === 'calques' && (
+            {panneauAffiche === 'calques' && (
               <LayersPanel
                 scenario={scenario}
                 catalogue={catalogue}
@@ -204,11 +233,11 @@ export function ScenarioPage() {
                 raisonMasquage="Passez en édition (bouton « Éditer ») pour masquer ou afficher"
               />
             )}
-            {panneau === 'signalements' && (
+            {panneauAffiche === 'signalements' && (
               <SignalementsPanel scenario={scenario} signalements={signalements ?? []} />
             )}
-            {panneau === 'tableau_bord' && <DashboardPanel scenario={scenario} />}
-            {panneau === 'notation' && <NotationPanel scenario={scenario} />}
+            {panneauAffiche === 'tableau_bord' && <DashboardPanel scenario={scenario} />}
+            {panneauAffiche === 'notation' && <NotationPanel scenario={scenario} />}
           </div>
         </aside>
         )}

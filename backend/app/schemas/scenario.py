@@ -96,6 +96,8 @@ class ScenarioDetailOut(ScenarioOut):
     proprietaire: str | None
     editeur_actif: EditeurActif | None
     je_suis_editeur: bool
+    # Version consultée (lecture seule d'un instantané) ; null = état actuel.
+    version_consultee: "VersionOut | None" = None
 
 
 class DupliquerRequest(BaseModel):
@@ -131,3 +133,6 @@ class VerrouActionOut(VerrouOut):
     # `accorde` pour l'acquisition, `detenu` pour le battement.
     accorde: bool | None = None
     detenu: bool | None = None
+
+
+ScenarioDetailOut.model_rebuild()

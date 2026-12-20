@@ -15,15 +15,18 @@ _adapter = TypeAdapter(Geometrie)
 FACTEURS_ANNUELS = {"jour": 365.0, "semaine": 52.0, "mois": 12.0, "saison": 4.0, "an": 1.0}
 
 
-def calculer_distance(session: Session, flux: Flux) -> float | None:
+def calculer_distance(session: Session, flux: Flux, trouver=None) -> float | None:
     """Longueur du chemin rattaché si renseigné, sinon vol d'oiseau entre les
-    points de référence des deux extrémités (spec 7.1)."""
+    points de référence des deux extrémités (spec 7.1). `trouver(id)` : source
+    des éléments (par défaut la base ; une version de scénario fournit les
+    siens)."""
+    trouver = trouver or (lambda element_id: session.get(Element, element_id))
     if flux.chemin_id is not None:
-        chemin = session.get(Element, flux.chemin_id)
+        chemin = trouver(flux.chemin_id)
         if chemin is not None:
             return longueur(_adapter.validate_python(chemin.geometrie))
-    source = session.get(Element, flux.source_id)
-    destination = session.get(Element, flux.destination_id)
+    source = trouver(flux.source_id)
+    destination = trouver(flux.destination_id)
     if source is None or destination is None:
         return None
     return distance_vol_oiseau(
@@ -32,8 +35,8 @@ def calculer_distance(session: Session, flux: Flux) -> float | None:
     )
 
 
-def serialiser(session: Session, flux: Flux, taille_cellule_m: float) -> dict:
-    distance = calculer_distance(session, flux)
+def serialiser(session: Session, flux: Flux, taille_cellule_m: float, trouver=None) -> dict:
+    distance = calculer_distance(session, flux, trouver)
     return {
         "id": flux.id,
         "scenario_id": flux.scenario_id,

@@ -34,6 +34,7 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/terrains/:terrainId" element={<TerrainPage />} />
       <Route path="/scenarios/:scenarioId" element={<ScenarioPage />} />
+      <Route path="/scenarios/:scenarioId/versions/:versionId" element={<ScenarioPage />} />
       <Route
         path="/terrains/:terrainId/limites"
         element={

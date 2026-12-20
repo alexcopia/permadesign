@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { ScenarioDetail } from '../api/client'
 import { useCreerVersion, usePropositionVersion, useVersions } from '../api/hooks'
@@ -53,7 +54,7 @@ export function VersionsModal({
           </p>
         )}
 
-        {peutCreer && (
+        {peutCreer && !scenario.version_consultee && (
           <form
             className="version-formulaire"
             onSubmit={(e) => {
@@ -94,9 +95,9 @@ export function VersionsModal({
         {versions?.length === 0 && <p className="placeholder">Aucune version enregistrée.</p>}
         <ol className="versions-liste">
           {[...(versions ?? [])].reverse().map((v) => (
-            <li key={v.id}>
+            <li key={v.id} className={scenario.version_consultee?.id === v.id ? 'consultee' : undefined}>
               <span className="version-badge">v{v.version}</span>
-              <div>
+              <div className="version-corps">
                 <strong>{v.nom}</strong>
                 {v.origine === 'derivation' && <span className="badge-public">base de dérivation</span>}
                 {v.description && <p>{v.description}</p>}
@@ -105,6 +106,18 @@ export function VersionsModal({
                   {v.auteur ? ` · ${v.auteur}` : ''}
                 </span>
               </div>
+              {scenario.version_consultee?.id === v.id ? (
+                <span className="hint">affichée</span>
+              ) : (
+                <Link
+                  to={`/scenarios/${scenario.id}/versions/${v.id}`}
+                  className="bouton-lien"
+                  onClick={onFermer}
+                  title="Ouvrir cette version en lecture seule"
+                >
+                  Ouvrir
+                </Link>
+              )}
             </li>
           ))}
         </ol>

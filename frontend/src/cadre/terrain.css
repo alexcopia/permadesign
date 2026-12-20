@@ -520,3 +520,37 @@
   color: var(--pc-vert-700);
   font-size: var(--pc-taille-s);
 }
+
+.versions-liste .version-corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.versions-liste li.consultee {
+  border-color: var(--pc-ciel-500);
+  background: var(--pc-ciel-100);
+}
+
+.versions-liste .bouton-lien {
+  height: 28px;
+  font-size: var(--pc-taille-s);
+}
+
+/* Bandeau d'une version consultée (lecture seule). */
+.bandeau-version {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 1rem;
+  background: var(--pc-ciel-100);
+  border-bottom: 1px solid var(--pc-ciel-500);
+  color: var(--pc-terre-900);
+  font-size: var(--pc-taille-m);
+}
+
+.bandeau-version .bouton-lien {
+  margin-left: auto;
+  height: 28px;
+  background: var(--pc-papier-clair);
+  color: var(--pc-terre-900);
+}

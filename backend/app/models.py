@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    DDL,
     JSON,
     Boolean,
     DateTime,
@@ -231,6 +232,19 @@ class VersionScenario(Base):
 @event.listens_for(VersionScenario, "before_update")
 def _version_immuable(_mapper, _connexion, version: VersionScenario) -> None:
     raise ValueError(f"La version {version.version} est immuable")
+
+
+# Immuabilité garantie par la base elle-même (y compris en SQL direct) : toute
+# modification ou suppression d'une version est refusée. Mêmes triggers dans la
+# migration 0009 ; ici pour les bases créées par create_all (tests).
+TRIGGERS_VERSIONS_IMMUABLES = [
+    "CREATE TRIGGER versions_scenario_sans_modification BEFORE UPDATE ON versions_scenario "
+    "BEGIN SELECT RAISE(ABORT, 'Version de scénario immuable : modification refusée'); END",
+    "CREATE TRIGGER versions_scenario_sans_suppression BEFORE DELETE ON versions_scenario "
+    "BEGIN SELECT RAISE(ABORT, 'Version de scénario immuable : suppression refusée'); END",
+]
+for _sql in TRIGGERS_VERSIONS_IMMUABLES:
+    event.listen(VersionScenario.__table__, "after_create", DDL(_sql).execute_if(dialect="sqlite"))
 
 
 class JetonIntegration(Base):

@@ -494,6 +494,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/versions/{version_id}/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scenario A La Version
+         * @description Le scénario tel qu'il était à cette version, en lecture seule.
+         */
+        get: operations["scenario_a_la_version_scenarios__scenario_id__versions__version_id__scenario_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/elements": {
         parameters: {
             query?: never;
@@ -2380,6 +2400,7 @@ export interface components {
             editeur_actif: components["schemas"]["EditeurActif"] | null;
             /** Je Suis Editeur */
             je_suis_editeur: boolean;
+            version_consultee?: components["schemas"]["VersionOut"] | null;
         };
         /** ScenarioOut */
         ScenarioOut: {
@@ -3769,6 +3790,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scenario_a_la_version_scenarios__scenario_id__versions__version_id__scenario_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: number;
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioDetailOut"];
+                };
             };
             /** @description Validation Error */
             422: {

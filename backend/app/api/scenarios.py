@@ -325,3 +325,14 @@ def liberer_verrou(
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     verrou_service.liberer(session, scenario, user)
+
+
+@router.get("/scenarios/{scenario_id}/versions/{version_id}/scenario", response_model=ScenarioDetailOut)
+def scenario_a_la_version(
+    version_id: int,
+    session: Session = Depends(get_session),
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+):
+    """Le scénario tel qu'il était à cette version, en lecture seule."""
+    version = versions_service.obtenir_version(session, scenario.id, version_id)
+    return versions_service.scenario_depuis_version(session, version, _version_out(version))

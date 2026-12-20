@@ -177,11 +177,11 @@ export function useRelief(terrainId: number) {
 
 // Modelé du terrain du scénario (ouvrages : déblai / remblai). Sous la clé du
 // scénario : rafraîchi avec lui à chaque modification d'élément.
-export function useModeleTerrain(scenarioId: number) {
+export function useModeleTerrain(scenarioId: number, actif = true) {
   return useQuery({
     queryKey: ['scenarios', scenarioId, 'modele-terrain'],
     queryFn: () => api.obtenirModeleTerrain(scenarioId),
-    enabled: scenarioId > 0,
+    enabled: actif && scenarioId > 0,
   })
 }
 
@@ -227,10 +227,21 @@ export function useScenarios(terrainId: number) {
   })
 }
 
-export function useScenario(scenarioId: number) {
+export function useScenario(scenarioId: number, actif = true) {
   return useQuery({
     queryKey: ['scenarios', scenarioId],
     queryFn: () => api.obtenirScenario(scenarioId),
+    enabled: actif,
+  })
+}
+
+// Scénario à une version donnée : instantané immuable, jamais périmé.
+export function useScenarioVersion(scenarioId: number, versionId: number | null) {
+  return useQuery({
+    queryKey: ['scenarios', scenarioId, 'versions', versionId, 'scenario'],
+    queryFn: () => api.obtenirScenarioVersion(scenarioId, versionId!),
+    enabled: versionId !== null,
+    staleTime: Infinity,
   })
 }
 

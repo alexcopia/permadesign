@@ -228,6 +228,9 @@ export const api = {
   listerVersions: (scenarioId: number) => request<VersionScenario[]>(`/scenarios/${scenarioId}/versions`),
   propositionVersion: (scenarioId: number) =>
     request<PropositionVersion>(`/scenarios/${scenarioId}/versions/proposition`),
+  // Le scénario tel qu'il était à une version (lecture seule).
+  obtenirScenarioVersion: (scenarioId: number, versionId: number) =>
+    request<ScenarioDetail>(`/scenarios/${scenarioId}/versions/${versionId}/scenario`),
   creerVersion: (scenarioId: number, data: VersionCreate) =>
     request<VersionScenario>(`/scenarios/${scenarioId}/versions`, post(data)),
   obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),

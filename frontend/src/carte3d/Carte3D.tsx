@@ -49,7 +49,10 @@ interface Props {
 export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true }: Props) {
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const { data: reliefInitial, isLoading } = useRelief(scenario.terrain_id)
-  const { data: modele } = useModeleTerrain(scenario.id)
+  // Version consultée : le modelé courant ne lui correspond pas (même en cache),
+  // relief initial seul.
+  const { data: modeleActuel } = useModeleTerrain(scenario.id, !scenario.version_consultee)
+  const modele = scenario.version_consultee ? undefined : modeleActuel
   const [vueInitiale, setVueInitiale] = useState(false)
   const [deblaiRemblai, setDeblaiRemblai] = useState(true)
   const importer = useImporterRelief(scenario.terrain_id)

@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from ..models import Annotation, Element, Flux, Perspective, Scenario, VersionScenario
 from .erreurs import IntrouvableError, ValidationMetierError
+from . import elements as elements_service
+from . import flux as flux_service
 from .scenarios import dupliquer_scenario, obtenir_scenario
 
 DESCRIPTION_INITIALE = "Scénario initial"
@@ -154,3 +156,62 @@ def obtenir_version(session: Session, scenario_id: int, version_id: int) -> Vers
     if version is None or version.scenario_id != scenario_id:
         raise IntrouvableError(f"Version {version_id} introuvable")
     return version
+
+
+def _objets(modele, lignes: list[dict]) -> list:
+    """Objets ORM **transitoires** (jamais ajoutés à la session) reconstitués
+    depuis un instantané, pour réutiliser les sérialiseurs habituels."""
+    colonnes = {c.key: c for c in modele.__mapper__.column_attrs}
+    objets = []
+    for ligne in lignes:
+        valeurs = {}
+        for cle, valeur in ligne.items():
+            if cle not in colonnes:
+                continue  # colonne disparue depuis l'instantané
+            type_ = colonnes[cle].columns[0].type
+            if isinstance(valeur, str) and getattr(type_, "python_type", None) is datetime:
+                valeur = datetime.fromisoformat(valeur)
+            valeurs[cle] = valeur
+        objets.append(modele(**valeurs))
+    return objets
+
+
+def scenario_depuis_version(session: Session, version: VersionScenario, version_out: dict) -> dict:
+    """Détail du scénario tel qu'il était à cette version (lecture seule) :
+    même forme que GET /scenarios/{id}, sans habilitation d'écriture."""
+    contenu = version.contenu
+    scenario = version.scenario
+    elements = _objets(Element, contenu.get("elements_terrain", []) + contenu.get("elements", []))
+    par_id = {e.id: e for e in elements}
+    taille = scenario.terrain.taille_cellule_m
+    existants = set(par_id)
+    perspectives = [
+        {**p, "element_ids": [i for i in (p.get("element_ids") or []) if i in existants]}
+        for p in contenu.get("perspectives", [])
+    ]
+    return {
+        "id": scenario.id,
+        "terrain_id": scenario.terrain_id,
+        "nom": contenu["scenario"]["nom"],
+        "description": contenu["scenario"].get("description"),
+        "modele_evaluation": scenario.modele_evaluation,
+        "version_evaluation": scenario.version_evaluation,
+        "owner_id": scenario.owner_id,
+        "visibilite": scenario.visibilite,
+        "est_reference": scenario.est_reference,
+        "version_origine": scenario.version_origine,
+        "derniere_version": scenario.derniere_version,
+        "elements": [elements_service.serialiser(e) for e in elements],
+        "flux": [
+            flux_service.serialiser(session, f, taille, trouver=par_id.get)
+            for f in _objets(Flux, contenu.get("flux", []))
+        ],
+        "perspectives": perspectives,
+        "annotations": contenu.get("annotations", []),
+        "nb_signalements_en_attente": 0,
+        "mon_role": "viewer",
+        "proprietaire": scenario.owner.nom if scenario.owner else None,
+        "editeur_actif": None,
+        "je_suis_editeur": False,
+        "version_consultee": version_out,
+    }

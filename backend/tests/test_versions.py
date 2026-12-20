@@ -103,3 +103,63 @@ def test_droits_et_description(terrain):
     t2 = api.post("/terrains", json={"nom": "Autre", **POS}, headers=h).json()
     r = api.post(f"/terrains/{t2['id']}/scenarios", json={"nom": "B", "depuis_scenario_id": a["id"]}, headers=h)
     assert r.status_code == 422
+
+
+def test_ouvrir_une_version_en_lecture(terrain):
+    api, h, t = terrain
+    a = api.post(f"/terrains/{t['id']}/scenarios", json={"nom": "A"}, headers=h).json()
+    e1 = _element(api, h, a["id"], 1)
+    e2 = _element(api, h, a["id"], 9)
+    api.post(f"/scenarios/{a['id']}/verrou/acquerir", headers=h)
+    api.post(
+        f"/scenarios/{a['id']}/flux",
+        json={"type_flux_libre": "eau", "source_id": e1["id"], "destination_id": e2["id"]},
+        headers=h,
+    )
+    api.post(f"/scenarios/{a['id']}/verrou/liberer", headers=h)
+    v = api.post(f"/scenarios/{a['id']}/versions", json={"nom": "APS"}, headers=h).json()
+    # Le scénario évolue ensuite : élément déplacé, renommage, nouvel élément.
+    api.post(f"/scenarios/{a['id']}/verrou/acquerir", headers=h)
+    api.put(f"/elements/{e1['id']}", json={"geometrie": {"type": "point", "x": 50, "y": 0}}, headers=h)
+    api.post(f"/scenarios/{a['id']}/verrou/liberer", headers=h)
+    _element(api, h, a["id"], 20)
+    api.put(f"/scenarios/{a['id']}", json={"nom": "A bis"}, headers=h)
+
+    actuel = api.get(f"/scenarios/{a['id']}", headers=h).json()
+    assert next(e for e in actuel["elements"] if e["id"] == e1["id"])["geometrie"]["x"] == 50
+    assert actuel["version_consultee"] is None
+
+    r = api.get(f"/scenarios/{a['id']}/versions/{v['id']}/scenario", headers=h)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["nom"] == "A" and d["mon_role"] == "viewer" and not d["je_suis_editeur"]
+    assert d["version_consultee"]["version"] == "1.0"
+    propres = [e for e in d["elements"] if e["scenario_id"] == a["id"]]
+    assert len(propres) == 2
+    assert next(e for e in propres if e["id"] == e1["id"])["geometrie"]["x"] == 1
+    assert d["flux"][0]["distance"] == pytest.approx(8)
+    # Lecture réservée à qui peut lire le scénario.
+    autre = _auth(api, "a@x.y")
+    assert api.get(f"/scenarios/{a['id']}/versions/{v['id']}/scenario", headers=autre).status_code == 403
+
+
+def test_base_refuse_modification_et_suppression(session):
+    """Triggers SQLite : l'immuabilité tient même en SQL direct."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models import Scenario, Terrain
+
+    t = Terrain(nom="T", ancrage_lat=0, ancrage_lon=0)
+    session.add(t)
+    session.flush()
+    sc = Scenario(terrain_id=t.id, nom="S")
+    session.add(sc)
+    session.flush()
+    session.add(VersionScenario(scenario_id=sc.id, version="1.0", nom="V", contenu={}, empreinte="x"))
+    session.flush()
+    for sql in ("UPDATE versions_scenario SET nom = 'autre'", "DELETE FROM versions_scenario"):
+        with pytest.raises(IntegrityError, match="immuable"):
+            with session.begin_nested():
+                session.execute(text(sql))
+    assert session.execute(text("SELECT nom FROM versions_scenario")).scalar_one() == "V"

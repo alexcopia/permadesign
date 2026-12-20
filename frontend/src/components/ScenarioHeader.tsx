@@ -81,6 +81,7 @@ export function ScenarioHeader({
   }
 
   const terrainNom = terrain?.nom ?? 'Terrain'
+  const version = scenario.version_consultee
 
   return (
     <>
@@ -116,220 +117,227 @@ export function ScenarioHeader({
         ]}
         centre={<RechercheElements scenario={scenario} catalogue={catalogue} />}
         actions={
-          <>
-            {/* Verrou d'édition : un seul éditeur actif à la fois (qui « tient le stylo »). */}
-            {edition.enDesign ? (
-              <div className="mode-edition actif">
+          version ? (
+            // Version consultée : lecture seule, seules les versions restent accessibles.
+            <button type="button" onClick={() => setVersionsOuvertes(true)} title="Versions du scénario">
+              Versions…
+            </button>
+          ) : (
+            <>
+              {/* Verrou d'édition : un seul éditeur actif à la fois (qui « tient le stylo »). */}
+              {edition.enDesign ? (
+                <div className="mode-edition actif">
+                  <button
+                    type="button"
+                    title="Vous tenez le stylo (verrou d'édition)"
+                    onClick={() => void edition.passerEnLecture()}
+                  >
+                    Passer en lecture
+                  </button>
+                </div>
+              ) : !edition.peutDemander ? (
+                <span className="badge-mode lecture">👁 Lecture seule</span>
+              ) : edition.editeurActif && !edition.estProprietaire ? (
+                <span className="badge-mode lecture" title="Édition verrouillée par un autre utilisateur">
+                  👁 Édité par {edition.editeurActif.nom}
+                </span>
+              ) : (
                 <button
                   type="button"
-                  title="Vous tenez le stylo (verrou d'édition)"
-                  onClick={() => void edition.passerEnLecture()}
+                  className={edition.editeurActif ? 'rouge' : 'primaire'}
+                  title={
+                    edition.editeurActif
+                      ? `Reprendre le stylo à ${edition.editeurActif.nom} (préemption propriétaire)`
+                      : undefined
+                  }
+                  onClick={() => void edition.prendreLaMain()}
                 >
-                  Passer en lecture
+                  {edition.editeurActif ? 'Préempter' : 'Éditer'}
                 </button>
-              </div>
-            ) : !edition.peutDemander ? (
-              <span className="badge-mode lecture">👁 Lecture seule</span>
-            ) : edition.editeurActif && !edition.estProprietaire ? (
-              <span className="badge-mode lecture" title="Édition verrouillée par un autre utilisateur">
-                👁 Édité par {edition.editeurActif.nom}
-              </span>
-            ) : (
+              )}
+
+              <span className="separateur" />
+
               <button
                 type="button"
-                className={edition.editeurActif ? 'rouge' : 'primaire'}
-                title={
-                  edition.editeurActif
-                    ? `Reprendre le stylo à ${edition.editeurActif.nom} (préemption propriétaire)`
-                    : undefined
-                }
-                onClick={() => void edition.prendreLaMain()}
+                title="Annuler (Ctrl+Z)"
+                disabled={!peutAnnuler}
+                onClick={() => void annuler()}
               >
-                {edition.editeurActif ? 'Préempter' : 'Éditer'}
+                ↶
               </button>
-            )}
-
-            <span className="separateur" />
-
-            <button
-              type="button"
-              title="Annuler (Ctrl+Z)"
-              disabled={!peutAnnuler}
-              onClick={() => void annuler()}
-            >
-              ↶
-            </button>
-            <button
-              type="button"
-              title="Rétablir (Ctrl+Y)"
-              disabled={!peutRefaire}
-              onClick={() => void refaire()}
-            >
-              ↷
-            </button>
-
-            <span className="barre-app-sep" />
-
-            {message && <span className="toast">{message}</span>}
-
-            <button
-              type="button"
-              className="badge-signalements"
-              onClick={() => setPanneau('signalements')}
-              title="Signalements en attente"
-            >
-              ⚠ {nbSignalements}
-            </button>
-
-            {edition.estProprietaire && (
-              <button type="button" onClick={() => setPartageOuvert(true)} title="Partager ce scénario">
-                Partager{scenario.visibilite === 'public' ? ' · public' : ''}
-              </button>
-            )}
-
-            {/* Menu des actions moins fréquentes. */}
-            <div className="menu-actions">
               <button
                 type="button"
-                className="menu-actions-declencheur"
-                onClick={() => setMenuOuvert((o) => !o)}
-                aria-haspopup="menu"
-                aria-expanded={menuOuvert}
-                title="Plus d'actions"
+                title="Rétablir (Ctrl+Y)"
+                disabled={!peutRefaire}
+                onClick={() => void refaire()}
               >
-                ⋯
+                ↷
               </button>
-              {menuOuvert && (
-                <>
-                  <div className="menu-profil-fond" onClick={() => setMenuOuvert(false)} />
-                  <div className="menu-actions-liste" role="menu">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      title="Initial (terrain vide) ou dérivé d'un scénario (instantané immuable du scénario de départ)"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setNouveauOuvert(true)
-                      }}
-                    >
-                      Nouveau scénario…
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      title="Instantanés immuables, nommés et numérotés, du scénario"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setVersionsOuvertes(true)
-                      }}
-                    >
-                      Versions{scenario.derniere_version ? ` (v${scenario.derniere_version})` : ''}…
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={scenario.mon_role === 'viewer'}
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setDescriptionOuverte(true)
-                      }}
-                    >
-                      Nom et description…
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!edition.enDesign}
-                      title="Snapshot JSON canonique versionné en git"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        void pointDeControle()
-                      }}
-                    >
-                      Point de contrôle
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!edition.enDesign || !scenario.est_reference}
-                      title={
-                        scenario.est_reference
-                          ? 'Créer / mettre à jour les objets ERP de ce scénario'
-                          : 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
-                      }
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        void exporterErp()
-                      }}
-                    >
-                      Exporter vers l'ERP
-                    </button>
-                    {edition.estProprietaire && !scenario.est_reference && (
+
+              <span className="barre-app-sep" />
+
+              {message && <span className="toast">{message}</span>}
+
+              <button
+                type="button"
+                className="badge-signalements"
+                onClick={() => setPanneau('signalements')}
+                title="Signalements en attente"
+              >
+                ⚠ {nbSignalements}
+              </button>
+
+              {edition.estProprietaire && (
+                <button type="button" onClick={() => setPartageOuvert(true)} title="Partager ce scénario">
+                  Partager{scenario.visibilite === 'public' ? ' · public' : ''}
+                </button>
+              )}
+
+              {/* Menu des actions moins fréquentes. */}
+              <div className="menu-actions">
+                <button
+                  type="button"
+                  className="menu-actions-declencheur"
+                  onClick={() => setMenuOuvert((o) => !o)}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOuvert}
+                  title="Plus d'actions"
+                >
+                  ⋯
+                </button>
+                {menuOuvert && (
+                  <>
+                    <div className="menu-profil-fond" onClick={() => setMenuOuvert(false)} />
+                    <div className="menu-actions-liste" role="menu">
                       <button
                         type="button"
                         role="menuitem"
-                        title="Le scénario de référence est le seul exporté vers l’ERP ; les variantes restent synchronisées avec PermaGuild"
+                        title="Initial (terrain vide) ou dérivé d'un scénario (instantané immuable du scénario de départ)"
                         onClick={() => {
                           setMenuOuvert(false)
-                          definirReference.mutate(scenario.id, {
-                            onSuccess: () => signaler('Ce scénario est désormais la référence du terrain'),
-                            onError: (e) => signaler(e instanceof Error ? e.message : 'Action refusée'),
-                          })
+                          setNouveauOuvert(true)
                         }}
                       >
-                        Définir comme scénario de référence
+                        Nouveau scénario…
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!edition.enDesign}
-                      title="Importer des éléments (GeoJSON/CSV) ou depuis PermaGuild"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setImportOuvert(true)
-                      }}
-                    >
-                      Importer…
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      title="Télécharger le rapport de design (ODT)"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setRapportOuvert(true)
-                      }}
-                    >
-                      ⤓ Rapport (ODT)
-                    </button>
-                    <span className="menu-actions-separateur" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      title="Commandes souris/clavier et bonnes pratiques de conception"
-                      onClick={() => {
-                        setMenuOuvert(false)
-                        setAideOuverte(true)
-                      }}
-                    >
-                      Aide
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Instantanés immuables, nommés et numérotés, du scénario"
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          setVersionsOuvertes(true)
+                        }}
+                      >
+                        Versions{scenario.derniere_version ? ` (v${scenario.derniere_version})` : ''}…
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={scenario.mon_role === 'viewer'}
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          setDescriptionOuverte(true)
+                        }}
+                      >
+                        Nom et description…
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!edition.enDesign}
+                        title="Snapshot JSON canonique versionné en git"
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          void pointDeControle()
+                        }}
+                      >
+                        Point de contrôle
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!edition.enDesign || !scenario.est_reference}
+                        title={
+                          scenario.est_reference
+                            ? 'Créer / mettre à jour les objets ERP de ce scénario'
+                            : 'Seul le scénario de référence du terrain (★) est exporté vers l’ERP'
+                        }
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          void exporterErp()
+                        }}
+                      >
+                        Exporter vers l'ERP
+                      </button>
+                      {edition.estProprietaire && !scenario.est_reference && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title="Le scénario de référence est le seul exporté vers l’ERP ; les variantes restent synchronisées avec PermaGuild"
+                          onClick={() => {
+                            setMenuOuvert(false)
+                            definirReference.mutate(scenario.id, {
+                              onSuccess: () => signaler('Ce scénario est désormais la référence du terrain'),
+                              onError: (e) => signaler(e instanceof Error ? e.message : 'Action refusée'),
+                            })
+                          }}
+                        >
+                          Définir comme scénario de référence
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!edition.enDesign}
+                        title="Importer des éléments (GeoJSON/CSV) ou depuis PermaGuild"
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          setImportOuvert(true)
+                        }}
+                      >
+                        Importer…
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Télécharger le rapport de design (ODT)"
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          setRapportOuvert(true)
+                        }}
+                      >
+                        ⤓ Rapport (ODT)
+                      </button>
+                      <span className="menu-actions-separateur" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        title="Commandes souris/clavier et bonnes pratiques de conception"
+                        onClick={() => {
+                          setMenuOuvert(false)
+                          setAideOuverte(true)
+                        }}
+                      >
+                        Aide
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
 
-            <button
-              type="button"
-              className="btn-icone"
-              onClick={onOuvrirParametres}
-              title="Paramètres du terrain"
-              aria-label="Paramètres du terrain"
-            >
-              ⚙
-            </button>
-          </>
+              <button
+                type="button"
+                className="btn-icone"
+                onClick={onOuvrirParametres}
+                title="Paramètres du terrain"
+                aria-label="Paramètres du terrain"
+              >
+                ⚙
+              </button>
+            </>
+          )
         }
       />
       {importOuvert && <ImportModal scenario={scenario} onFermer={() => setImportOuvert(false)} />}

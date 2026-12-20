@@ -76,12 +76,16 @@ cd frontend && npm run generate:types                       # → src/types/api.
 - **CI** (`.github/workflows/ci.yml`) : pytest, fraîcheur de `openapi.json` et
   `api.d.ts`, vitest, build, lint.
 - **Versions de scénario** (`VersionScenario`, `services/versions.py`) :
-  instantanés **immuables** (état complet en JSON, `before_update` lève une
-  erreur), nommés et numérotés (1.0, 1.1… proposés). Dériver un scénario
+  instantanés **immuables** (état complet en JSON ; triggers SQLite qui
+  refusent UPDATE / DELETE, migration 0009 et `after_create` pour create_all), nommés et numérotés (1.0, 1.1… proposés). Dériver un scénario
   (`POST /terrains/{id}/scenarios` avec `depuis_scenario_id`, ou
   `/scenarios/{id}/dupliquer`) prend d'office un instantané du parent (réutilise
   la dernière version si rien n'a changé) : `Scenario.version_origine_id` et
   description par défaut « Dérivé de « X » vN » ; sinon « Scénario initial ».
+  Consultation en lecture seule : route `/scenarios/:id/versions/:vid`
+  (`GET /scenarios/{id}/versions/{vid}/scenario`, détail reconstitué depuis
+  l'instantané avec des objets ORM transitoires ; `version_consultee` non nul) :
+  bandeau, pas d'indicateurs / signalements / notation ni de modelé 3D.
   Distinctes des points de contrôle git ci-dessous (base de l'export ERP).
 - **Points de contrôle** = snapshots JSON canoniques committés dans le dépôt git
   séparé `backend/snapshots/`. `creer_point_de_controle` renvoie `cree=false` +
