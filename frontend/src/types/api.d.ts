@@ -879,6 +879,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scenarios/{scenario_id}/commentaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Commentaires */
+        get: operations["lister_commentaires_scenarios__scenario_id__commentaires_get"];
+        put?: never;
+        /** Creer Commentaire */
+        post: operations["creer_commentaire_scenarios__scenario_id__commentaires_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/commentaires/lus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marquer Commentaires Lus */
+        post: operations["marquer_commentaires_lus_scenarios__scenario_id__commentaires_lus_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/commentaires/{commentaire_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Modifier Commentaire */
+        put: operations["modifier_commentaire_commentaires__commentaire_id__put"];
+        post?: never;
+        /** Supprimer Commentaire */
+        delete: operations["supprimer_commentaire_commentaires__commentaire_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scenarios/{scenario_id}/signalements": {
         parameters: {
             query?: never;
@@ -1381,6 +1434,49 @@ export interface components {
         CodeProposeOut: {
             /** Code */
             code: string;
+        };
+        /** CommentaireCreate */
+        CommentaireCreate: {
+            /** Element Id */
+            element_id?: number | null;
+            /** Texte */
+            texte: string;
+            /** Parent Id */
+            parent_id?: number | null;
+        };
+        /** CommentaireOut */
+        CommentaireOut: {
+            /** Id */
+            id: number;
+            /** Scenario Id */
+            scenario_id: number;
+            /** Element Id */
+            element_id: number | null;
+            /** Texte */
+            texte: string;
+            /** Auteur Id */
+            auteur_id: number;
+            /** Auteur Nom */
+            auteur_nom: string;
+            /**
+             * Cree Le
+             * Format: date-time
+             */
+            cree_le: string;
+            /** Traite */
+            traite: boolean;
+            /** Parent Id */
+            parent_id?: number | null;
+            /**
+             * Lu
+             * @default false
+             */
+            lu: boolean;
+        };
+        /** CommentaireUpdate */
+        CommentaireUpdate: {
+            /** Traite */
+            traite: boolean;
         };
         /**
          * DetailRessourceOut
@@ -2022,6 +2118,11 @@ export interface components {
             cree_le: string;
             /** Dernier Usage Le */
             dernier_usage_le: string | null;
+        };
+        /** LectureCommentaires */
+        LectureCommentaires: {
+            /** Ids */
+            ids: number[];
         };
         /**
          * LimitesUpdate
@@ -4877,6 +4978,169 @@ export interface operations {
             header?: never;
             path: {
                 annotation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_commentaires_scenarios__scenario_id__commentaires_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentaireOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    creer_commentaire_scenarios__scenario_id__commentaires_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentaireCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentaireOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marquer_commentaires_lus_scenarios__scenario_id__commentaires_lus_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LectureCommentaires"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modifier_commentaire_commentaires__commentaire_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentaire_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentaireUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentaireOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supprimer_commentaire_commentaires__commentaire_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentaire_id: number;
             };
             cookie?: never;
         };

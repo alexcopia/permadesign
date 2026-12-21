@@ -17,7 +17,8 @@ import type {
   SignalementScenario,
   TypeCatalogue,
 } from '../api/client'
-import { useElementsAvecRessources, useTerrain } from '../api/hooks'
+import { useElementsAvecRessources, useEtatCommentairesElements, useTerrain } from '../api/hooks'
+import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps, grilleVersGps } from '../utils/geo'
@@ -37,6 +38,7 @@ import {
   dessinerBadge,
   dessinerFleche,
   dessinerFlecheSolide,
+  dessinerPastilleCommentaires,
   dessinerPastilleRessources,
   dessinerZone,
 } from './dessin'
@@ -162,7 +164,7 @@ export function IsoCanvas({
   const [versionTextures, setVersionTextures] = useState(0)
   useEffect(() => surTexturesPretes(() => setVersionTextures((v) => v + 1)), [])
 
-  const actions = useActionsCanvas(scenario)
+  const actions = useActionsCanvas(scenario, editable)
   const { annuler, refaire } = useHistorique(scenario.id)
 
   const { data: terrain } = useTerrain(scenario.terrain_id)
@@ -280,6 +282,7 @@ export function IsoCanvas({
 
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
   const idsAvecRessources = useElementsAvecRessources(scenario)
+  const etatsCommentaires = useEtatCommentairesElements(scenario)
   const idsAvecSignalement = new Set(
     signalements.filter((s) => s.statut === 'en_attente' && s.element_id != null).map((s) => s.element_id),
   )
@@ -722,6 +725,15 @@ export function IsoCanvas({
         const p = mondeVersEcran(pointReference(geometrieAffichee(element).geometrie), camera)
         dessinerPastilleRessources(g, { x: p.x - 14, y: p.y - 16 })
       }
+      // Commentaires des lecteurs : bulle au-dessus du point de référence
+      // (orangée si non lus ; coche si tous les fils sont traités), à tous les
+      // paliers, masquable (HUD).
+      for (const [id, etat] of etatsCommentaires) {
+        const element = elementsParId.get(id)
+        if (!element || !element.visible) continue
+        const p = mondeVersEcran(pointReference(geometrieAffichee(element).geometrie), camera)
+        dessinerPastilleCommentaires(g, { x: p.x, y: p.y - 30 }, etat)
+      }
       if (palier > 2) return // les badges disparaissent aux paliers lecture seule (spec 12.6)
       for (const id of idsAvecSignalement) {
         const element = id != null ? elementsParId.get(id) : null
@@ -731,7 +743,7 @@ export function IsoCanvas({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [signalements, idsAvecRessources, scenario.elements, camera, palier, vueGeometrie],
+    [signalements, idsAvecRessources, etatsCommentaires, scenario.elements, camera, palier, vueGeometrie],
   )
 
   const drawPoignees = useCallback(
@@ -961,9 +973,12 @@ export function IsoCanvas({
         annotations={scenario.annotations}
         elementsParId={elementsParId}
         camera={camera}
+        modifiable={peutEditer && !enCapture}
         onModifier={actions.modifierUneAnnotation}
         onSupprimer={actions.supprimerUneAnnotation}
+        onCacher={(a) => actions.basculerAnnotations([a])}
       />
+      <SaisieCommentaireFlottante scenario={scenario} />
       {pasGrille > 0 && (
         <EchelleCarre
           zoom={camera.zoom}
@@ -988,6 +1003,7 @@ export function IsoCanvas({
           menu={menu}
           scenario={scenario}
           actions={actions}
+          peutEditer={peutEditer}
           onFermer={() => setMenu(null)}
         />
       )}

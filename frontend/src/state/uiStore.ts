@@ -90,6 +90,9 @@ interface UIState {
   // par défaut ; préférence mémorisée.
   afficherRessources: boolean
   basculerRessources: () => void
+  // Icônes « commentaires » sur le plan (2D et 3D), idem.
+  afficherCommentaires: boolean
+  basculerCommentaires: () => void
 
   // Masquage en lecture (sans tenir le stylo) : local à l'affichage, jamais
   // enregistré (utils/visibiliteLocale.ts).
@@ -100,6 +103,13 @@ interface UIState {
   // Demande d'ouverture du dialogue de texture (depuis le menu contextuel) sur
   // l'élément sélectionné ; le panneau élément l'ouvre puis remet à false.
   demandeTexture: boolean
+  // Saisie flottante d'un commentaire (clic droit « Commenter… »), posée à
+  // l'endroit du clic, dans le cadre de la carte (2D ou 3D).
+  saisieCommentaire: { elementId: number; x: number; y: number } | null
+  setSaisieCommentaire: (saisie: { elementId: number; x: number; y: number } | null) => void
+  // Fenêtre de tous les commentaires du design (classés par élément).
+  fenetreCommentaires: boolean
+  setFenetreCommentaires: (ouverte: boolean) => void
   setDemandeTexture: (actif: boolean) => void
 
   // Demande de recentrage du canevas sur un élément/flux (depuis le panneau
@@ -189,6 +199,13 @@ export const useUIStore = create<UIState>((set) => ({
       localStorage.setItem('permadesign.ressources', s.afficherRessources ? '0' : '1')
       return { afficherRessources: !s.afficherRessources }
     }),
+  afficherCommentaires:
+    typeof localStorage === 'undefined' || localStorage.getItem('permadesign.commentaires') !== '0',
+  basculerCommentaires: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.commentaires', s.afficherCommentaires ? '0' : '1')
+      return { afficherCommentaires: !s.afficherCommentaires }
+    }),
   visibiliteLocale: {},
   setVisibiliteLocale: (cles, visible) =>
     set((s) => ({
@@ -198,6 +215,10 @@ export const useUIStore = create<UIState>((set) => ({
 
   demandeTexture: false,
   setDemandeTexture: (actif) => set({ demandeTexture: actif }),
+  saisieCommentaire: null,
+  setSaisieCommentaire: (saisie) => set({ saisieCommentaire: saisie }),
+  fenetreCommentaires: false,
+  setFenetreCommentaires: (ouverte) => set({ fenetreCommentaires: ouverte }),
 
   demandeCentrage: null,
   demanderCentrage: (cible) => set({ demandeCentrage: cible }),

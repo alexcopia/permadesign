@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
+import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeRessources } from './BasculeRessources'
 import { useUIStore } from '../state/uiStore'
 
@@ -112,6 +113,7 @@ export function HudCanvas({
       <div className="canvas-outils-vue">
         <BasculeMoteur />
         <BasculeRessources />
+        <BasculeCommentaires />
         <button
           type="button"
           className="canvas-hud-btn"
@@ -138,7 +140,9 @@ export function HudCanvas({
   )
 }
 
-// Bandeaux d'état : lecture seule (avec sa raison) et guidage du mode flux.
+// Bandeaux d'état, en bas de la carte (sans chevaucher les boutons du haut) :
+// lecture seule (avec sa raison), éphémère — affiché quelques secondes à
+// chaque changement de raison —, et guidage du mode flux (tant qu'il dure).
 export function BandeauxCanvas({
   peutEditer,
   editable,
@@ -152,17 +156,15 @@ export function BandeauxCanvas({
   modeFlux: boolean
   fluxSourceId: number | null
 }) {
+  const lecture = peutEditer
+    ? null
+    : !editable
+      ? 'Lecture seule — vous n’avez pas la main sur ce scénario'
+      : vueTerrain
+        ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
+        : 'Niveau de zoom éloigné — lecture seule'
   return (
-    <>
-      {!peutEditer && (
-        <div className="canvas-bandeau">
-          {!editable
-            ? 'Lecture seule — vous n’avez pas la main sur ce scénario'
-            : vueTerrain
-              ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
-              : 'Niveau de zoom éloigné — lecture seule'}
-        </div>
-      )}
+    <div className="canvas-bandeaux">
       {modeFlux && (
         <div className="canvas-bandeau flux">
           {fluxSourceId === null
@@ -170,6 +172,13 @@ export function BandeauxCanvas({
             : 'Cliquez l’élément destination'}
         </div>
       )}
-    </>
+      {/* La clé relance l'animation (apparition puis effacement) à chaque
+          nouvelle raison. */}
+      {lecture && (
+        <div key={lecture} className="canvas-bandeau ephemere">
+          {lecture}
+        </div>
+      )}
+    </div>
   )
 }

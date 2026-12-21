@@ -620,6 +620,27 @@
   padding: 0.35rem 0.45rem;
 }
 
+/* Six onglets + l'épingle tiennent dans la largeur du panneau : les onglets
+   rétrécissent (pictogrammes et pastilles intacts), le libellé de l'onglet
+   actif s'abrège au besoin. */
+.fiche-jeu .onglets button {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.fiche-jeu .onglets button > svg,
+.fiche-jeu .onglets button > .pastille,
+.fiche-jeu .onglets .onglet-epingle {
+  flex-shrink: 0;
+}
+
+.fiche-jeu .onglets button.actif > span:not(.pastille) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Ressources liées par l'ERP (fiche Élément, spec 10.5). */
 .ressources-liees {
   list-style: none;

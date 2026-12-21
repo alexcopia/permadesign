@@ -8,6 +8,7 @@ from .api import (
     annotations,
     auth,
     catalogue,
+    commentaires,
     elements,
     evaluation,
     flux,
@@ -81,6 +82,7 @@ app.include_router(catalogue.router, dependencies=AUTH)
 app.include_router(flux.router, dependencies=AUTH)
 app.include_router(perspectives.router, dependencies=AUTH)
 app.include_router(annotations.router, dependencies=AUTH)
+app.include_router(commentaires.router, dependencies=AUTH)
 app.include_router(signalements.router, dependencies=AUTH)
 app.include_router(geocode.router, dependencies=AUTH)
 app.include_router(evaluation.router, dependencies=AUTH)

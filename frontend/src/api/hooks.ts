@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import {
   api,
   type AnnotationUpdate,
+  type Commentaire,
   type ElementCreate,
   type ElementUpdate,
   type FluxCreate,
@@ -21,6 +22,7 @@ import {
   type VersionCreate,
 } from './client'
 import { useUIStore } from '../state/uiStore'
+import { type EtatCommentairesElement, etatsCommentairesParElement } from '../utils/commentaires'
 import { getToken, setToken } from './token'
 
 // --- Authentification & profil ---
@@ -566,5 +568,81 @@ export function useResoudreSignalement(scenarioId: number) {
     mutationFn: ({ id, action }: { id: number; action: 'appliquer' | 'ignorer' }) =>
       api.resoudreSignalement(id, action),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
+  })
+}
+
+// --- Commentaires (lecteurs → designers ; hors conception) -------------------
+
+const cleCommentaires = (scenarioId: number) => ['scenarios', scenarioId, 'commentaires']
+
+// Relu périodiquement : les commentaires des autres arrivent (notification
+// des non-lus) sans recharger la page.
+export function useCommentaires(scenarioId: number, actif = true) {
+  return useQuery({
+    queryKey: cleCommentaires(scenarioId),
+    queryFn: () => api.listerCommentaires(scenarioId),
+    enabled: actif,
+    refetchInterval: 30_000,
+  })
+}
+
+// Marque lus (pour l'utilisateur courant) : mise à jour immédiate du cache.
+export function useMarquerCommentairesLus(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => api.marquerCommentairesLus(scenarioId, ids),
+    onMutate: (ids: number[]) => {
+      const lus = new Set(ids)
+      queryClient.setQueryData<Commentaire[]>(cleCommentaires(scenarioId), (avant) =>
+        avant?.map((c) => (lus.has(c.id) ? { ...c, lu: true } : c)),
+      )
+    },
+  })
+}
+
+// État des commentaires par élément (icônes du plan) : 'non_lu' s'il en a au
+// moins un non lu, sinon 'lu'. Vide si l'utilisateur a masqué les icônes, ou
+// en consultation d'une version (les commentaires visent le scénario vivant).
+export function useEtatCommentairesElements(scenario: ScenarioDetail): Map<number, EtatCommentairesElement> {
+  const actif = scenario.version_consultee == null
+  const { data } = useCommentaires(scenario.id, actif)
+  const afficher = useUIStore((s) => s.afficherCommentaires)
+  return useMemo(
+    () => (afficher && actif ? etatsCommentairesParElement(data ?? []) : new Map()),
+    [data, afficher, actif],
+  )
+}
+
+export function useCreerCommentaire(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      texte,
+      elementId,
+      parentId = null,
+    }: {
+      texte: string
+      elementId: number | null
+      // Réponse à un commentaire (fil de discussion).
+      parentId?: number | null
+    }) => api.creerCommentaire(scenarioId, texte, elementId, parentId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: cleCommentaires(scenarioId) }),
+  })
+}
+
+export function useMarquerCommentaire(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentaireId, traite }: { commentaireId: number; traite: boolean }) =>
+      api.marquerCommentaire(commentaireId, traite),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: cleCommentaires(scenarioId) }),
+  })
+}
+
+export function useSupprimerCommentaire(scenarioId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (commentaireId: number) => api.supprimerCommentaire(commentaireId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: cleCommentaires(scenarioId) }),
   })
 }

@@ -3,8 +3,9 @@ import html2canvas from 'html2canvas'
 import { COULEUR_FOND } from './iconRegistry'
 
 // Classes des surcouches exclues de l'image : contrôles et messages transitoires
-// (boutons de vue, bandeaux d'aide, relevé GPS).
-const CLASSES_EXCLUES = ['canvas-outils-vue', 'canvas-bandeau', 'coords-gps']
+// (boutons de vue, bandeaux d'aide, relevé GPS, menu contextuel, saisie de commentaire, barre d'outils des annotations
+// — le texte des annotations affichées, lui, figure sur l'image).
+const CLASSES_EXCLUES = ['canvas-outils-vue', 'canvas-bandeau', 'coords-gps', 'annotation-barre', 'menu-contextuel', 'commentaire-flottant']
 
 // Télécharge le rendu du canvas en PNG : le WebGL (grille, zones, éléments,
 // flux) plus les surcouches HTML/SVG (annotations, échelle, boussole),

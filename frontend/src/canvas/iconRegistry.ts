@@ -43,6 +43,12 @@ export const COULEUR_BADGE = 0x3d6b99 // bleu, jamais rouge/vert (spec 13.4)
 // Pastille « ressources liées par l'ERP » : rond (≠ triangle du signalement),
 // teinte bois, jamais rouge/vert (spec 13.4).
 export const COULEUR_RESSOURCES = 0x8a6a3e
+// Commentaires des lecteurs (icône du plan) : non lus en orangé, lus en papier.
+export const COULEUR_COMMENTAIRE_NON_LU = 0xd9822b
+export const COULEUR_COMMENTAIRE_LU = 0xfdfbf5
+export const COULEUR_COMMENTAIRE_TRAIT = 0x8a6a3e
+// Coche des éléments dont tous les fils de commentaires sont traités.
+export const COULEUR_COMMENTAIRE_TRAITE = 0x4f7a3a
 
 // Zone 6 : nature à part (bleu ardoise), rendue en trame de hachures obliques
 // par dessinerZone plutôt qu'en aplat.

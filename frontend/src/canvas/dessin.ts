@@ -1,12 +1,17 @@
 import { type Graphics, Matrix } from 'pixi.js'
 
 import type { Geometrie } from '../api/client'
+import type { EtatCommentairesElement } from '../utils/commentaires'
 import { contourEllipse, contourMonde, pointReference, pointsAffichage } from './geometrieUtils'
 import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
 import {
   assombrir,
   COULEUR_BADGE,
+  COULEUR_COMMENTAIRE_LU,
+  COULEUR_COMMENTAIRE_NON_LU,
+  COULEUR_COMMENTAIRE_TRAIT,
+  COULEUR_COMMENTAIRE_TRAITE,
   COULEUR_RESSOURCES,
   COULEUR_SELECTION,
   COULEUR_ZONE_FONCTIONNELLE,
@@ -482,5 +487,40 @@ export function dessinerPastilleRessources(g: Graphics, p: Point2D) {
   for (const d of [-1.6, 1.6]) {
     g.roundRect(p.x + d - 2.6, p.y - d - 1.6, 5.2, 3.2, 1.6)
     g.stroke({ width: 1.3, color: 0xfdfbf5 })
+  }
+}
+
+// Icône « commentaires » (bulle) au-dessus du point de référence d'un élément :
+// non lus = bulle orangée avec point rouge ; lus = bulle papier cerclée bois.
+// Bulle des commentaires : orangée avec un point rouge s'il y a des non-lus ;
+// lignes de texte si des fils restent ouverts, coche si tous sont traités.
+export function dessinerPastilleCommentaires(g: Graphics, p: Point2D, { nonLu, traite }: EtatCommentairesElement) {
+  const fond = nonLu ? COULEUR_COMMENTAIRE_NON_LU : COULEUR_COMMENTAIRE_LU
+  const trait = nonLu ? 0xfdfbf5 : COULEUR_COMMENTAIRE_TRAIT
+  const bulle = () => {
+    g.roundRect(p.x - 8, p.y - 6.5, 16, 11.5, 3.5)
+    g.poly([p.x - 4, p.y + 4.5, p.x - 5.5, p.y + 8.5, p.x + 0.5, p.y + 4.5])
+  }
+  bulle()
+  g.fill(fond)
+  bulle()
+  g.stroke({ width: 1.4, color: nonLu ? 0xfdfbf5 : COULEUR_COMMENTAIRE_TRAIT })
+  if (traite) {
+    g.moveTo(p.x - 3.8, p.y - 0.9)
+    g.lineTo(p.x - 1, p.y + 1.9)
+    g.lineTo(p.x + 4, p.y - 3.4)
+    g.stroke({ width: 2, color: nonLu ? 0xfdfbf5 : COULEUR_COMMENTAIRE_TRAITE, cap: 'round', join: 'round' })
+  } else {
+    for (const [dy, l] of [[-2.2, 9], [0.8, 6]] as const) {
+      g.moveTo(p.x - 4.5, p.y + dy)
+      g.lineTo(p.x - 4.5 + l, p.y + dy)
+    }
+    g.stroke({ width: 1.3, color: trait })
+  }
+  if (nonLu) {
+    g.circle(p.x + 7.5, p.y - 6, 3.2)
+    g.fill(0xc0392b)
+    g.circle(p.x + 7.5, p.y - 6, 3.2)
+    g.stroke({ width: 1.2, color: 0xfdfbf5 })
   }
 }

@@ -49,18 +49,26 @@ const IconeOeil = () => (
 // dans une boîte de texte markdown, toujours rendue face à l'écran (jamais
 // déformée par la projection isométrique), reliée à son élément par un trait.
 // La boîte est déplaçable à la souris ; son décalage est enregistré au lâcher.
+// Chaque annotation se ferme (cache) unitairement : l'export image reprend les
+// annotations affichées, sans leur barre d'outils. Les annotations sont du
+// design : déplacer, éditer, supprimer demandent le stylo (`modifiable`) ;
+// les cacher reste possible en lecture (local à l'affichage).
 export function AnnotationsCouche({
   annotations,
   elementsParId,
   camera,
+  modifiable,
   onModifier,
   onSupprimer,
+  onCacher,
 }: {
   annotations: Annotation[]
   elementsParId: Map<number, ElementScenario>
   camera: Camera
+  modifiable: boolean
   onModifier: (annotationId: number, data: AnnotationUpdate) => void
   onSupprimer: (annotationId: number) => void
+  onCacher: (annotation: Annotation) => void
 }) {
   const racineRef = useRef<HTMLDivElement>(null)
   // Décalage en cours de déplacement (rendu fluide avant enregistrement).
@@ -138,36 +146,43 @@ export function AnnotationsCouche({
         const p = mondeVersEcran({ x: ref.x + off.x, y: ref.y + off.y }, camera)
         return (
           <div key={a.id} className="annotation-boite" style={{ left: p.x, top: p.y }}>
-            <div className="annotation-barre" onMouseDown={(e) => demarrerDrag(a, e)}>
-              <span className="annotation-poignee" title="Déplacer">⠿</span>
-              <button
-                type="button"
-                title="Éditer"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => setEdition(edition === a.id ? null : a.id)}
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                className="annotation-corbeille"
-                title="Supprimer l'annotation"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => setASupprimer(a)}
-              >
-                <IconeCorbeille />
-              </button>
+            <div
+              className={`annotation-barre${modifiable ? '' : ' fixe'}`}
+              onMouseDown={(e) => modifiable && demarrerDrag(a, e)}
+            >
+              {modifiable && (
+                <>
+                  <span className="annotation-poignee" title="Déplacer">⠿</span>
+                  <button
+                    type="button"
+                    title="Éditer"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={() => setEdition(edition === a.id ? null : a.id)}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    className="annotation-corbeille"
+                    title="Supprimer l'annotation"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={() => setASupprimer(a)}
+                  >
+                    <IconeCorbeille />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="annotation-cacher"
-                title="Cacher l'annotation"
+                title="Fermer l'annotation (la réafficher : clic droit sur l'élément ou Perspectives)"
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => onModifier(a.id, { visible: false })}
+                onClick={() => onCacher(a)}
               >
                 <IconeOeil />
               </button>
             </div>
-            {edition === a.id ? (
+            {edition === a.id && modifiable ? (
               <textarea
                 className="annotation-edit"
                 defaultValue={a.texte}
@@ -182,7 +197,7 @@ export function AnnotationsCouche({
             ) : (
               <div
                 className="annotation-md"
-                onDoubleClick={() => setEdition(a.id)}
+                onDoubleClick={() => modifiable && setEdition(a.id)}
                 dangerouslySetInnerHTML={{ __html: rendreMarkdown(a.texte) }}
               />
             )}

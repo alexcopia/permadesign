@@ -34,6 +34,7 @@ export type TypeCatalogue = components['schemas']['TypeCatalogueOut']
 export type Perspective = components['schemas']['PerspectiveOut']
 export type Annotation = components['schemas']['AnnotationOut']
 export type AnnotationUpdate = components['schemas']['AnnotationUpdate']
+export type Commentaire = components['schemas']['CommentaireOut']
 export type FluxScenario = components['schemas']['FluxOut']
 export type FluxCreate = components['schemas']['FluxCreate']
 export type FluxUpdate = components['schemas']['FluxUpdate']
@@ -306,6 +307,18 @@ export const api = {
 
   creerAnnotation: (scenarioId: number, elementId: number, texte?: string) =>
     request<Annotation>(`/scenarios/${scenarioId}/annotations`, post({ element_id: elementId, ...(texte != null ? { texte } : {}) })),
+  listerCommentaires: (scenarioId: number) => request<Commentaire[]>(`/scenarios/${scenarioId}/commentaires`),
+  creerCommentaire: (scenarioId: number, texte: string, elementId: number | null, parentId: number | null = null) =>
+    request<Commentaire>(
+      `/scenarios/${scenarioId}/commentaires`,
+      post({ texte, element_id: elementId, parent_id: parentId }),
+    ),
+  marquerCommentaire: (commentaireId: number, traite: boolean) =>
+    request<Commentaire>(`/commentaires/${commentaireId}`, put({ traite })),
+  marquerCommentairesLus: (scenarioId: number, ids: number[]) =>
+    request<void>(`/scenarios/${scenarioId}/commentaires/lus`, post({ ids })),
+  supprimerCommentaire: (commentaireId: number) =>
+    request<void>(`/commentaires/${commentaireId}`, { method: 'DELETE' }),
   modifierAnnotation: (annotationId: number, data: AnnotationUpdate) =>
     request<Annotation>(`/annotations/${annotationId}`, put(data)),
   supprimerAnnotation: (annotationId: number) =>

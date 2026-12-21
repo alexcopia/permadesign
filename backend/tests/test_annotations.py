@@ -36,6 +36,14 @@ def test_creer_defaut(session, contexte):
     assert (a.offset_x, a.offset_y, a.visible) == (2.0, -2.0, True)
 
 
+def test_annotations_successives_decalees(session, contexte):
+    scenario, element = contexte
+    a1 = service.creer(session, scenario.id, AnnotationCreate(element_id=element.id))
+    a2 = service.creer(session, scenario.id, AnnotationCreate(element_id=element.id))
+    assert (a1.offset_x, a1.offset_y) == (2.0, -2.0)
+    assert (a2.offset_x, a2.offset_y) == (3.5, -3.5)
+
+
 def test_modifier_texte_offset_visibilite(session, contexte):
     scenario, element = contexte
     a = service.creer(session, scenario.id, AnnotationCreate(element_id=element.id, texte="# Titre"))

@@ -26,11 +26,14 @@ import {
 import { commandeCreation, commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
+import { cleAnnotation } from '../utils/visibiliteLocale'
 import { arrondir, pointReference } from './geometrieUtils'
 import { appliquerDefautsTopo } from './poseGeometrie'
 import type { Point2D } from './projection'
 
-export function useActionsCanvas(scenario: ScenarioDetail) {
+// `editable` : en tenant le stylo. Sinon, masquer / afficher une annotation
+// reste local à l'affichage (utils/visibiliteLocale.ts).
+export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
   const supprimerElement = useSupprimerElement(scenario.id)
@@ -212,6 +215,13 @@ export function useActionsCanvas(scenario: ScenarioDetail) {
   const basculerAnnotations = (annotations: Annotation[]) => {
     const cible = !annotations.some((a) => a.visible)
     const changees = annotations.filter((a) => a.visible !== cible)
+    if (!editable) {
+      useUIStore.getState().setVisibiliteLocale(
+        changees.map((a) => cleAnnotation(a.id)),
+        cible,
+      )
+      return
+    }
     for (const a of changees) modifierAnnotation.mutate({ annotationId: a.id, data: { visible: cible } })
     enregistrer({
       label: cible ? 'Afficher annotation' : 'Cacher annotation',

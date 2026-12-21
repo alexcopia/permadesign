@@ -189,6 +189,9 @@ class Scenario(Base):
     annotations: Mapped[list["Annotation"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    commentaires: Mapped[list["Commentaire"]] = relationship(
+        back_populates="scenario", cascade="all, delete-orphan"
+    )
     jetons_integration: Mapped[list["JetonIntegration"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
@@ -572,6 +575,51 @@ class Annotation(Base):
     visible: Mapped[bool] = mapped_column(Boolean, default=True)
 
     scenario: Mapped[Scenario] = relationship(back_populates="annotations")
+
+
+class Commentaire(Base):
+    """Commentaire d'un lecteur à l'intention des designers, sur un élément ou
+    sur le scénario. Signé (auteur, date UTC). Ce n'est pas de la conception
+    (à la différence des annotations) : posé sans le stylo, jamais dans une
+    version, ni copié à la dérivation. Les designers le marquent traité."""
+
+    __tablename__ = "commentaires"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scenario_id: Mapped[int] = mapped_column(ForeignKey("scenarios.id"), index=True)
+    # Élément visé (nul : commentaire sur le scénario). Pas de cascade : un
+    # élément supprimé (puis éventuellement restauré) ne fait pas perdre l'avis.
+    element_id: Mapped[int | None] = mapped_column(ForeignKey("elements.id"), nullable=True)
+    texte: Mapped[str] = mapped_column(String)
+    auteur_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    traite: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Réponse : commentaire d'origine du fil (un seul niveau, comme dans les
+    # discussions des réseaux sociaux ; nul pour un commentaire d'origine).
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("commentaires.id"), nullable=True, index=True
+    )
+
+    scenario: Mapped[Scenario] = relationship(back_populates="commentaires")
+    auteur: Mapped[User] = relationship()
+    lectures: Mapped[list["LectureCommentaire"]] = relationship(cascade="all, delete-orphan")
+    # Supprimer un commentaire d'origine supprime son fil.
+    reponses: Mapped[list["Commentaire"]] = relationship(cascade="all, delete-orphan")
+
+    @property
+    def auteur_nom(self) -> str:
+        return self.auteur.nom
+
+
+class LectureCommentaire(Base):
+    """Commentaire lu par un utilisateur (notification des non-lus). Son
+    auteur l'a lu d'office."""
+
+    __tablename__ = "lectures_commentaires"
+
+    commentaire_id: Mapped[int] = mapped_column(ForeignKey("commentaires.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    lu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
 
 class Notation(Base):

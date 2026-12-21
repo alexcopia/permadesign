@@ -30,8 +30,21 @@ def creer(session: Session, scenario_id: int, data: AnnotationCreate) -> Annotat
         raise IntrouvableError(f"Élément {data.element_id} introuvable")
     if element.scenario_id != scenario_id and element.terrain_id != scenario.terrain_id:
         raise ValidationMetierError("L'élément n'appartient pas au scénario")
+    # Décale chaque nouvelle annotation d'un même élément pour qu'elle ne
+    # recouvre pas les précédentes (chacune se déplace ensuite à la main).
+    deja = len(
+        session.scalars(
+            select(Annotation.id).where(
+                Annotation.scenario_id == scenario_id, Annotation.element_id == data.element_id
+            )
+        ).all()
+    )
     annotation = Annotation(
-        scenario_id=scenario_id, element_id=data.element_id, texte=data.texte
+        scenario_id=scenario_id,
+        element_id=data.element_id,
+        texte=data.texte,
+        offset_x=2.0 + 1.5 * deja,
+        offset_y=-2.0 - 1.5 * deja,
     )
     session.add(annotation)
     session.flush()

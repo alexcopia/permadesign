@@ -8,6 +8,7 @@ import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
 import { AideModal } from './AideModal'
+import { BoutonCommentairesEntete } from './Commentaires'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
 import { ImportModal } from './ImportModal'
 import { LibelleTerrain } from './LibelleTerrain'
@@ -170,6 +171,7 @@ export function ScenarioHeader({
               >
                 ⚠ {nbSignalements}
               </button>
+              <BoutonCommentairesEntete scenarioId={scenario.id} />
 
               {edition.estProprietaire && (
                 <button type="button" onClick={() => setPartageOuvert(true)} title="Partager ce scénario">

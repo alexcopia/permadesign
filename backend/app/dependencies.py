@@ -25,7 +25,7 @@ from .ports.import_permaguild import PermaguildImportPort
 from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
 from .db import get_session
-from .models import Annotation, Element, Flux, Perspective, Scenario, Signalement, Terrain, User
+from .models import Annotation, Commentaire, Element, Flux, Perspective, Scenario, Signalement, Terrain, User
 from .services import permissions, securite, verrou
 from .services.erreurs import IntrouvableError
 
@@ -237,3 +237,39 @@ def get_altimetrie_port() -> AltimetriePort:
     if os.environ.get("PERMADESIGN_ALTIMETRIE", "ign") == "mock":
         return AltimetrieMock()
     return AltimetrieIgnAdapter()
+
+
+# --- Commentaires (hors conception : pas de verrou) ---------------------------
+
+def _commentaire_et_scenario(session: Session, commentaire_id: int, user: User):
+    commentaire = session.get(Commentaire, commentaire_id)
+    if commentaire is None:
+        raise IntrouvableError(f"Commentaire {commentaire_id} introuvable")
+    scenario = _charger_scenario(session, commentaire.scenario_id)
+    if not permissions.peut_lire(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Accès au scénario refusé")
+    return commentaire, scenario
+
+
+def exiger_designer_via_commentaire(
+    commentaire_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Commentaire:
+    """Marquer traité : designers du scénario (rôle éditeur), sans le stylo."""
+    commentaire, scenario = _commentaire_et_scenario(session, commentaire_id, user)
+    if not permissions.peut_editer(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Réservé aux designers du scénario")
+    return commentaire
+
+
+def exiger_auteur_ou_designer_via_commentaire(
+    commentaire_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> Commentaire:
+    """Supprimer : son auteur, ou un designer du scénario."""
+    commentaire, scenario = _commentaire_et_scenario(session, commentaire_id, user)
+    if commentaire.auteur_id != user.id and not permissions.peut_editer(session, scenario, user):
+        raise HTTPException(status_code=403, detail="Réservé à l'auteur ou aux designers")
+    return commentaire

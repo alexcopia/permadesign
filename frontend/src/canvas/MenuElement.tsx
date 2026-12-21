@@ -5,6 +5,9 @@ import type { Perspective } from '../api/client'
 // Menu contextuel flottant (clic droit sur le canvas, dans l'emprise du terrain).
 // Sur un élément : copier, coller, et gestion des perspectives personnalisées.
 // Sur le terrain vide : coller uniquement (colle à l'endroit cliqué).
+// En lecture (`lecture`), les actions qui modifient la conception sont grisées.
+const TITRE_LECTURE = 'Lecture seule : prenez la main (Éditer) pour modifier le scénario'
+
 export function MenuElement({
   x,
   y,
@@ -12,6 +15,9 @@ export function MenuElement({
   fluxId,
   perspectives,
   pressePapierVide,
+  lecture,
+  commentable,
+  onCommenter,
   onCopier,
   onColler,
   onAnnoter,
@@ -32,6 +38,10 @@ export function MenuElement({
   fluxId: number | null
   perspectives: Perspective[]
   pressePapierVide: boolean
+  lecture: boolean
+  // Faux en consultation d'une version : les commentaires visent le scénario vivant.
+  commentable: boolean
+  onCommenter: () => void
   onCopier: () => void
   onColler: () => void
   onAnnoter: () => void
@@ -74,6 +84,8 @@ export function MenuElement({
         <button
           type="button"
           className="menu-action menu-action-danger"
+          disabled={lecture}
+          title={lecture ? TITRE_LECTURE : undefined}
           onClick={() => {
             onSupprimerFlux()
             onFermer()
@@ -110,7 +122,8 @@ export function MenuElement({
       <button
         type="button"
         className="menu-action"
-        disabled={pressePapierVide}
+        disabled={pressePapierVide || lecture}
+        title={lecture ? TITRE_LECTURE : undefined}
         onMouseEnter={() => setSous(null)}
         onClick={() => {
           onColler()
@@ -127,6 +140,8 @@ export function MenuElement({
           <button
             type="button"
             className="menu-action"
+            disabled={lecture}
+            title={lecture ? TITRE_LECTURE : 'Annotation : note de design, visible sur le plan et les exports'}
             onMouseEnter={() => setSous(null)}
             onClick={() => {
               onAnnoter()
@@ -135,10 +150,29 @@ export function MenuElement({
           >
             Annoter
           </button>
+          <button
+            type="button"
+            className="menu-action"
+            disabled={!commentable}
+            title={
+              commentable
+                ? 'Commentaire signé à l’intention des designers (possible en lecture)'
+                : 'Version consultée : commentez le scénario lui-même'
+            }
+            onMouseEnter={() => setSous(null)}
+            onClick={() => {
+              onCommenter()
+              onFermer()
+            }}
+          >
+            Commenter…
+          </button>
           {estSurface && (
             <button
               type="button"
               className="menu-action"
+              disabled={lecture}
+              title={lecture ? TITRE_LECTURE : undefined}
               onMouseEnter={() => setSous(null)}
               onClick={() => {
                 onTexture()
@@ -161,7 +195,11 @@ export function MenuElement({
               {annotationAffichee ? "Cacher l'annotation" : "Afficher l'annotation"}
             </button>
           )}
-          <div className="menu-item" onMouseEnter={() => setSous('ajouter')}>
+          <div
+            className={`menu-item${lecture ? ' desactive' : ''}`}
+            title={lecture ? TITRE_LECTURE : undefined}
+            onMouseEnter={() => setSous(lecture ? null : 'ajouter')}
+          >
             <span>Ajouter à la perspective</span>
             <span className="menu-fleche">▸</span>
             {sous === 'ajouter' && (
@@ -185,7 +223,11 @@ export function MenuElement({
               </div>
             )}
           </div>
-          <div className="menu-item" onMouseEnter={() => setSous('retirer')}>
+          <div
+            className={`menu-item${lecture ? ' desactive' : ''}`}
+            title={lecture ? TITRE_LECTURE : undefined}
+            onMouseEnter={() => setSous(lecture ? null : 'retirer')}
+          >
             <span>Retirer d'une perspective</span>
             <span className="menu-fleche">▸</span>
             {sous === 'retirer' && (
@@ -213,6 +255,8 @@ export function MenuElement({
           <button
             type="button"
             className="menu-action menu-action-danger"
+            disabled={lecture}
+            title={lecture ? TITRE_LECTURE : undefined}
             onMouseEnter={() => setSous(null)}
             onClick={() => {
               onSupprimer()

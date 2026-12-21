@@ -430,6 +430,29 @@ Seul le point GPS bloque la création. L'échelle (mètres par cellule de grille
 
 Hors périmètre pour le MVP : chaque scénario se consulte individuellement, pas de vue côte à côte. La donnée nécessaire à une comparaison future (notation persistée par scénario et version, section 11) est déjà en place, ce qui rend cette vue ajoutable ultérieurement sans changement de modèle.
 
+### 12.19 Annotations et commentaires
+
+Deux mécanismes distincts :
+
+- **Annotation** : élément de design. Note markdown rattachée à un élément et affichée sur le plan dans une boîte toujours face à l'écran. Elle fait partie de la conception : elle se pose, s'édite, se déplace et se supprime **en tenant le stylo**, figure dans les versions et dans l'historique annuler / rétablir. Chaque annotation se **ferme unitairement** (masquer). En lecture, fermer ne vaut que pour l'affichage. Les **exports image** reprennent les annotations affichées, à leur place et sans leur barre d'outils. Les annotations successives d'un même élément sont décalées pour ne pas se recouvrir.
+- **Commentaire** : avis d'un lecteur à l'intention des designers, sur un élément ou sur le scénario.
+  - **Signé** (nom de l'utilisateur, date et heure UTC), il se poste **sans le stylo** par tout lecteur du scénario.
+  - Ce n'est pas de la conception : il n'entre ni dans les versions ni dans les livraisons, et n'est pas copié à la dérivation.
+  - Les designers (propriétaire, éditeurs) le marquent **traité** ; l'auteur ou un designer le supprime.
+  - **Réponses** : chaque commentaire ouvre un **fil de discussion**, comme sur les réseaux sociaux.
+    - Il n'y a qu'un niveau de réponses : répondre à une réponse prolonge le même fil et mentionne son auteur (« @Nom »).
+    - Une réponse vise le même élément que le fil. Elle est signée et notifiée comme tout commentaire.
+    - « Traité » s'applique au fil : il se coche sur le commentaire d'origine et grise tout le fil, réponses comprises. Supprimer le commentaire d'origine supprime le fil.
+  - **Saisie** : par le clic droit « Commenter… », dans une boîte flottante identique à celle de l'annotation, posée à l'endroit du clic. Aussi depuis le panneau des commentaires de l'élément, ou depuis la fenêtre générale.
+  - **Lu / non lu**, par utilisateur (l'auteur a lu le sien). Les non-lus sont notifiés :
+    - par le compteur 💬 de l'en-tête, orangé tant qu'il y a des non-lus ;
+    - par une icône bulle sur les éléments commentés, orangée avec un point rouge s'ils ont des non-lus, en 2D et en 3D, masquable comme les pastilles des ressources. Dans la bulle, des lignes de texte signalent des fils encore ouverts ; une coche verte, des fils tous traités ;
+    - par la marque « nouveau » dans les listes. Un commentaire affiché est marqué lu.
+  - **Fiche Élément** : un bouton « Commentaires » en bas de la fiche ouvre un panneau dédié, qui remplace la fiche ; le fermer y revient.
+  - **Fenêtre « Commentaires du design »**, ouverte par le compteur de l'en-tête : tous les commentaires classés par élément (le scénario d'abord, puis les éléments par ordre alphabétique, puis les éléments supprimés), avec la saisie d'un nouveau commentaire sur le scénario ou sur un élément au choix.
+
+En lecture, la fiche Élément désactive les champs de conception, et le menu contextuel grise les actions de conception (coller, annoter, texture, perspectives, supprimer). Copier, commenter et afficher / masquer les annotations restent possibles.
+
 ## 13. Direction graphique
 
 ### 13.1 Perspective et technologie de rendu

@@ -3226,6 +3226,257 @@
         }
       }
     },
+    "/scenarios/{scenario_id}/commentaires": {
+      "get": {
+        "tags": [
+          "commentaires"
+        ],
+        "summary": "Lister Commentaires",
+        "operationId": "lister_commentaires_scenarios__scenario_id__commentaires_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentaireOut"
+                  },
+                  "title": "Response Lister Commentaires Scenarios  Scenario Id  Commentaires Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "commentaires"
+        ],
+        "summary": "Creer Commentaire",
+        "operationId": "creer_commentaire_scenarios__scenario_id__commentaires_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentaireCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentaireOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/commentaires/lus": {
+      "post": {
+        "tags": [
+          "commentaires"
+        ],
+        "summary": "Marquer Commentaires Lus",
+        "operationId": "marquer_commentaires_lus_scenarios__scenario_id__commentaires_lus_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureCommentaires"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/commentaires/{commentaire_id}": {
+      "put": {
+        "tags": [
+          "commentaires"
+        ],
+        "summary": "Modifier Commentaire",
+        "operationId": "modifier_commentaire_commentaires__commentaire_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "commentaire_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Commentaire Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentaireUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentaireOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "commentaires"
+        ],
+        "summary": "Supprimer Commentaire",
+        "operationId": "supprimer_commentaire_commentaires__commentaire_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "commentaire_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Commentaire Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scenarios/{scenario_id}/signalements": {
       "get": {
         "tags": [
@@ -4574,6 +4825,128 @@
           "code"
         ],
         "title": "CodeProposeOut"
+      },
+      "CommentaireCreate": {
+        "properties": {
+          "element_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Id"
+          },
+          "texte": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Texte"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texte"
+        ],
+        "title": "CommentaireCreate"
+      },
+      "CommentaireOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "scenario_id": {
+            "type": "integer",
+            "title": "Scenario Id"
+          },
+          "element_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Id"
+          },
+          "texte": {
+            "type": "string",
+            "title": "Texte"
+          },
+          "auteur_id": {
+            "type": "integer",
+            "title": "Auteur Id"
+          },
+          "auteur_nom": {
+            "type": "string",
+            "title": "Auteur Nom"
+          },
+          "cree_le": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cree Le"
+          },
+          "traite": {
+            "type": "boolean",
+            "title": "Traite"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "lu": {
+            "type": "boolean",
+            "title": "Lu",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scenario_id",
+          "element_id",
+          "texte",
+          "auteur_id",
+          "auteur_nom",
+          "cree_le",
+          "traite"
+        ],
+        "title": "CommentaireOut"
+      },
+      "CommentaireUpdate": {
+        "properties": {
+          "traite": {
+            "type": "boolean",
+            "title": "Traite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "traite"
+        ],
+        "title": "CommentaireUpdate"
       },
       "DetailRessourceOut": {
         "properties": {
@@ -6926,6 +7299,22 @@
           "dernier_usage_le"
         ],
         "title": "JetonIntegrationOut"
+      },
+      "LectureCommentaires": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "LectureCommentaires"
       },
       "LimitesUpdate": {
         "properties": {

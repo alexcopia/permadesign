@@ -7,11 +7,14 @@ import type { Camera } from 'three'
 import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
 import {
   useElementsAvecRessources,
+  useEtatCommentairesElements,
   useImporterRelief,
   useModeleTerrain,
   useRelief,
   useTerrain,
 } from '../api/hooks'
+import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
+import { BasculeRessources } from '../canvas/BasculeRessources'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { pointDansPolygone } from '../canvas/hitTest'
 import { FicheSurvol } from '../canvas/FicheSurvol'
@@ -19,10 +22,10 @@ import { BandeauxCanvas } from '../canvas/HudCanvas'
 import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
 import { MenuContextuelCanvas } from '../canvas/MenuContextuelCanvas'
 import type { Point2D } from '../canvas/projection'
+import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps } from '../utils/geo'
 import { BasculeMoteur } from './BasculeMoteur'
-import { BasculeRessources } from '../canvas/BasculeRessources'
 import { ElementsDrapes } from './ElementsDrapes'
 import { creerTextureRonde } from './textures3d'
 import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
@@ -59,6 +62,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
   // Version consultée : le modelé courant ne lui correspond pas (même en cache),
   // relief initial seul.
   const idsRessources = useElementsAvecRessources(scenario)
+  const etatsCommentaires = useEtatCommentairesElements(scenario)
   const { data: modeleActuel } = useModeleTerrain(scenario.id, !scenario.version_consultee)
   const modele = scenario.version_consultee ? undefined : modeleActuel
   const [vueInitiale, setVueInitiale] = useState(false)
@@ -175,6 +179,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
               remplacement={interactions.geoTemporaire}
               texture={texture}
               idsRessources={idsRessources}
+              etatsCommentaires={etatsCommentaires}
             />
             <SurcouchesEdition3D
               scenario={scenario}
@@ -197,6 +202,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
       <div className="canvas-outils-vue">
         <BasculeMoteur />
         <BasculeRessources />
+        <BasculeCommentaires />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
         </button>
@@ -267,11 +273,13 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
             ` · ${pointClique.altitude.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m`}
         </div>
       )}
+      <SaisieCommentaireFlottante scenario={scenario} />
       {menu && (
         <MenuContextuelCanvas
           menu={menu}
           scenario={scenario}
           actions={interactions.actions}
+          peutEditer={interactions.peutEditer}
           onFermer={() => interactions.setMenu(null)}
         />
       )}

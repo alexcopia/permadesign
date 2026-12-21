@@ -19,11 +19,16 @@ export function MenuContextuelCanvas({
   menu,
   scenario,
   actions,
+  peutEditer,
   onFermer,
 }: {
   menu: CibleMenu
   scenario: ScenarioDetail
   actions: ActionsCanvas
+  // Faux en lecture : les actions de conception (dont annoter : les annotations
+  // sont du design) sont grisées ; copier, commenter et afficher / cacher les
+  // annotations restent possibles.
+  peutEditer: boolean
   onFermer: () => void
 }) {
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
@@ -46,6 +51,11 @@ export function MenuContextuelCanvas({
       fluxId={fluxId}
       perspectives={scenario.perspectives}
       pressePapierVide={pressePapierVide}
+      lecture={!peutEditer}
+      commentable={scenario.version_consultee == null}
+      onCommenter={surElement((id) =>
+        useUIStore.getState().setSaisieCommentaire({ elementId: id, x: menu.x, y: menu.y }),
+      )}
       onCopier={() => {
         if (element) useUIStore.getState().copier([element])
       }}

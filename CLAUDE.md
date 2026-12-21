@@ -108,6 +108,27 @@ cd frontend && npm run generate:types                       # → src/types/api.
   tous paliers ; 3D : sprite dans `ElementsDrapes`), masquable par le bouton
   « Ressources » des HUD 2D/3D (`BasculeRessources`, `uiStore.afficherRessources`,
   mémorisé).
+- **Annotations ≠ commentaires** (spec 12.19).
+  - **Annotation** = **élément de design** : stylo requis, dans les versions et
+    l'historique ; fermable unitairement, reprise par l'export PNG sans sa barre.
+  - **Commentaire** (`Commentaire`, migrations 0013-0014,
+    `services/commentaires.py`) = avis **signé** (auteur, date UTC) d'un
+    lecteur aux designers, posé **sans le stylo**. Hors conception (ni
+    version, ni dérivation) ; « traité » par les designers (rôle, sans verrou).
+  - **Réponses** en fils à un niveau (`parent_id`, migration 0015 ; répondre à
+    une réponse → même fil + « @Nom » ; supprimer l'origine supprime le fil ;
+    `organiserFils` côté front).
+  - **Lu / non lu par utilisateur** (`LectureCommentaire` ; `lu` calculé dans
+    `CommentaireOut`, `POST …/commentaires/lus`).
+  - Front (`components/Commentaires.tsx`) : saisie flottante au clic droit
+    (`uiStore.saisieCommentaire`, boîte d'annotation), bouton en bas de la
+    fiche → panneau dédié, fenêtre classée par élément (compteur 💬 de
+    l'en-tête), icône bulle sur le plan (`useEtatCommentairesElements`,
+    `etatsCommentairesParElement` : orangée si non lus, coche si tous les fils
+    sont traités, lignes sinon ; masquable, `BasculeCommentaires`).
+  - En lecture : fiche Élément en `fieldset` désactivé, menu contextuel grisé
+    (sauf copier / commenter / afficher-masquer), bandeau « Lecture seule »
+    éphémère en bas de la carte.
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.

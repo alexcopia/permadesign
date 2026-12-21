@@ -120,7 +120,7 @@ export function useInteractions3D({
   const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
   const survolActif = useUIStore((s) => s.ficheSurvol || s.panneauxMasques)
 
-  const actions = useActionsCanvas(scenario)
+  const actions = useActionsCanvas(scenario, editable)
   const { annuler, refaire } = useHistorique(scenario.id)
   const { altRef } = useTouchesModificatrices()
   const interactionRef = useRef<Interaction | null>(null)

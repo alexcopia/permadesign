@@ -826,9 +826,57 @@ h3 {
 }
 
 .canvas-bandeau.flux {
-  top: 2.6rem;
   border-color: #3d6b99;
   color: #3d6b99;
+}
+
+/* Pile des bandeaux d'état, en bas au centre, au-dessus des encarts du bas
+   (bilan, légende 3D, échelle). */
+.canvas-bandeaux {
+  position: absolute;
+  bottom: 5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.canvas-bandeaux .canvas-bandeau {
+  position: static;
+  transform: none;
+  white-space: nowrap;
+}
+
+/* Bandeau éphémère : apparaît, reste lisible quelques secondes, s'efface. */
+.canvas-bandeau.ephemere {
+  animation: bandeau-ephemere 4.5s ease forwards;
+}
+
+@keyframes bandeau-ephemere {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  8%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-bandeau.ephemere {
+    animation-duration: 4.5s;
+    animation-timing-function: steps(1, end);
+  }
 }
 
 .modal-flux .choix-flux {
@@ -1156,6 +1204,15 @@ h3 {
   background: none;
 }
 
+/* Sous-menu indisponible (lecture seule) : grisé, ne s'ouvre pas. */
+.menu-item.desactive {
+  opacity: 0.45;
+}
+
+.menu-item.desactive:hover {
+  background: none;
+}
+
 /* Couche d'annotations (overlay HTML au-dessus du canvas). */
 .annotations-couche {
   position: absolute;
@@ -1273,6 +1330,13 @@ h3 {
   display: inline-flex;
   align-items: center;
 }
+
+/* Annotation en lecture (sans le stylo) : ni déplacement ni édition, seulement la fermer. */
+.annotation-barre.fixe {
+  cursor: default;
+  justify-content: flex-end;
+}
+
 
 .annotation-barre button svg {
   display: block;
@@ -2191,4 +2255,233 @@ input:disabled {
 }
 .carte3d.pose canvas {
   cursor: crosshair;
+}
+
+/* Fiche Élément : champs de conception (désactivés en lecture). */
+.fieldset-edition {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* Commentaires des lecteurs aux designers (fiche Élément, onglet Avis). */
+.commentaires {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.commentaire {
+  border: 1px solid var(--bordure);
+  border-left: 3px solid var(--pc-bois-300, #c9a97a);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  background: rgba(253, 251, 245, 0.7);
+}
+
+.commentaire.traite,
+.commentaire-fil.traite .commentaire {
+  opacity: 0.6;
+  border-left-color: var(--bordure);
+}
+
+.commentaire-cible {
+  display: inline-block;
+  margin-bottom: 0.15rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--encre-douce);
+}
+
+button.commentaire-cible {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+.commentaire-texte {
+  margin: 0 0 0.2rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.commentaire-pied {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  font-size: 0.72rem;
+  color: var(--encre-douce);
+}
+
+.commentaire-actions {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.commentaire-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0;
+  font-size: inherit;
+}
+
+.commentaire-saisie {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.6rem;
+}
+
+.commentaire-saisie-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Fils de discussion : origine, puis réponses en retrait (un niveau). */
+.commentaires-fils {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.commentaire-fil > .commentaires {
+  margin: 0;
+}
+
+.commentaire-reponses {
+  margin: 0.3rem 0 0 1.1rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--bordure);
+}
+
+.commentaire.reponse {
+  border-left-width: 1px;
+  background: rgba(253, 251, 245, 0.45);
+}
+
+.commentaire.reponse.nouveau {
+  border-left: 3px solid #d9822b;
+}
+
+/* Commentaire non lu (marque le temps de la consultation). */
+.commentaire.nouveau {
+  border-left-color: #d9822b;
+  background: #fdf3e6;
+}
+
+.commentaire-nouveau {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #d9822b;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.68rem;
+}
+
+/* Bouton « Commentaires » en bas de la fiche Élément. */
+.bouton-commentaires {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin-top: 1rem;
+  justify-content: flex-start;
+}
+
+.bouton-commentaires .pastille {
+  margin-left: auto;
+  background: #d9822b;
+}
+
+.bouton-commentaires.non-lus {
+  border-color: #d9822b;
+}
+
+/* Panneau des commentaires d'un élément et fenêtre des commentaires. */
+.commentaires-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.commentaires-entete h2 {
+  margin: 0 0 0.3rem;
+}
+
+.modal-commentaires {
+  width: min(720px, 94vw);
+}
+
+.commentaires-nouveau {
+  margin: 0.6rem 0 0.8rem;
+  padding: 0.6rem;
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: rgba(253, 251, 245, 0.7);
+}
+
+.commentaires-nouveau label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.4rem;
+}
+
+.commentaires-groupe h3 {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+/* Saisie flottante d'un commentaire (clic droit) : boîte d'annotation. */
+.commentaire-flottant {
+  z-index: 20;
+  width: 270px;
+  max-width: 270px;
+  border-left-color: #d9822b;
+}
+
+.commentaire-flottant-titre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.commentaire-flottant .annotation-edit {
+  min-height: 4.5rem;
+}
+
+.commentaire-flottant-pied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.25rem 0.4rem 0.35rem;
+}
+
+/* Bouton de l'en-tête : notifie les commentaires non lus. */
+.badge-commentaires.non-lus {
+  background: #d9822b !important;
+  color: #fff !important;
+  font-weight: 700;
 }

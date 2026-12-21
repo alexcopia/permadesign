@@ -21,6 +21,7 @@ import { texture as definitionTexture } from '../canvas/textures/textures'
 import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BoutonCommentairesElement, CommentairesElement } from './Commentaires'
 import { RessourcesLiees } from './RessourcesLiees'
 import { TextureModal } from './TextureModal'
 import { VignetteType } from './VignetteType'
@@ -138,6 +139,11 @@ export function ElementPanel({
     selectionIds.length === 1
       ? (scenario.elements.find((e) => e.id === selectionIds[0]) ?? null)
       : null
+  // Panneau des commentaires ouvert pour cet élément (il remplace la fiche ;
+  // le fermer y revient). Changer de sélection revient à la fiche.
+  const [commentairesDe, setCommentairesDe] = useState<number | null>(null)
+  const idSelection = element?.id
+  useEffect(() => setCommentairesDe(null), [idSelection])
 
   if (selectionIds.length > 1) {
     return (
@@ -159,6 +165,10 @@ export function ElementPanel({
       </div>
     )
   }
+  const commentable = scenario.version_consultee == null
+  if (commentable && commentairesDe === element.id) {
+    return <CommentairesElement scenario={scenario} element={element} onFermer={() => setCommentairesDe(null)} />
+  }
   return (
     <DetailElement
       key={element.id}
@@ -166,6 +176,7 @@ export function ElementPanel({
       catalogue={catalogue}
       element={element}
       peutEditer={peutEditer}
+      onOuvrirCommentaires={commentable ? () => setCommentairesDe(element.id) : null}
     />
   )
 }
@@ -175,11 +186,14 @@ function DetailElement({
   catalogue,
   element,
   peutEditer,
+  onOuvrirCommentaires,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   peutEditer: boolean
   element: ElementScenario
+  // Nul en consultation d'une version (les commentaires visent le scénario vivant).
+  onOuvrirCommentaires: (() => void) | null
 }) {
   const setSelection = useUIStore((s) => s.setSelection)
   const unites = useUIStore((s) => s.unites)
@@ -374,7 +388,11 @@ function DetailElement({
           </span>
         </div>
       </div>
-      {!peutEditer && <p className="hint lecture-seule">Lecture seule.</p>}
+      {!peutEditer && (
+        <p className="hint lecture-seule">
+          Lecture seule : prenez la main (Éditer) pour modifier l’élément. Vous pouvez le commenter.
+        </p>
+      )}
       {mesure && (
         <p>
           {mesure.type === 'aire' ? 'Surface' : 'Longueur'} :{' '}
@@ -425,203 +443,207 @@ function DetailElement({
         </p>
       )}
 
-      <label>
-        Nom
-        <input
-          value={nom}
-          placeholder="(sans nom)"
-          onChange={(e) => setNom(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          onBlur={() =>
-            nom !== (element.nom ?? '') &&
-            modifierHist({ nom: element.nom ?? '' }, { nom }, 'Renommage')
-          }
-        />
-      </label>
-      <label>
-        Description
-        <textarea
-          value={description}
-          rows={2}
-          onChange={(e) => setDescription(e.target.value)}
-          onBlur={() =>
-            description !== (element.description ?? '') &&
-            modifierHist(
-              { description: element.description ?? '' },
-              { description },
-              'Description',
-            )
-          }
-        />
-      </label>
-      {/* Un élément libre peut être typé (une fois) ; les éléments déjà en place
-          ne sont pas retypés — Ctrl+Z permet de revenir en arrière. */}
-      {element.type_catalogue === 'element_libre' && (
+      {/* En lecture, tous les champs de conception sont désactivés (le serveur
+          refuserait de toute façon) ; les annotations restent ouvertes. */}
+      <fieldset className="fieldset-edition" disabled={!peutEditer}>
         <label>
-          Définir le type
-          <select
-            value={element.type_catalogue}
-            onChange={(e) =>
-              e.target.value !== 'element_libre' &&
+          Nom
+          <input
+            value={nom}
+            placeholder="(sans nom)"
+            onChange={(e) => setNom(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onBlur={() =>
+              nom !== (element.nom ?? '') &&
+              modifierHist({ nom: element.nom ?? '' }, { nom }, 'Renommage')
+            }
+          />
+        </label>
+        <label>
+          Description
+          <textarea
+            value={description}
+            rows={2}
+            onChange={(e) => setDescription(e.target.value)}
+            onBlur={() =>
+              description !== (element.description ?? '') &&
               modifierHist(
-                { type_catalogue: 'element_libre' },
-                { type_catalogue: e.target.value },
-                'Définition du type',
+                { description: element.description ?? '' },
+                { description },
+                'Description',
+              )
+            }
+          />
+        </label>
+        {/* Un élément libre peut être typé (une fois) ; les éléments déjà en place
+            ne sont pas retypés — Ctrl+Z permet de revenir en arrière. */}
+        {element.type_catalogue === 'element_libre' && (
+          <label>
+            Définir le type
+            <select
+              value={element.type_catalogue}
+              onChange={(e) =>
+                e.target.value !== 'element_libre' &&
+                modifierHist(
+                  { type_catalogue: 'element_libre' },
+                  { type_catalogue: e.target.value },
+                  'Définition du type',
+                )
+              }
+            >
+              {catalogue.types
+                .filter(
+                  (t) =>
+                    t.slug === 'element_libre' ||
+                    (!t.masque_toolbar && t.primitives.includes(element.primitive_geometrique)),
+                )
+                .map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.libelle}
+                  </option>
+                ))}
+            </select>
+            <span className="hint">Une fois typé, l'élément n'est plus retypable (Ctrl+Z pour annuler).</span>
+          </label>
+        )}
+        <label>
+          Catégorie ERP
+          <select
+            value={element.categorie_erp}
+            onChange={(e) =>
+              modifierHist(
+                { categorie_erp: element.categorie_erp },
+                { categorie_erp: e.target.value as CategorieErp },
+                'Catégorie ERP',
               )
             }
           >
-            {catalogue.types
-              .filter(
-                (t) =>
-                  t.slug === 'element_libre' ||
-                  (!t.masque_toolbar && t.primitives.includes(element.primitive_geometrique)),
-              )
-              .map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.libelle}
-                </option>
-              ))}
+            {CATEGORIES_ERP.map((c) => (
+              <option key={c} value={c}>
+                {LIBELLES_ERP[c]}
+                {c === type?.categorie_erp_defaut ? ' — défaut' : ''}
+              </option>
+            ))}
           </select>
-          <span className="hint">Une fois typé, l'élément n'est plus retypable (Ctrl+Z pour annuler).</span>
         </label>
-      )}
-      <label>
-        Catégorie ERP
-        <select
-          value={element.categorie_erp}
-          onChange={(e) =>
-            modifierHist(
-              { categorie_erp: element.categorie_erp },
-              { categorie_erp: e.target.value as CategorieErp },
-              'Catégorie ERP',
-            )
-          }
-        >
-          {CATEGORIES_ERP.map((c) => (
-            <option key={c} value={c}>
-              {LIBELLES_ERP[c]}
-              {c === type?.categorie_erp_defaut ? ' — défaut' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
 
-      {schema.length > 0 && (
-        <>
-          <h3>Attributs</h3>
-          {schema.map(rendreChamp)}
-        </>
-      )}
+        {schema.length > 0 && (
+          <>
+            <h3>Attributs</h3>
+            {schema.map(rendreChamp)}
+          </>
+        )}
 
-      {element.geometrie.type === 'polygone' && (
-        <ArrondiAngles scenario={scenario} element={element} />
-      )}
-      {element.geometrie.type === 'ligne' && (
-        <label className="champ-booleen">
-          <input
-            type="checkbox"
-            checked={element.geometrie.mode === 'courbe'}
-            onChange={(e) =>
-              modifierHist(
-                { geometrie: element.geometrie },
-                {
-                  geometrie: {
-                    ...element.geometrie,
-                    mode: e.target.checked ? 'courbe' : 'angulaire',
-                  } as Geometrie,
-                },
-                'Mode de ligne',
-              )
-            }
-          />{' '}
-          Ligne en mode courbe
-        </label>
-      )}
-
-      {estSurface && (
-        <>
-          <h3>Apparence</h3>
-          <label className="champ-couleur">
-            Couleur
+        {element.geometrie.type === 'polygone' && (
+          <ArrondiAngles scenario={scenario} element={element} />
+        )}
+        {element.geometrie.type === 'ligne' && (
+          <label className="champ-booleen">
             <input
-              type="color"
-              value={couleurEffective}
-              onChange={(e) => majApparence({ couleur: e.target.value })}
-            />
-            {element.couleur && (
-              <button
-                type="button"
-                className="lien-reset"
-                onClick={() => majApparence({ couleur: null })}
-                title="Revenir à la couleur du type"
-              >
-                réinitialiser
-              </button>
-            )}
+              type="checkbox"
+              checked={element.geometrie.mode === 'courbe'}
+              onChange={(e) =>
+                modifierHist(
+                  { geometrie: element.geometrie },
+                  {
+                    geometrie: {
+                      ...element.geometrie,
+                      mode: e.target.checked ? 'courbe' : 'angulaire',
+                    } as Geometrie,
+                  },
+                  'Mode de ligne',
+                )
+              }
+            />{' '}
+            Ligne en mode courbe
           </label>
+        )}
 
-          <div className="apparence-texture">
-            <span className="apparence-libelle">Texture</span>
-            <button type="button" onClick={() => setTexModal('primaire')}>
-              {element.texture ? (definitionTexture(element.texture)?.nom ?? 'Texture') : 'Choisir…'}
-            </button>
-            {element.texture && (
-              <button
-                type="button"
-                className="lien-reset"
-                onClick={() => majApparence({ texture: null })}
-              >
-                retirer
-              </button>
-            )}
-          </div>
-
-          <div className="apparence-texture">
-            <span className="apparence-libelle">Texture secondaire</span>
-            <button type="button" onClick={() => setTexModal('secondaire')}>
-              {element.texture_secondaire
-                ? (definitionTexture(element.texture_secondaire)?.nom ?? 'Texture')
-                : 'Choisir…'}
-            </button>
-            {element.texture_secondaire && (
-              <>
-                <input
-                  type="color"
-                  value={element.couleur_secondaire ?? '#c0392b'}
-                  onChange={(e) => majApparence({ couleur_secondaire: e.target.value })}
-                  title="Couleur de la texture secondaire"
-                />
+        {estSurface && (
+          <>
+            <h3>Apparence</h3>
+            <label className="champ-couleur">
+              Couleur
+              <input
+                type="color"
+                value={couleurEffective}
+                onChange={(e) => majApparence({ couleur: e.target.value })}
+              />
+              {element.couleur && (
                 <button
                   type="button"
                   className="lien-reset"
-                  onClick={() => majApparence({ texture_secondaire: null })}
+                  onClick={() => majApparence({ couleur: null })}
+                  title="Revenir à la couleur du type"
+                >
+                  réinitialiser
+                </button>
+              )}
+            </label>
+
+            <div className="apparence-texture">
+              <span className="apparence-libelle">Texture</span>
+              <button type="button" onClick={() => setTexModal('primaire')}>
+                {element.texture ? (definitionTexture(element.texture)?.nom ?? 'Texture') : 'Choisir…'}
+              </button>
+              {element.texture && (
+                <button
+                  type="button"
+                  className="lien-reset"
+                  onClick={() => majApparence({ texture: null })}
                 >
                   retirer
                 </button>
-              </>
-            )}
-          </div>
-        </>
-      )}
+              )}
+            </div>
 
-      {texModal && (
-        <TextureModal
-          titre={texModal === 'primaire' ? 'Choisir une texture' : 'Texture secondaire'}
-          valeur={texModal === 'primaire' ? element.texture ?? null : element.texture_secondaire ?? null}
-          couleurApercu={texModal === 'primaire' ? couleurEffective : (element.couleur_secondaire ?? '#c0392b')}
-          onChoisir={(slug) =>
-            texModal === 'primaire'
-              ? majApparence({ texture: slug })
-              : majApparence({
-                  texture_secondaire: slug,
-                  couleur_secondaire: slug ? (element.couleur_secondaire ?? '#c0392b') : null,
-                })
-          }
-          onFermer={() => setTexModal(null)}
-        />
-      )}
+            <div className="apparence-texture">
+              <span className="apparence-libelle">Texture secondaire</span>
+              <button type="button" onClick={() => setTexModal('secondaire')}>
+                {element.texture_secondaire
+                  ? (definitionTexture(element.texture_secondaire)?.nom ?? 'Texture')
+                  : 'Choisir…'}
+              </button>
+              {element.texture_secondaire && (
+                <>
+                  <input
+                    type="color"
+                    value={element.couleur_secondaire ?? '#c0392b'}
+                    onChange={(e) => majApparence({ couleur_secondaire: e.target.value })}
+                    title="Couleur de la texture secondaire"
+                  />
+                  <button
+                    type="button"
+                    className="lien-reset"
+                    onClick={() => majApparence({ texture_secondaire: null })}
+                  >
+                    retirer
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
 
-      {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}
+        {texModal && (
+          <TextureModal
+            titre={texModal === 'primaire' ? 'Choisir une texture' : 'Texture secondaire'}
+            valeur={texModal === 'primaire' ? element.texture ?? null : element.texture_secondaire ?? null}
+            couleurApercu={texModal === 'primaire' ? couleurEffective : (element.couleur_secondaire ?? '#c0392b')}
+            onChoisir={(slug) =>
+              texModal === 'primaire'
+                ? majApparence({ texture: slug })
+                : majApparence({
+                    texture_secondaire: slug,
+                    couleur_secondaire: slug ? (element.couleur_secondaire ?? '#c0392b') : null,
+                  })
+            }
+            onFermer={() => setTexModal(null)}
+          />
+        )}
+
+        {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}
+      </fieldset>
 
       <RessourcesLiees scenario={scenario} element={element} />
 
@@ -671,6 +693,11 @@ function DetailElement({
             Supprimer
           </button>
         </>
+      )}
+
+      {/* Commentaires des lecteurs aux designers : tout en bas de la fiche. */}
+      {onOuvrirCommentaires && (
+        <BoutonCommentairesElement scenario={scenario} element={element} onOuvrir={onOuvrirCommentaires} />
       )}
     </div>
   )

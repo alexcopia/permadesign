@@ -26,6 +26,7 @@ import { FluxPanel } from './FluxPanel'
 import { LayersPanel } from './LayersPanel'
 import { NotationPanel } from './NotationPanel'
 import { ScenarioHeader } from './ScenarioHeader'
+import { FenetreCommentaires } from './Commentaires'
 import { SignalementsPanel } from './SignalementsPanel'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
 
@@ -258,6 +259,8 @@ export function ScenarioPage() {
         </aside>
         )}
       </div>
+
+      {!version && <FenetreCommentaires scenario={scenario} />}
 
       {parametresOuverts && terrain && (
         <TerrainSettingsModal terrain={terrain} onClose={() => setParametresOuverts(false)} />
