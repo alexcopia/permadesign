@@ -48,10 +48,15 @@ export function FicheSurvol({
       }}
     >
       <div className="survol-titre">{e.nom || type?.libelle || e.type_catalogue}</div>
-      <div className="survol-sous">
-        {e.nom ? (type?.libelle ?? e.type_catalogue) : e.primitive_geometrique}
-        {e.terrain_id != null && ' · préexistant'}
-      </div>
+      {/* Sous-titre : le type de l'élément nommé (le titre le donne sinon) ;
+          pas la forme géométrique, sans portée fonctionnelle. */}
+      {(e.nom || e.terrain_id != null) && (
+        <div className="survol-sous">
+          {[e.nom && (type?.libelle ?? e.type_catalogue), e.terrain_id != null && 'préexistant']
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      )}
       {mesureTxt && <div className="survol-ligne">{mesureTxt}</div>}
       <div className="survol-ligne">
         Zone permacole : {numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}

@@ -105,7 +105,10 @@
   display: none;
   position: fixed;
   z-index: 60;
-  margin-top: 40px;
+  /* Ancrée en haut du compteur, puis sous lui : centrée (alignement du
+     bouton), une infobulle haute remontait sous la barre d'application. */
+  align-self: flex-start;
+  margin-top: 36px;
   min-width: 190px;
   max-width: 260px;
   flex-direction: column;
