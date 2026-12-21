@@ -5,8 +5,12 @@ from ..db import get_session
 from ..dependencies import (
     exiger_editeur_scenario,
     exiger_editeur_via_element,
+    get_climat_port,
+    get_pedologie_port,
     get_rendement_port,
 )
+from ..ports.climat import ClimatPort
+from ..ports.pedologie import PedologiePort
 from ..ports.rendement import RendementPort
 from ..schemas.element import (
     CaptureTerrainCreate,
@@ -117,8 +121,12 @@ async def estimer_rendement(
     data: RendementEstimation,
     session: Session = Depends(get_session),
     port: RendementPort = Depends(get_rendement_port),
+    climat: ClimatPort = Depends(get_climat_port),
+    pedologie: PedologiePort = Depends(get_pedologie_port),
 ):
-    return await rendement_service.estimer(session, port, element_id, data)
+    return await rendement_service.estimer(
+        session, port, element_id, data, climat_port=climat, pedologie_port=pedologie
+    )
 
 
 @router.post(

@@ -2,7 +2,7 @@ import type { CameraControls } from '@react-three/drei'
 import { Line } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
-import type { Camera } from 'three'
+import { type Camera, PerspectiveCamera } from 'three'
 
 import type { BilanModele, Catalogue, ReliefTerrain, ScenarioDetail, Terrain } from '../api/client'
 import {
@@ -15,6 +15,7 @@ import {
 } from '../api/hooks'
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
 import { BasculeRessources } from '../canvas/BasculeRessources'
+import { EchelleBarre } from '../canvas/EchelleBarre'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { pointDansPolygone } from '../canvas/hitTest'
 import { FicheSurvol } from '../canvas/FicheSurvol'
@@ -80,6 +81,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
   useEffect(() => () => texture.dispose(), [texture])
   const [plan, setPlan] = useState(false)
   const [tailleCanvas, setTailleCanvas] = useState<TailleCanvas>({ largeur: 0, hauteur: 0 })
+  const pxParM = useEchellePlan(plan, controlsRef, cameraRef, tailleCanvas.hauteur)
 
   // Relief affiché : initial, ou projeté avec le modelé des ouvrages.
   const projete = useMemo(
@@ -236,6 +238,11 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         )}
       </div>
       {projete && modele && <BilanModeleEncart bilan={modele.bilan} />}
+      {pxParM != null && (
+        <div className="echelles-canvas carte3d">
+          <EchelleBarre pxParM={pxParM} unites={unites} titre="Échelle du plan (au niveau du centre de la vue)" />
+        </div>
+      )}
       <BandeauxCanvas
         peutEditer={interactions.peutEditer}
         editable={editable}
@@ -378,4 +385,34 @@ function BilanModeleEncart({ bilan }: { bilan: BilanModele }) {
       </span>
     </div>
   )
+}
+
+// Échelle de la vue plan 3D (caméra à la verticale) : pixels par mètre au sol,
+// au centre de la vue (hauteur visible = 2·distance·tan(fov/2)). Nulle en
+// perspective, où l'échelle varie avec la profondeur.
+function useEchellePlan(
+  plan: boolean,
+  controlsRef: RefObject<CameraControls | null>,
+  cameraRef: RefObject<Camera | null>,
+  hauteurPx: number,
+): number | null {
+  const [pxParM, setPxParM] = useState<number | null>(null)
+  useEffect(() => {
+    const c = controlsRef.current
+    if (!plan || !c || hauteurPx <= 0) {
+      setPxParM(null)
+      return
+    }
+    const maj = () => {
+      const camera = cameraRef.current
+      const fov = camera instanceof PerspectiveCamera ? camera.fov : 40
+      const valeur = hauteurPx / (2 * c.distance * Math.tan((fov * Math.PI) / 360))
+      // Pas de rendu pour des variations imperceptibles.
+      setPxParM((v) => (v != null && Math.abs(v - valeur) / valeur < 0.005 ? v : valeur))
+    }
+    maj()
+    c.addEventListener('update', maj)
+    return () => c.removeEventListener('update', maj)
+  }, [plan, controlsRef, cameraRef, hauteurPx])
+  return pxParM
 }

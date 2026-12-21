@@ -13,6 +13,7 @@ from .adapters.livraison_erp_mock import LivraisonErpMock
 from .adapters.ressources_erp_mock import RessourcesErpMock
 from .adapters.import_permaguild_mock import PermaguildImportMock
 from .adapters.nominatim import NominatimGeocodingAdapter
+from .adapters.pedologie_mock import PedologieMock
 from .adapters.referentiel_guildes_mock import ReferentielGuildesMock
 from .adapters.rendement_mock import RendementServiceMock
 from .ports.altimetrie import AltimetriePort
@@ -22,6 +23,7 @@ from .ports.livraison_erp import LivraisonErpPort
 from .ports.ressources_erp import RessourcesErpPort
 from .ports.geocoding import GeocodingPort
 from .ports.import_permaguild import PermaguildImportPort
+from .ports.pedologie import PedologiePort
 from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
 from .db import get_session
@@ -228,6 +230,11 @@ def get_import_permaguild_port() -> PermaguildImportPort:
 @lru_cache
 def get_climat_port() -> ClimatPort:
     return ClimatMock()
+
+
+@lru_cache
+def get_pedologie_port() -> PedologiePort:
+    return PedologieMock()
 
 
 @lru_cache

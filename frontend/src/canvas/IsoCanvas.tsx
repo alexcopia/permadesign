@@ -42,6 +42,7 @@ import {
   dessinerPastilleRessources,
   dessinerZone,
 } from './dessin'
+import { EchelleBarre } from './EchelleBarre'
 import { EchelleCarre } from './EchelleCarre'
 import { ElementSprite } from './ElementSprite'
 import { calculerEmprise, contourParcelle, dansEmprise, empriseVisible } from './emprise'
@@ -72,6 +73,7 @@ import { type CibleMenu, MenuContextuelCanvas } from './MenuContextuelCanvas'
 import { geometrieEnCoursDePose } from './poseGeometrie'
 import {
   type Camera,
+  DEMI_LARGEUR_TUILE,
   ecranVersMonde,
   mondeVersEcran,
   type Point2D,
@@ -979,15 +981,26 @@ export function IsoCanvas({
         onCacher={(a) => actions.basculerAnnotations([a])}
       />
       <SaisieCommentaireFlottante scenario={scenario} />
-      {pasGrille > 0 && (
-        <EchelleCarre
-          zoom={camera.zoom}
-          pas={pasGrille}
-          tailleCelluleM={tailleCelluleM}
+      {/* Échelles, à tous les paliers et même en lecture : carré de grille
+          (si la grille est visible) et barre graduée. Une longueur horizontale
+          à l'écran vaut 2·DEMI_LARGEUR px par cellule en plan, √2·DEMI_LARGEUR
+          en isométrie (quelle que soit la rotation). */}
+      <div className="echelles-canvas">
+        {pasGrille > 0 && (
+          <EchelleCarre
+            zoom={camera.zoom}
+            pas={pasGrille}
+            tailleCelluleM={tailleCelluleM}
+            unites={unites}
+            plan={camera.plan}
+          />
+        )}
+        <EchelleBarre
+          pxParM={((camera.plan ? 2 : Math.SQRT2) * DEMI_LARGEUR_TUILE * camera.zoom) / tailleCelluleM}
           unites={unites}
-          plan={camera.plan}
+          titre={camera.plan ? 'Échelle du plan' : 'Échelle des longueurs horizontales à l’écran'}
         />
-      )}
+      </div>
       <BoussoleNord
         camera={camera}
         rotationTerrainDeg={terrain?.rotation_deg ?? 0}

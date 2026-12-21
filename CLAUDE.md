@@ -129,6 +129,20 @@ cd frontend && npm run generate:types                       # → src/types/api.
   - En lecture : fiche Élément en `fieldset` désactivé, menu contextuel grisé
     (sauf copier / commenter / afficher-masquer), bandeau « Lecture seule »
     éphémère en bas de la carte.
+- **Climat et pédologie du terrain en cache** (spec 11.4 ;
+  `CaracterisationTerrain`, migration 0016, `services/caracterisations.py`,
+  ports `climat` / `pedologie`) : estimés puis relus, réestimés si l'ancrage
+  ou l'altitude change (empreinte) ; saisie manuelle du propriétaire
+  (`PUT /terrains/{id}/climat|pedologie`) prioritaire, `…/reestimer` pour y
+  renoncer. Fournis à l'estimation de rendement (tracés). Front : cartes
+  Climat et Sol de la fiche du terrain.
+- **Regroupements ELT et évaluation** (spec 8 ; `services/evaluation.py`) :
+  un élément qui a des enfants est évalué par eux — ses propres surface,
+  compteurs et rendement sortent de la synthèse (pas de double comptage) ;
+  payload : `parent_id`, `evalue_par_enfants`. Les **zones** (permacoles,
+  fonctionnelles) sont des repères, pas des éléments : comptées dans
+  `nb_zones`, hors de `aire_elements_m2` (payload : `est_zone`). La synthèse distingue
+  `aire_terrain_m2` (contour), `aire_elements_m2` et `surfaces_zones`.
 - **`get_session` committe en succès** (`db.py`) : les **services ne font que
   `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.
@@ -195,6 +209,8 @@ cd frontend && npm run generate:types                       # → src/types/api.
   - `couchesDessin.ts` (pur) : sol/grille, poignées, aperçu, rectangle, repère ;
   - `emprise.ts` (pur) : emprise du terrain ; `captureImage.ts` : export PNG ;
   - `HudCanvas.tsx` (boutons de vue, bandeaux), `FicheSurvol.tsx`,
+    `EchelleBarre.tsx` (barre d'échelle à tous les paliers, `utils/echelle.ts` ;
+    aussi en vue plan 3D) et `EchelleCarre.tsx` (carré de grille),
     `MenuContextuelCanvas.tsx` (branche `MenuElement` sur les actions).
 - Zones permacoles : `attributs.numero_zone` ; échelle de couleurs par nature
   (`iconRegistry.ts`). Un élément peut relever de plusieurs perspectives.

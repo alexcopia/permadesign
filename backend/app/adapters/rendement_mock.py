@@ -33,7 +33,14 @@ class RendementServiceMock(RendementPort):
                 "valeur": parametres["plante_ou_guilde"],
                 "origine": "fourni",
             }
-        if projet_id_reference:
+        # Climat et pédologie fournis (cache du terrain) : tracés avec leur
+        # origine (estimation du fournisseur ou saisie manuelle).
+        for nature in ("climat", "pedologie"):
+            if parametres.get(nature):
+                v = parametres[nature]
+                libelle = v.get("zone") or v.get("unite_typologique")
+                utilises[nature] = {"valeur": libelle, "origine": f"fourni:terrain:{v.get('origine')}"}
+        if projet_id_reference and not (parametres.get("climat") and parametres.get("pedologie")):
             utilises["pedoclimat"] = {
                 "valeur": "limono-argileux océanique",
                 "origine": f"deduit:{projet_id_reference}",

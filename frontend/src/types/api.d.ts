@@ -201,12 +201,69 @@ export interface paths {
         };
         /**
          * Climat Terrain
-         * @description Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne
-         *     du relief importé s'il existe.
+         * @description Zone climatique du terrain (à l'ancrage, affinée par l'altitude moyenne du
+         *     relief importé), en cache ; la saisie manuelle prime.
          */
         get: operations["climat_terrain_terrains__terrain_id__climat_get"];
-        put?: never;
+        /** Saisir Climat */
+        put: operations["saisir_climat_terrains__terrain_id__climat_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/climat/reestimer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reestimer Climat */
+        post: operations["reestimer_climat_terrains__terrain_id__climat_reestimer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/pedologie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pedologie Terrain
+         * @description Sol du terrain (Unité Typologique de Sol), en cache ; la saisie manuelle
+         *     (ex. analyse de sol) prime.
+         */
+        get: operations["pedologie_terrain_terrains__terrain_id__pedologie_get"];
+        /** Saisir Pedologie */
+        put: operations["saisir_pedologie_terrains__terrain_id__pedologie_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/pedologie/reestimer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reestimer Pedologie */
+        post: operations["reestimer_pedologie_terrains__terrain_id__pedologie_reestimer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1410,9 +1467,18 @@ export interface components {
         };
         /**
          * ClimatOut
-         * @description Zone climatique d'un terrain (valeurs indicatives, normales annuelles).
+         * @description Zone climatique d'un terrain.
          */
         ClimatOut: {
+            /** Source */
+            source: string;
+            /**
+             * Origine
+             * @default estimation
+             */
+            origine: string;
+            /** Maj Le */
+            maj_le?: string | null;
             /** Zone */
             zone: string;
             /** Code Koppen */
@@ -1426,9 +1492,26 @@ export interface components {
             /** Jours De Gel */
             jours_de_gel: number;
             /** Altitude M */
-            altitude_m: number | null;
-            /** Source */
-            source: string;
+            altitude_m?: number | null;
+        };
+        /**
+         * ClimatSaisie
+         * @description Valeurs climatiques d'un terrain (normales annuelles indicatives) ; aussi
+         *     le corps de la saisie manuelle, qui prime sur l'estimation.
+         */
+        ClimatSaisie: {
+            /** Zone */
+            zone: string;
+            /** Code Koppen */
+            code_koppen: string;
+            /** Rusticite Usda */
+            rusticite_usda: string;
+            /** Temperature Moyenne C */
+            temperature_moyenne_c: number;
+            /** Precipitations Mm */
+            precipitations_mm: number;
+            /** Jours De Gel */
+            jours_de_gel: number;
         };
         /** CodeProposeOut */
         CodeProposeOut: {
@@ -2339,6 +2422,56 @@ export interface components {
             remblai_m3: number;
             /** Cote Cible M */
             cote_cible_m?: number | null;
+        };
+        /**
+         * PedologieOut
+         * @description Pédologie d'un terrain.
+         */
+        PedologieOut: {
+            /** Source */
+            source: string;
+            /**
+             * Origine
+             * @default estimation
+             */
+            origine: string;
+            /** Maj Le */
+            maj_le?: string | null;
+            /** Unite Typologique */
+            unite_typologique: string;
+            /** Texture */
+            texture: string;
+            /** Ph */
+            ph: number;
+            /** Profondeur Cm */
+            profondeur_cm: number;
+            /** Reserve Utile Mm */
+            reserve_utile_mm: number;
+            /** Drainage */
+            drainage: string;
+            /** Matiere Organique Pct */
+            matiere_organique_pct: number;
+        };
+        /**
+         * PedologieSaisie
+         * @description Sol d'un terrain, au sens d'une Unité Typologique de Sol (UTS, référentiel
+         *     régional pédologique) ; aussi le corps de la saisie manuelle.
+         */
+        PedologieSaisie: {
+            /** Unite Typologique */
+            unite_typologique: string;
+            /** Texture */
+            texture: string;
+            /** Ph */
+            ph: number;
+            /** Profondeur Cm */
+            profondeur_cm: number;
+            /** Reserve Utile Mm */
+            reserve_utile_mm: number;
+            /** Drainage */
+            drainage: string;
+            /** Matiere Organique Pct */
+            matiere_organique_pct: number;
         };
         /** PerspectiveCreate */
         PerspectiveCreate: {
@@ -3410,6 +3543,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClimatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saisir_climat_terrains__terrain_id__climat_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClimatSaisie"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClimatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reestimer_climat_terrains__terrain_id__climat_reestimer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClimatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pedologie_terrain_terrains__terrain_id__pedologie_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedologieOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saisir_pedologie_terrains__terrain_id__pedologie_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedologieSaisie"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedologieOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reestimer_pedologie_terrains__terrain_id__pedologie_reestimer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedologieOut"];
                 };
             };
             /** @description Validation Error */

@@ -75,6 +75,30 @@ class Terrain(Base):
     mnt: Mapped["MntTerrain | None"] = relationship(
         back_populates="terrain", cascade="all, delete-orphan", uselist=False
     )
+    # Climat et pédologie mis en cache (spec 11.4), estimés ou saisis à la main.
+    caracterisations: Mapped[list["CaracterisationTerrain"]] = relationship(
+        cascade="all, delete-orphan"
+    )
+
+
+class CaracterisationTerrain(Base):
+    """Donnée de référence du terrain entier (climat, pédologie), mise en cache
+    plutôt que redéduite à chaque appel (spec 11.4). Une estimation du
+    fournisseur est refaite si l'ancrage ou le relief change (empreinte) ; une
+    saisie manuelle prime et n'est jamais écrasée."""
+
+    __tablename__ = "caracterisations_terrain"
+
+    terrain_id: Mapped[int] = mapped_column(
+        ForeignKey("terrains.id", ondelete="CASCADE"), primary_key=True
+    )
+    nature: Mapped[str] = mapped_column(String, primary_key=True)  # climat | pedologie
+    valeurs: Mapped[dict] = mapped_column(JSON)
+    origine: Mapped[str] = mapped_column(String, default="estimation")  # estimation | manuel
+    source: Mapped[str] = mapped_column(String)
+    # Entrées de l'estimation (ancrage, altitude) ; nulle pour une saisie.
+    empreinte: Mapped[str | None] = mapped_column(String, nullable=True)
+    maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
 
 @event.listens_for(Session, "before_flush")

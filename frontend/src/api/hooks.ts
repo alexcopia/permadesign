@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import {
   api,
   type AnnotationUpdate,
+  type ClimatSaisie,
   type Commentaire,
   type ElementCreate,
   type ElementUpdate,
@@ -12,6 +13,7 @@ import {
   type LimitesUpdate,
   type LivraisonCreate,
   type MotDePasseUpdate,
+  type PedologieSaisie,
   type ProfilUpdate,
   type RegisterRequest,
   type ScenarioCreate,
@@ -167,6 +169,36 @@ export function useClimat(terrainId: number) {
     queryFn: () => api.obtenirClimat(terrainId),
     enabled: terrainId > 0,
     staleTime: Infinity,
+  })
+}
+
+// Pédologie du terrain (Unité Typologique de Sol), en cache côté serveur.
+export function usePedologie(terrainId: number) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'pedologie'],
+    queryFn: () => api.obtenirPedologie(terrainId),
+    enabled: terrainId > 0,
+    staleTime: Infinity,
+  })
+}
+
+// Saisie manuelle (prime sur l'estimation) ou retour à l'estimation du
+// climat / de la pédologie du terrain (propriétaire).
+export function useSaisirClimat(terrainId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ClimatSaisie | null) =>
+      data ? api.saisirClimat(terrainId, data) : api.reestimerClimat(terrainId),
+    onSuccess: (c) => qc.setQueryData(['terrains', terrainId, 'climat'], c),
+  })
+}
+
+export function useSaisirPedologie(terrainId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: PedologieSaisie | null) =>
+      data ? api.saisirPedologie(terrainId, data) : api.reestimerPedologie(terrainId),
+    onSuccess: (p) => qc.setQueryData(['terrains', terrainId, 'pedologie'], p),
   })
 }
 

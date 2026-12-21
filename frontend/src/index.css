@@ -905,12 +905,36 @@ h3 {
   margin-bottom: 0.6rem;
 }
 
-/* Échelle du canvas : carré de référence (taille d'une cellule) + label. */
-.echelle-carre {
+/* Échelles du canvas (bas gauche) : carré de référence (taille d'une cellule)
+   et barre graduée, côte à côte. En 3D, barre seule en vue plan (bas droite). */
+.echelles-canvas {
   position: absolute;
   left: 12px;
   bottom: 12px;
   pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.echelles-canvas.carte3d {
+  left: auto;
+  right: 12px;
+}
+
+.echelle-barre {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  pointer-events: auto;
+}
+
+.echelle-barre svg {
+  display: block;
+}
+
+.echelle-carre {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

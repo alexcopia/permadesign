@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CircleMarker, MapContainer, Polygon, TileLayer, useMap } from 'react-leaflet'
 import { Link, useParams } from 'react-router-dom'
 
-import type { Scenario, Terrain } from '../api/client'
+import type { ClimatSaisie, PedologieSaisie, Scenario, Terrain } from '../api/client'
 import {
   useClimat,
   useDefinirScenarioReference,
   useMe,
+  usePedologie,
   useRelief,
+  useSaisirClimat,
+  useSaisirPedologie,
   useScenarios,
   useTerrain,
 } from '../api/hooks'
@@ -310,10 +313,175 @@ function FicheInformations({ terrain }: { terrain: Terrain }) {
   )
 }
 
-function FicheClimat({ terrainId }: { terrainId: number }) {
+// Origine d'une caractérisation en cache (estimation du fournisseur ou saisie),
+// avec les actions du propriétaire : modifier à la main, revenir à l'estimation.
+function OrigineCaracterisation({
+  valeur,
+  estimation,
+  modifiable,
+  enCours,
+  onModifier,
+  onReestimer,
+}: {
+  valeur: { origine?: string; maj_le?: string | null }
+  estimation: string
+  modifiable: boolean
+  enCours: boolean
+  onModifier: () => void
+  onReestimer: () => void
+}) {
+  const date = valeur.maj_le ? new Date(valeur.maj_le).toLocaleDateString('fr-FR') : null
+  const manuel = valeur.origine === 'manuel'
+  return (
+    <div className="caracterisation-pied">
+      <p className="hint climat-source">
+        {manuel ? `Saisi à la main${date ? ` le ${date}` : ''}.` : `${estimation}${date ? ` (le ${date})` : ''}.`}
+      </p>
+      {modifiable && (
+        <span className="caracterisation-actions">
+          <button type="button" className="lien-reset" onClick={onModifier}>
+            Modifier
+          </button>
+          {manuel && (
+            <button
+              type="button"
+              className="lien-reset"
+              disabled={enCours}
+              onClick={onReestimer}
+              title="Abandonner la saisie et revenir aux valeurs estimées"
+            >
+              Réestimer
+            </button>
+          )}
+        </span>
+      )}
+    </div>
+  )
+}
+
+type Champ<T> = {
+  cle: keyof T & string
+  libelle: string
+  type: 'texte' | 'nombre' | 'choix'
+  unite?: string
+  pas?: number
+  choix?: readonly string[]
+}
+
+// Saisie manuelle d'une caractérisation (prime sur l'estimation).
+function FormulaireCaracterisation<T extends Record<string, unknown>>({
+  initial,
+  champs,
+  enCours,
+  erreur,
+  onEnregistrer,
+  onAnnuler,
+}: {
+  initial: T
+  champs: Champ<T>[]
+  enCours: boolean
+  erreur: string | null
+  onEnregistrer: (valeurs: T) => void
+  onAnnuler: () => void
+}) {
+  const [valeurs, setValeurs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(champs.map((c) => [c.cle, String(initial[c.cle] ?? '')])),
+  )
+  const envoyer = () =>
+    onEnregistrer(
+      Object.fromEntries(
+        champs.map((c) => [c.cle, c.type === 'nombre' ? Number(valeurs[c.cle].replace(',', '.')) : valeurs[c.cle].trim()]),
+      ) as T,
+    )
+  return (
+    <form
+      className="caracterisation-saisie"
+      onSubmit={(e) => {
+        e.preventDefault()
+        envoyer()
+      }}
+    >
+      {champs.map((c) => (
+        <label key={c.cle}>
+          <span>
+            {c.libelle}
+            {c.unite && <span className="hint"> ({c.unite})</span>}
+          </span>
+          {c.type === 'choix' ? (
+            <select value={valeurs[c.cle]} onChange={(e) => setValeurs({ ...valeurs, [c.cle]: e.target.value })}>
+              {[...new Set([...(c.choix ?? []), valeurs[c.cle]])].map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type={c.type === 'nombre' ? 'number' : 'text'}
+              step={c.pas ?? 'any'}
+              required
+              value={valeurs[c.cle]}
+              onChange={(e) => setValeurs({ ...valeurs, [c.cle]: e.target.value })}
+            />
+          )}
+        </label>
+      ))}
+      {erreur && <p className="erreur">{erreur}</p>}
+      <div className="caracterisation-actions">
+        <button type="button" className="lien-reset" onClick={onAnnuler}>
+          Annuler
+        </button>
+        <button type="submit" disabled={enCours}>
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  )
+}
+
+const CHAMPS_CLIMAT: Champ<ClimatSaisie>[] = [
+  { cle: 'zone', libelle: 'Zone climatique', type: 'texte' },
+  { cle: 'code_koppen', libelle: 'Köppen', type: 'texte' },
+  { cle: 'rusticite_usda', libelle: 'Rusticité USDA', type: 'texte' },
+  { cle: 'temperature_moyenne_c', libelle: 'Température moyenne', type: 'nombre', unite: '°C', pas: 0.1 },
+  { cle: 'precipitations_mm', libelle: 'Précipitations', type: 'nombre', unite: 'mm/an' },
+  { cle: 'jours_de_gel', libelle: 'Jours de gel', type: 'nombre', unite: 'j/an', pas: 1 },
+]
+
+const CHAMPS_PEDOLOGIE: Champ<PedologieSaisie>[] = [
+  { cle: 'unite_typologique', libelle: 'Unité typologique de sol', type: 'texte' },
+  {
+    cle: 'texture',
+    libelle: 'Texture',
+    type: 'choix',
+    choix: ['sableuse', 'limono-sableuse', 'limoneuse', 'limono-argileuse', 'argileuse', 'argilo-calcaire'],
+  },
+  { cle: 'ph', libelle: 'pH', type: 'nombre', pas: 0.1 },
+  { cle: 'profondeur_cm', libelle: 'Profondeur', type: 'nombre', unite: 'cm', pas: 1 },
+  { cle: 'reserve_utile_mm', libelle: 'Réserve utile', type: 'nombre', unite: 'mm' },
+  { cle: 'drainage', libelle: 'Drainage', type: 'choix', choix: ['bon', 'moyen', 'faible'] },
+  { cle: 'matiere_organique_pct', libelle: 'Matière organique', type: 'nombre', unite: '%', pas: 0.1 },
+]
+
+const messageErreur = (e: unknown) => (e ? (e instanceof Error ? e.message : 'Enregistrement impossible') : null)
+
+function FicheClimat({ terrainId, modifiable }: { terrainId: number; modifiable: boolean }) {
   const { data: climat, isLoading, isError } = useClimat(terrainId)
+  const saisir = useSaisirClimat(terrainId)
+  const [edition, setEdition] = useState(false)
   if (isLoading) return <p className="placeholder">Chargement…</p>
   if (isError || !climat) return <p className="placeholder">Climat indisponible.</p>
+  if (edition)
+    return (
+      <FormulaireCaracterisation
+        initial={climat}
+        champs={CHAMPS_CLIMAT}
+        enCours={saisir.isPending}
+        erreur={messageErreur(saisir.error)}
+        onAnnuler={() => setEdition(false)}
+        onEnregistrer={(v) => saisir.mutate(v, { onSuccess: () => setEdition(false) })}
+      />
+    )
   return (
     <>
       <div className="climat-zone">
@@ -333,9 +501,59 @@ function FicheClimat({ terrainId }: { terrainId: number }) {
         <Info libelle="Précipitations" valeur={`${nombre(climat.precipitations_mm)} mm`} detail="Par an" />
         <Info libelle="Gel" valeur={`${climat.jours_de_gel} j`} detail="Jours par an" />
       </dl>
-      {climat.source === 'estimation' && (
-        <p className="hint climat-source">Valeurs estimées d’après la position et l’altitude du terrain.</p>
-      )}
+      <OrigineCaracterisation
+        valeur={climat}
+        estimation="Valeurs estimées d’après la position et l’altitude du terrain"
+        modifiable={modifiable}
+        enCours={saisir.isPending}
+        onModifier={() => setEdition(true)}
+        onReestimer={() => saisir.mutate(null)}
+      />
+    </>
+  )
+}
+
+// Sol du terrain (Unité Typologique de Sol), utilisé par l'estimation de rendement.
+function FichePedologie({ terrainId, modifiable }: { terrainId: number; modifiable: boolean }) {
+  const { data: sol, isLoading, isError } = usePedologie(terrainId)
+  const saisir = useSaisirPedologie(terrainId)
+  const [edition, setEdition] = useState(false)
+  if (isLoading) return <p className="placeholder">Chargement…</p>
+  if (isError || !sol) return <p className="placeholder">Pédologie indisponible.</p>
+  if (edition)
+    return (
+      <FormulaireCaracterisation
+        initial={sol}
+        champs={CHAMPS_PEDOLOGIE}
+        enCours={saisir.isPending}
+        erreur={messageErreur(saisir.error)}
+        onAnnuler={() => setEdition(false)}
+        onEnregistrer={(v) => saisir.mutate(v, { onSuccess: () => setEdition(false) })}
+      />
+    )
+  return (
+    <>
+      <div className="climat-zone sol-zone">
+        <span className="climat-pastille sol-pastille">pH {nombre(sol.ph, 1)}</span>
+        <div>
+          <strong>{sol.unite_typologique}</strong>
+          <span className="fiche-info-detail">Texture {sol.texture}</span>
+        </div>
+      </div>
+      <dl className="fiche-infos compact">
+        <Info libelle="Profondeur" valeur={`${sol.profondeur_cm} cm`} detail="Sol exploitable" />
+        <Info libelle="Réserve utile" valeur={`${nombre(sol.reserve_utile_mm)} mm`} detail="Eau disponible" />
+        <Info libelle="Drainage" valeur={sol.drainage} />
+        <Info libelle="Matière organique" valeur={`${nombre(sol.matiere_organique_pct, 1)} %`} />
+      </dl>
+      <OrigineCaracterisation
+        valeur={sol}
+        estimation="Sol estimé d’après la région (à remplacer par une analyse de sol)"
+        modifiable={modifiable}
+        enCours={saisir.isPending}
+        onModifier={() => setEdition(true)}
+        onReestimer={() => saisir.mutate(null)}
+      />
     </>
   )
 }
@@ -567,7 +785,11 @@ export function TerrainPage() {
             </section>
             <section className="fiche-carte climat">
               <h2>Climat</h2>
-              <FicheClimat terrainId={terrain.id} />
+              <FicheClimat terrainId={terrain.id} modifiable={monTerrain} />
+            </section>
+            <section className="fiche-carte sol">
+              <h2>Sol</h2>
+              <FichePedologie terrainId={terrain.id} modifiable={monTerrain} />
             </section>
           </div>
 

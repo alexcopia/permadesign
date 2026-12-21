@@ -526,6 +526,7 @@ function DetailElement({
             ))}
           </select>
         </label>
+        <EvaluationRegroupement element={element} elements={scenario.elements} />
 
         {schema.length > 0 && (
           <>
@@ -821,4 +822,24 @@ function formatterMesureAvecUnites(
   const metres = type === 'aire' ? valeurGrille * tailleCellule ** 2 : valeurGrille * tailleCellule
   const converti = type === 'aire' ? metres * PIEDS * PIEDS : metres * PIEDS
   return `${converti.toLocaleString('fr-FR', { maximumFractionDigits: converti < 10 ? 2 : 1 })} ${type === 'aire' ? 'ft²' : 'ft'}`
+}
+
+// Regroupement (spec 8) : évalué par ses enfants dès qu'il en a ; sa surface
+// propre n'est alors plus comptée dans les indicateurs (pas de double comptage).
+function EvaluationRegroupement({
+  element,
+  elements,
+}: {
+  element: ElementScenario
+  elements: ElementScenario[]
+}) {
+  const nb = elements.filter((e) => e.parent_id === element.id).length
+  if (nb === 0 && element.categorie_erp !== 'ELT') return null
+  return (
+    <p className="hint">
+      {nb > 0
+        ? `Évalué par ses ${nb} élément${nb > 1 ? 's' : ''} : sa propre surface n'est pas comptée dans les indicateurs.`
+        : 'Sans élément détaillé : évalué sur sa propre estimation (surface, attributs).'}
+    </p>
+  )
 }

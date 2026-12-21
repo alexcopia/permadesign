@@ -4,11 +4,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..dependencies import get_altimetrie_port, get_climat_port, get_current_user
+from ..dependencies import (
+    get_altimetrie_port,
+    get_climat_port,
+    get_current_user,
+    get_pedologie_port,
+)
 from ..models import Terrain, User
 from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
 from ..ports.climat import ClimatPort
-from ..schemas.climat import ClimatOut
+from ..ports.pedologie import PedologiePort
+from ..schemas.climat import ClimatOut, ClimatSaisie
+from ..schemas.pedologie import PedologieOut, PedologieSaisie
 from ..schemas.terrain import (
     CodeProposeOut,
     LimitesUpdate,
@@ -17,6 +24,7 @@ from ..schemas.terrain import (
     TerrainOut,
     TerrainUpdate,
 )
+from ..services import caracterisations
 from ..services import mnt as service_mnt
 from ..services import permissions
 from ..services import terrains as service
@@ -179,6 +187,9 @@ def supprimer_mnt(
     session.flush()
 
 
+# --- Climat et pédologie, en cache sur le terrain (spec 11.4) -------------------
+
+
 @router.get("/{terrain_id}/climat", response_model=ClimatOut)
 async def climat_terrain(
     terrain_id: int,
@@ -186,8 +197,64 @@ async def climat_terrain(
     user: User = Depends(get_current_user),
     climat: ClimatPort = Depends(get_climat_port),
 ):
-    """Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne
-    du relief importé s'il existe."""
+    """Zone climatique du terrain (à l'ancrage, affinée par l'altitude moyenne du
+    relief importé), en cache ; la saisie manuelle prime."""
     terrain = _terrain_visible(session, terrain_id, user)
-    altitude = None if terrain.mnt is None else (terrain.mnt.alt_min + terrain.mnt.alt_max) / 2
-    return await climat.caracteriser(terrain.ancrage_lat, terrain.ancrage_lon, altitude)
+    return await caracterisations.obtenir(session, terrain, "climat", climat)
+
+
+@router.put("/{terrain_id}/climat", response_model=ClimatOut)
+def saisir_climat(
+    terrain_id: int,
+    data: ClimatSaisie,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return caracterisations.saisir(session, terrain, "climat", data)
+
+
+@router.post("/{terrain_id}/climat/reestimer", response_model=ClimatOut)
+async def reestimer_climat(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    climat: ClimatPort = Depends(get_climat_port),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return await caracterisations.reestimer(session, terrain, "climat", climat)
+
+
+@router.get("/{terrain_id}/pedologie", response_model=PedologieOut)
+async def pedologie_terrain(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    pedologie: PedologiePort = Depends(get_pedologie_port),
+):
+    """Sol du terrain (Unité Typologique de Sol), en cache ; la saisie manuelle
+    (ex. analyse de sol) prime."""
+    terrain = _terrain_visible(session, terrain_id, user)
+    return await caracterisations.obtenir(session, terrain, "pedologie", pedologie)
+
+
+@router.put("/{terrain_id}/pedologie", response_model=PedologieOut)
+def saisir_pedologie(
+    terrain_id: int,
+    data: PedologieSaisie,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return caracterisations.saisir(session, terrain, "pedologie", data)
+
+
+@router.post("/{terrain_id}/pedologie/reestimer", response_model=PedologieOut)
+async def reestimer_pedologie(
+    terrain_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    pedologie: PedologiePort = Depends(get_pedologie_port),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return await caracterisations.reestimer(session, terrain, "pedologie", pedologie)

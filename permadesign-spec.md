@@ -115,6 +115,8 @@ Deux types distincts au sein de la catégorie Zone :
 - **Zone permacole numérotée** : porte un attribut numéro de zone (0 à 5). Les valeurs décimales sont acceptées comme zones de transition légitimes (ex. 1,5), pas d'arrondi systématique.
 - **Zone fonctionnelle libre** : délimitation d'usage sans numérotation (ex. zone humide, zone d'ombre), peut se superposer librement avec les zones permacoles ou entre elles.
 
+**Les zones ne sont pas des éléments du design** : ce sont des repères pour lire le terrain (charge de travail, placement des éléments). Leur surface est un indicateur propre, transmis à l'évaluation (`est_zone`), mais elle ne s'additionne jamais à la surface des éléments qu'elles recouvrent (surface totale, ratios).
+
 **Chevauchement entre zones permacoles numérotées** : signalé par un avertissement non bloquant (cohérent avec le principe de détection de divergence retenu ailleurs dans le modèle, jamais de blocage dur de l'interaction). À l'enregistrement, si un chevauchement persiste, le système **propose** la création d'une zone intermédiaire couvrant l'intersection, avec un numéro par défaut égal à la moyenne des zones concernées (valeur décimale possible). Cette création **découpe géométriquement** les zones d'origine par intersection et différence (opération de géométrie booléenne, portée par PostGIS côté serveur), de sorte que le chevauchement soit réellement résolu et non simplement superposé par une zone supplémentaire.
 
 *Point ouvert (UX) : un accrochage du tracé en cours aux contours des zones déjà présentes, pour éviter le chevauchement dès la saisie, est une aide de dessin à spécifier lors du chantier UX — elle réduit la fréquence du problème sans dispenser du mécanisme de résolution ci-dessus, qui reste nécessaire (ex. après déplacement d'une zone existante).*
@@ -231,7 +233,8 @@ Le flux est toujours dirigé, de la source vers la destination.
 - Un ELT est un **nœud d'arborescence** : il porte un élément visuel propre dans PermaDesign, et regroupe des enfants de tout type (GLD, WRK, CMP, GNR, ou un autre ELT imbriqué).
 - Usage : simplifier un design à une échelle donnée sans tout détailler immédiatement (ex. marquer la présence d'un potager sans détailler ses planches, guildes et chemins, voire ne jamais les détailler si la prestation ne le prévoit pas).
 - **Visibilité** : contrôlée manuellement par l'utilisateur, comme un calque. Pas de cascade automatique — masquer un parent ELT n'affecte pas la visibilité de ses enfants.
-- **Évaluation** : un ELT non détaillé (sans enfants) doit porter des attributs sommaires minimaux (surface propre issue de sa géométrie, catégorie fonctionnelle, éventuellement un ordre de grandeur estimé) pour alimenter le moteur d'évaluation. Dès qu'il reçoit des enfants, l'évaluation doit basculer sur l'agrégation des enfants plutôt que sur l'estimation grossière du parent, pour éviter des trous ou un double comptage. *Point ouvert : mécanisme exact de bascule à spécifier.*
+- **Évaluation** : un ELT non détaillé (sans enfants) doit porter des attributs sommaires minimaux (surface propre issue de sa géométrie, catégorie fonctionnelle, éventuellement un ordre de grandeur estimé) pour alimenter le moteur d'évaluation. Dès qu'il reçoit des enfants, l'évaluation doit basculer sur l'agrégation des enfants plutôt que sur l'estimation grossière du parent, pour éviter des trous ou un double comptage.
+- **Bascule retenue** : un élément qui a au moins un enfant est **évalué par ses enfants**. Sa surface, ses compteurs et son rendement propres sortent des totaux. Il reste transmis au moteur d'évaluation, marqué `evalue_par_enfants`, avec le `parent_id` de chaque élément. Sans enfant, il retrouve son estimation sommaire. La bascule est immédiate, sans action de l'utilisateur, et récursive : seules les feuilles d'un arbre de regroupements détaillé comptent. La fiche Élément l'indique.
 
 ## 9. Modèle Terrain / Scénario
 
@@ -312,6 +315,7 @@ Règles retenues :
 - **Référentiel de guildes** (API externe) : utilisé au minimum pour filtrer les guildes compatibles par zone selon des contraintes pédoclimatiques. *Point ouvert : modalités exactes d'appel (au placement uniquement, ou aussi en réévaluation continue si une zone ou une géométrie change).*
 - **Point de vigilance** : une divergence de géométrie (ex. capture terrain déplaçant une guilde hors de sa zone d'origine) peut invalider une compatibilité pédoclimatique déjà validée à la conception. Le mécanisme de détection de divergence avec proposition d'action (retenu pour l'appartenance de zone, section 6.1) devra probablement s'étendre à la validité des associations de guildes. *Point ouvert.*
 - **Flux (section 7)** : les indicateurs de temps de travail et d'autonomie s'appuient directement sur les flux du scénario. Les payloads d'évaluation doivent inclure l'ensemble des flux, avec leurs quantités, fréquences et temps de travail normalisés sur une base de période commune avant envoi.
+- **Surfaces transmises** : trois surfaces distinctes, jamais additionnées entre elles. La **surface du terrain** est celle du contour de la parcelle. La **surface des éléments** est la somme des surfaces dessinées des éléments aménagés, hors zones et hors regroupements détaillés (section 8). La **surface de chaque zone** est transmise à part (section 5.3). Le choix des ratios, par exemple la part du vivant dans l'aménagé ou dans le terrain, revient au moteur d'évaluation.
 
 ### 11.4 Estimation de rendement (module ERP)
 
@@ -319,7 +323,10 @@ Distincte du moteur d'évaluation/notation et du référentiel de guildes : port
 
 - Paramètres optionnels : climat, coordonnées, pédologie (Unité Typologique de Sol), pratique culturale, surface, plante/guilde.
 - Chaque paramètre peut être **fourni explicitement**, ou **déduit par le module ERP** à partir d'un identifiant de projet si l'information est déjà connue à cette échelle (ex. une pédologie déjà établie pour le terrain). Le snapshot enregistre dans tous les cas les paramètres réellement pris en compte, fournis ou déduits, jamais une simple mention « API utilisée » sans détail.
-- *Point ouvert : opportunité de faire remonter climat et pédologie au niveau de l'entité Terrain (section 9) comme données de référence mises en cache pour le terrain entier, plutôt que redéduites à chaque appel — à trancher si la fréquence d'appel le justifie.*
+- **Climat et pédologie du Terrain** (section 9) : données de référence du terrain entier, **mises en cache en base** plutôt que redéduites à chaque appel.
+  - Estimées une fois par leur fournisseur (port climat, port pédologie : Unité Typologique de Sol), puis relues. L'estimation est refaite si ses entrées changent (ancrage, altitude du relief importé).
+  - **Saisie manuelle** par le propriétaire du terrain (station locale, analyse de sol) : elle prime, n'est jamais réestimée d'office, et « Réestimer » y renonce.
+  - L'estimation de rendement les reçoit comme paramètres fournis, et le snapshot trace leur origine (estimation ou saisie).
 
 ## 12. UX — Modèle d'interaction du canvas
 
@@ -363,6 +370,8 @@ Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
 4. **Très éloigné** : seules les zones et les guildes (réduites en point) restent visibles, tout le reste disparaît, **lecture seule**.
 
 Aux paliers 3 et 4, aucune édition n'est possible, seules la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ces niveaux plutôt que affichés mais inopérants.
+
+**Échelle** : une barre d'échelle graphique (longueur ronde, dans le système d'unités de l'utilisateur) reste affichée à tous les paliers, y compris en lecture seule. Elle est exacte en vue plan ; en isométrie, elle vaut pour les longueurs horizontales de l'écran. Le carré de référence de la grille l'accompagne tant que la grille est visible. En 3D, la barre n'apparaît qu'en vue plan (l'échelle d'une perspective varie avec la profondeur).
 
 *Point ouvert : les seuils de zoom exacts déclenchant chaque palier restent à ajuster empiriquement, pas figés à ce stade.*
 
@@ -495,7 +504,6 @@ En lecture, la fiche Élément désactive les champs de conception, et le menu c
 - Règle de normalisation des périodes hétérogènes (`quantite`, `frequence`, `temps_travail`) pour l'agrégation des flux par le moteur d'évaluation (section 11).
 - Interface exacte du mode de recherche/filtre de la barre d'outils du catalogue (facettes disponibles au-delà du nom et de la catégorie).
 - Seuils de zoom exacts déclenchant chaque palier de niveau de détail (voir 12.7).
-- Mécanisme exact de bascule d'évaluation ELT parent → agrégation des enfants au moment du premier ajout d'enfant.
 - Modalités d'appel au référentiel de guildes (ponctuel au placement vs réévaluation continue).
 - Choix entre PermaGuild existant et quatrième application dédiée pour la capture terrain.
 - Extension éventuelle du mécanisme de détection de divergence à la validité des associations de guildes après déplacement.
@@ -503,6 +511,5 @@ En lecture, la fiche Élément désactive les champs de conception, et le menu c
 - API des ressources liées (10.5) : résolution des liens par l'ERP, natures de ressources, fréquence de rafraîchissement du cache (à l'ouverture, périodique, ou notification de l'ERP).
 - Identité stable d'un élément à travers une dérivation de scénario (10.4) : nouvelle identité pour la copie, ou rattachement à l'élément d'origine (`origine_id`).
 - Stockage des points de contrôle de courbe (mode ligne courbe) : polyligne échantillonnée seule, ou conservation aussi des points de contrôle d'origine.
-- Opportunité de mettre en cache climat et pédologie au niveau du Terrain plutôt que de les redéduire à chaque appel de rendement (voir 11.4).
 - Vue de comparaison entre scénarios (12.18), différée au-delà du MVP.
 - Production des icônes définitives de catalogue, au-delà des icônes de substitution retenues pour le MVP (13.3).

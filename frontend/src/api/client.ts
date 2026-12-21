@@ -55,6 +55,9 @@ export type DetailRessource = components['schemas']['DetailRessourceOut']
 export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type Climat = components['schemas']['ClimatOut']
+export type ClimatSaisie = components['schemas']['ClimatSaisie']
+export type Pedologie = components['schemas']['PedologieOut']
+export type PedologieSaisie = components['schemas']['PedologieSaisie']
 export type LimitesUpdate = components['schemas']['LimitesUpdate']
 export type JetonIntegration = components['schemas']['JetonIntegrationOut']
 export type JetonIntegrationCree = components['schemas']['JetonIntegrationCree']
@@ -215,6 +218,14 @@ export const api = {
       `/terrains/code-propose?${new URLSearchParams({ nom, ...(terrainId ? { terrain_id: String(terrainId) } : {}) })}`,
     ),
   obtenirClimat: (terrainId: number) => request<Climat>(`/terrains/${terrainId}/climat`),
+  saisirClimat: (terrainId: number, data: ClimatSaisie) =>
+    request<Climat>(`/terrains/${terrainId}/climat`, put(data)),
+  reestimerClimat: (terrainId: number) => request<Climat>(`/terrains/${terrainId}/climat/reestimer`, post({})),
+  obtenirPedologie: (terrainId: number) => request<Pedologie>(`/terrains/${terrainId}/pedologie`),
+  saisirPedologie: (terrainId: number, data: PedologieSaisie) =>
+    request<Pedologie>(`/terrains/${terrainId}/pedologie`, put(data)),
+  reestimerPedologie: (terrainId: number) =>
+    request<Pedologie>(`/terrains/${terrainId}/pedologie/reestimer`, post({})),
   obtenirRelief,
   obtenirModeleTerrain,
   modifierLimites: (terrainId: number, data: LimitesUpdate) =>

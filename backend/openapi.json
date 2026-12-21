@@ -678,7 +678,7 @@
           "terrains"
         ],
         "summary": "Climat Terrain",
-        "description": "Zone climatique du terrain (à l'ancrage), affinée par l'altitude moyenne\ndu relief importé s'il existe.",
+        "description": "Zone climatique du terrain (à l'ancrage, affinée par l'altitude moyenne du\nrelief importé), en cache ; la saisie manuelle prime.",
         "operationId": "climat_terrain_terrains__terrain_id__climat_get",
         "security": [
           {
@@ -703,6 +703,258 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClimatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Saisir Climat",
+        "operationId": "saisir_climat_terrains__terrain_id__climat_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClimatSaisie"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/climat/reestimer": {
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Reestimer Climat",
+        "operationId": "reestimer_climat_terrains__terrain_id__climat_reestimer_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/pedologie": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Pedologie Terrain",
+        "description": "Sol du terrain (Unité Typologique de Sol), en cache ; la saisie manuelle\n(ex. analyse de sol) prime.",
+        "operationId": "pedologie_terrain_terrains__terrain_id__pedologie_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedologieOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Saisir Pedologie",
+        "operationId": "saisir_pedologie_terrains__terrain_id__pedologie_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedologieSaisie"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedologieOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/pedologie/reestimer": {
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Reestimer Pedologie",
+        "operationId": "reestimer_pedologie_terrains__terrain_id__pedologie_reestimer_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedologieOut"
                 }
               }
             }
@@ -4759,28 +5011,61 @@
       },
       "ClimatOut": {
         "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine",
+            "default": "estimation"
+          },
+          "maj_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Le"
+          },
           "zone": {
             "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
             "title": "Zone"
           },
           "code_koppen": {
             "type": "string",
+            "maxLength": 8,
+            "minLength": 1,
             "title": "Code Koppen"
           },
           "rusticite_usda": {
             "type": "string",
+            "maxLength": 8,
+            "minLength": 1,
             "title": "Rusticite Usda"
           },
           "temperature_moyenne_c": {
             "type": "number",
+            "maximum": 40.0,
+            "minimum": -40.0,
             "title": "Temperature Moyenne C"
           },
           "precipitations_mm": {
             "type": "number",
+            "maximum": 15000.0,
+            "minimum": 0.0,
             "title": "Precipitations Mm"
           },
           "jours_de_gel": {
             "type": "integer",
+            "maximum": 366.0,
+            "minimum": 0.0,
             "title": "Jours De Gel"
           },
           "altitude_m": {
@@ -4793,10 +5078,58 @@
               }
             ],
             "title": "Altitude M"
-          },
-          "source": {
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "zone",
+          "code_koppen",
+          "rusticite_usda",
+          "temperature_moyenne_c",
+          "precipitations_mm",
+          "jours_de_gel"
+        ],
+        "title": "ClimatOut",
+        "description": "Zone climatique d'un terrain."
+      },
+      "ClimatSaisie": {
+        "properties": {
+          "zone": {
             "type": "string",
-            "title": "Source"
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Zone"
+          },
+          "code_koppen": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Code Koppen"
+          },
+          "rusticite_usda": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Rusticite Usda"
+          },
+          "temperature_moyenne_c": {
+            "type": "number",
+            "maximum": 40.0,
+            "minimum": -40.0,
+            "title": "Temperature Moyenne C"
+          },
+          "precipitations_mm": {
+            "type": "number",
+            "maximum": 15000.0,
+            "minimum": 0.0,
+            "title": "Precipitations Mm"
+          },
+          "jours_de_gel": {
+            "type": "integer",
+            "maximum": 366.0,
+            "minimum": 0.0,
+            "title": "Jours De Gel"
           }
         },
         "type": "object",
@@ -4806,12 +5139,10 @@
           "rusticite_usda",
           "temperature_moyenne_c",
           "precipitations_mm",
-          "jours_de_gel",
-          "altitude_m",
-          "source"
+          "jours_de_gel"
         ],
-        "title": "ClimatOut",
-        "description": "Zone climatique d'un terrain (valeurs indicatives, normales annuelles)."
+        "title": "ClimatSaisie",
+        "description": "Valeurs climatiques d'un terrain (normales annuelles indicatives) ; aussi\nle corps de la saisie manuelle, qui prime sur l'estimation."
       },
       "CodeProposeOut": {
         "properties": {
@@ -7828,6 +8159,144 @@
         ],
         "title": "PatchModeleOut",
         "description": "Patch Δz d'un ouvrage (grille locale est/nord, comme le MNT) : nœud\n(i, j) à est = origine_est_m + j·pas_m, nord = origine_nord_m − i·pas_m.\n`deltas_b64` : float32 little-endian (nb_lignes × nb_colonnes), en base64."
+      },
+      "PedologieOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine",
+            "default": "estimation"
+          },
+          "maj_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Le"
+          },
+          "unite_typologique": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Unite Typologique"
+          },
+          "texture": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Texture"
+          },
+          "ph": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Ph"
+          },
+          "profondeur_cm": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Profondeur Cm"
+          },
+          "reserve_utile_mm": {
+            "type": "number",
+            "maximum": 400.0,
+            "minimum": 0.0,
+            "title": "Reserve Utile Mm"
+          },
+          "drainage": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Drainage"
+          },
+          "matiere_organique_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Matiere Organique Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "unite_typologique",
+          "texture",
+          "ph",
+          "profondeur_cm",
+          "reserve_utile_mm",
+          "drainage",
+          "matiere_organique_pct"
+        ],
+        "title": "PedologieOut",
+        "description": "Pédologie d'un terrain."
+      },
+      "PedologieSaisie": {
+        "properties": {
+          "unite_typologique": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Unite Typologique"
+          },
+          "texture": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Texture"
+          },
+          "ph": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Ph"
+          },
+          "profondeur_cm": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Profondeur Cm"
+          },
+          "reserve_utile_mm": {
+            "type": "number",
+            "maximum": 400.0,
+            "minimum": 0.0,
+            "title": "Reserve Utile Mm"
+          },
+          "drainage": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Drainage"
+          },
+          "matiere_organique_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Matiere Organique Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unite_typologique",
+          "texture",
+          "ph",
+          "profondeur_cm",
+          "reserve_utile_mm",
+          "drainage",
+          "matiere_organique_pct"
+        ],
+        "title": "PedologieSaisie",
+        "description": "Sol d'un terrain, au sens d'une Unité Typologique de Sol (UTS, référentiel\nrégional pédologique) ; aussi le corps de la saisie manuelle."
       },
       "PerspectiveCreate": {
         "properties": {

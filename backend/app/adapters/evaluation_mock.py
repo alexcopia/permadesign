@@ -20,7 +20,7 @@ class EvaluationServiceMock(EvaluationServicePort):
     async def get_indicateurs(self, payload: dict) -> dict:
         s = payload["synthese"]
         financier = s["aire_wrk_m2"] * 150 + s["nb_elements_wrk"] * 500 + s["nb_flux"] * 50
-        ratio_vivant = s["aire_gld_m2"] / s["aire_totale_m2"] if s["aire_totale_m2"] else 0
+        ratio_vivant = s["aire_gld_m2"] / s["aire_elements_m2"] if s["aire_elements_m2"] else 0
         autonomie = min(1.0, 0.1 * s["nb_guildes"] + 0.15 * s["nb_flux_nourriture"])
         return {
             "modele": payload["modele"],
@@ -34,7 +34,7 @@ class EvaluationServiceMock(EvaluationServicePort):
 
     async def get_notation(self, payload: dict) -> dict:
         s = payload["synthese"]
-        ratio_vivant = s["aire_gld_m2"] / s["aire_totale_m2"] if s["aire_totale_m2"] else 0
+        ratio_vivant = s["aire_gld_m2"] / s["aire_elements_m2"] if s["aire_elements_m2"] else 0
         base = {
             "biodiversite": min(1.0, ratio_vivant * 2 + 0.1 * s["nb_zones"]),
             "autosuffisance_alimentaire": min(1.0, 0.15 * s["nb_guildes"]),

@@ -5,9 +5,9 @@ notation complète persistée et horodatée."""
 from pydantic import TypeAdapter
 from sqlalchemy.orm import Session
 
-from ..models import Notation, Scenario
+from ..models import Notation, Scenario, Terrain
 from ..ports.evaluation import EvaluationServicePort
-from ..schemas.geometrie import Geometrie
+from ..schemas.geometrie import Geometrie, GeometriePolygone
 from . import elements as elements_service
 from . import flux as flux_service
 from .catalogue import obtenir_type
@@ -37,6 +37,12 @@ def _epingler(session: Session, scenario: Scenario, modele: str, version: str) -
         session.flush()
 
 
+def _aire_terrain(terrain: Terrain, aire_cellule_m2: float) -> float | None:
+    if not terrain.contour or len(terrain.contour) < 3:
+        return None
+    return round(aire(GeometriePolygone(type="polygone", points=terrain.contour)) * aire_cellule_m2, 2)
+
+
 def construire_payload(session: Session, scenario: Scenario) -> dict:
     """État complet du scénario (pas de différentiel), flux annualisés (spec 11)."""
     modele, version = _modele_epingle(scenario)
@@ -46,30 +52,30 @@ def construire_payload(session: Session, scenario: Scenario) -> dict:
     elements = elements_du_scenario(session, scenario)
     types = {e.type_catalogue: obtenir_type(session, e.type_catalogue) for e in elements}
 
+    # Regroupements détaillés (spec 8) : un élément qui a des enfants est évalué
+    # par l'agrégation de ses enfants ; ses propres estimations (surface,
+    # rendement…) sortent des totaux, sinon elles compteraient deux fois. Un
+    # ELT encore sans enfant reste évalué sur son estimation sommaire.
+    detailles = {e.parent_id for e in elements if e.parent_id is not None}
+
     elements_payload = []
-    aire_gld = aire_wrk = aire_totale = 0.0
+    # Surface des éléments : somme des surfaces dessinées des éléments (hors
+    # zones et regroupements détaillés). Ni la surface du terrain, ni celle des zones.
+    aire_gld = aire_wrk = aire_elements = 0.0
+    surfaces_zones = []
     nb_guildes = nb_zones = nb_wrk = nb_eau = 0
     rendement_total = 0.0
     for element in elements:
         geometrie = _adapter.validate_python(element.geometrie)
         aire_grille = aire(geometrie) or 0.0
         aire_m2 = aire_grille * aire_cellule_m2
-        aire_totale += aire_m2
+        regroupement = element.id in detailles
         type_cat = types[element.type_catalogue]
-        if element.categorie_erp == "GLD":
-            aire_gld += aire_m2
-        if element.categorie_erp == "WRK":
-            aire_wrk += aire_m2
-            nb_wrk += 1
-        if type_cat.cultivable:
-            nb_guildes += 1
-        if type_cat.est_zone is not None:
-            nb_zones += 1
-        if "eau" in (type_cat.categories_menu or []):
-            nb_eau += 1
-        rendements = sorted(element.rendement_snapshots, key=lambda s: s.timestamp)
-        if rendements:
-            rendement_total += rendements[-1].valeur
+        # Zones (permacoles, fonctionnelles) : repères de lecture du terrain
+        # (charge de travail, placement), pas des éléments. Leur surface reste
+        # un indicateur propre (aire_m2) mais ne s'additionne pas aux éléments
+        # qu'elles recouvrent.
+        zone = type_cat.est_zone is not None
         elements_payload.append(
             {
                 "id": element.id,
@@ -78,8 +84,38 @@ def construire_payload(session: Session, scenario: Scenario) -> dict:
                 "aire_m2": round(aire_m2, 2),
                 "attributs": element.attributs or {},
                 "zone_permacole_id": element.zone_permacole_id,
+                "parent_id": element.parent_id,
+                # Évalué par ses enfants : à ne pas additionner.
+                "evalue_par_enfants": regroupement,
+                "est_zone": zone,
             }
         )
+        if zone:
+            nb_zones += 1
+            surfaces_zones.append(
+                {
+                    "id": element.id,
+                    "nature": type_cat.est_zone,
+                    "numero_zone": (element.attributs or {}).get("numero_zone"),
+                    "aire_m2": round(aire_m2, 2),
+                }
+            )
+            continue
+        if regroupement:
+            continue
+        aire_elements += aire_m2
+        if element.categorie_erp == "GLD":
+            aire_gld += aire_m2
+        if element.categorie_erp == "WRK":
+            aire_wrk += aire_m2
+            nb_wrk += 1
+        if type_cat.cultivable:
+            nb_guildes += 1
+        if "eau" in (type_cat.categories_menu or []):
+            nb_eau += 1
+        rendements = sorted(element.rendement_snapshots, key=lambda s: s.timestamp)
+        if rendements:
+            rendement_total += rendements[-1].valeur
 
     flux_payload = []
     temps_travail_total = 0.0
@@ -108,7 +144,12 @@ def construire_payload(session: Session, scenario: Scenario) -> dict:
         "elements": elements_payload,
         "flux": flux_payload,
         "synthese": {
-            "aire_totale_m2": round(aire_totale, 2),
+            # Trois surfaces distinctes, à ne pas confondre : le terrain (contour
+            # de la parcelle, None s'il n'est pas délimité), les éléments
+            # aménagés, et chaque zone (repère qui recouvre des éléments).
+            "aire_terrain_m2": _aire_terrain(scenario.terrain, aire_cellule_m2),
+            "aire_elements_m2": round(aire_elements, 2),
+            "surfaces_zones": surfaces_zones,
             "aire_gld_m2": round(aire_gld, 2),
             "aire_wrk_m2": round(aire_wrk, 2),
             "nb_elements_wrk": nb_wrk,
