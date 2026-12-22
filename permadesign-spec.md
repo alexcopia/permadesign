@@ -72,7 +72,12 @@ Taxonomie existante côté backend ERP, orthogonale au type catalogue et à la p
 - **ELT** — nœud composite, regroupe d'autres éléments (GLD/WRK/CMP/GNR, y compris ELT imbriqué)
 - **GNR** — élément générique : pas d'objet de suivi de cycle de vie côté ERP, mais peut être modélisé géométriquement côté PermaDesign sans restriction de primitive (le « pas d'objet » concerne uniquement le suivi ERP, pas la représentation spatiale)
 
-La catégorie ERP est un **attribut par instance** d'élément placé, avec une valeur par défaut suggérée selon le type catalogue mais toujours modifiable. Exemple : une mare préexistante est CMP, une mare à creuser est WRK — le type catalogue « mare » ne détermine pas la catégorie à lui seul.
+**Défauts à retenir** :
+
+- Les **éléments naturels du terrain** (source, ruisseau, relief : ligne de niveau, zone pentue, flèche de pente) sont **CMP** par défaut : ils préexistent au design.
+- Les **zones** (permacoles et fonctionnelles) sont toujours **GNR**. Ce sont des repères, pas des éléments (5.3) : leur catégorie n'est ni modifiable, ni affichée dans la fiche Élément.
+
+La catégorie ERP est un **attribut par instance** d'élément placé, avec une valeur par défaut suggérée selon le type catalogue mais modifiable (sauf pour les zones). Exemple : une mare préexistante est CMP, une mare à creuser est WRK — le type catalogue « mare » ne détermine pas la catégorie à lui seul.
 
 ## 5. Catalogue de types d'éléments
 

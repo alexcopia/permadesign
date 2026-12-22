@@ -224,6 +224,8 @@ function DetailElement({
   const type = catalogue.types.find((t) => t.slug === element.type_catalogue)
   const schema = (type?.schema_attributs ?? []) as unknown as ChampAttribut[]
   const estPreexistant = element.terrain_id != null
+  // Zone : repère, toujours GNR. Sa catégorie ERP n'apprend rien, on la tait.
+  const estZone = type?.est_zone != null
 
   const [nom, setNom] = useState(element.nom ?? '')
   const [description, setDescription] = useState(element.description ?? '')
@@ -388,9 +390,11 @@ function DetailElement({
           <span className="fiche-type">{type?.libelle ?? element.type_catalogue}</span>
           <strong className="fiche-nom">{element.nom || type?.libelle || element.type_catalogue}</strong>
           <span className="fiche-badges">
-            <span className="badge-erp" title={LIBELLES_ERP[element.categorie_erp]}>
-              {element.categorie_erp}
-            </span>
+            {!estZone && (
+              <span className="badge-erp" title={LIBELLES_ERP[element.categorie_erp]}>
+                {element.categorie_erp}
+              </span>
+            )}
             <span>{element.primitive_geometrique}</span>
             {estPreexistant && <span title="Préexistant (Terrain)">préexistant</span>}
           </span>
@@ -512,26 +516,28 @@ function DetailElement({
             <span className="hint">Une fois typé, l'élément n'est plus retypable (Ctrl+Z pour annuler).</span>
           </label>
         )}
-        <label>
-          Catégorie ERP
-          <select
-            value={element.categorie_erp}
-            onChange={(e) =>
-              modifierHist(
-                { categorie_erp: element.categorie_erp },
-                { categorie_erp: e.target.value as CategorieErp },
-                'Catégorie ERP',
-              )
-            }
-          >
-            {CATEGORIES_ERP.map((c) => (
-              <option key={c} value={c}>
-                {LIBELLES_ERP[c]}
-                {c === type?.categorie_erp_defaut ? ' — défaut' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!estZone && (
+          <label>
+            Catégorie ERP
+            <select
+              value={element.categorie_erp}
+              onChange={(e) =>
+                modifierHist(
+                  { categorie_erp: element.categorie_erp },
+                  { categorie_erp: e.target.value as CategorieErp },
+                  'Catégorie ERP',
+                )
+              }
+            >
+              {CATEGORIES_ERP.map((c) => (
+                <option key={c} value={c}>
+                  {LIBELLES_ERP[c]}
+                  {c === type?.categorie_erp_defaut ? ' — défaut' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <EvaluationRegroupement element={element} elements={scenario.elements} />
 
         {schema.length > 0 && (

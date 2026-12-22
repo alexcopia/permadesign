@@ -230,12 +230,12 @@ TYPES_CATALOGUE: list[dict] = [
         "categories_menu": ["topologie", "eau"],
     },
     {
-        # Source naturelle : descripteur exclusivement topologique (GNR). Une
-        # source aménagée (tubée + bassin) se modélise en objet composite (ELT).
+        # Source naturelle : préexistante (CMP), comme tout élément naturel du
+        # terrain. Une source aménagée (tubée + bassin) se modélise en objet composite (ELT).
         "slug": "source",
         "libelle": "Source",
         "primitives": ["point"],
-        "categorie_erp_defaut": "GNR",
+        "categorie_erp_defaut": "CMP",
         "schema_attributs": [
             {"cle": "debit_l_min", "libelle": "Débit", "type": "nombre", "unite": "L/min"},
             {"cle": "permanente", "libelle": "Permanente", "type": "booleen"},
@@ -244,11 +244,11 @@ TYPES_CATALOGUE: list[dict] = [
         "categories_menu": ["topologie", "eau"],
     },
     {
-        # Ruisseau : cours d'eau naturel, exclusivement topologique (GNR).
+        # Ruisseau : cours d'eau naturel, préexistant (CMP).
         "slug": "ruisseau",
         "libelle": "Ruisseau",
         "primitives": ["ligne"],
-        "categorie_erp_defaut": "GNR",
+        "categorie_erp_defaut": "CMP",
         "schema_attributs": [
             {"cle": "debit_l_min", "libelle": "Débit", "type": "nombre", "unite": "L/min"},
             {"cle": "permanent", "libelle": "Permanent", "type": "booleen"},
@@ -273,7 +273,7 @@ TYPES_CATALOGUE: list[dict] = [
         "slug": "ligne_niveau",
         "libelle": "Ligne de niveau",
         "primitives": ["ligne"],
-        "categorie_erp_defaut": "GNR",
+        "categorie_erp_defaut": "CMP",
         "schema_attributs": [
             {"cle": "altitude", "libelle": "Altitude", "type": "nombre", "unite": "m", "decimales": 1},
         ],
@@ -309,12 +309,11 @@ TYPES_CATALOGUE: list[dict] = [
         "categories_menu": ["topologie"],
     },
     {
-        # Zone pentue (cuvette / colline / versant) : descripteur de relief,
-        # exclusivement topologique (GNR).
+        # Zone pentue (cuvette / colline / versant) : relief naturel (CMP).
         "slug": "zone_pentue",
         "libelle": "Zone pentue",
         "primitives": ["polygone"],
-        "categorie_erp_defaut": "GNR",
+        "categorie_erp_defaut": "CMP",
         "schema_attributs": [
             {"cle": "pente_pct", "libelle": "Pente", "type": "nombre", "unite": "%", "min": 0, "max": 100},
             {
@@ -339,7 +338,7 @@ TYPES_CATALOGUE: list[dict] = [
         "slug": "fleche_pente",
         "libelle": "Flèche de pente",
         "primitives": ["ligne"],
-        "categorie_erp_defaut": "GNR",
+        "categorie_erp_defaut": "CMP",
         "schema_attributs": [
             {"cle": "pente_pct", "libelle": "Pente", "type": "nombre", "unite": "%", "min": 0, "max": 100},
         ],
@@ -581,7 +580,7 @@ def seed_si_vide(session: Session) -> None:
     # cuvette et une flèche de pente.
     ajouter(
         type_catalogue="ligne_niveau",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="ligne",
         geometrie={"type": "ligne", "points": [[16, 1], [20, 2], [24, 4]], "mode": "courbe"},
         attributs={"altitude": 118.0},
@@ -589,7 +588,7 @@ def seed_si_vide(session: Session) -> None:
     )
     ajouter(
         type_catalogue="ligne_niveau",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="ligne",
         geometrie={"type": "ligne", "points": [[15, 4.5], [19, 5.5], [23, 7.5]], "mode": "courbe"},
         attributs={"altitude": 116.0},
@@ -605,7 +604,7 @@ def seed_si_vide(session: Session) -> None:
     )
     ajouter(
         type_catalogue="zone_pentue",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="polygone",
         geometrie={
             "type": "polygone",
@@ -617,7 +616,7 @@ def seed_si_vide(session: Session) -> None:
     )
     ajouter(
         type_catalogue="fleche_pente",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="ligne",
         geometrie={"type": "ligne", "points": [[24, 1], [26, 8]], "mode": "angulaire"},
         attributs={"pente_pct": 15},
@@ -625,7 +624,7 @@ def seed_si_vide(session: Session) -> None:
     )
     ajouter(
         type_catalogue="source",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="point",
         geometrie={"type": "point", "x": 25.5, "y": 2},
         attributs={"debit_l_min": 3, "permanente": True},
@@ -633,7 +632,7 @@ def seed_si_vide(session: Session) -> None:
     )
     ajouter(
         type_catalogue="ruisseau",
-        categorie_erp="GNR",
+        categorie_erp="CMP",
         primitive_geometrique="ligne",
         geometrie={"type": "ligne", "points": [[25.5, 2], [24, 6], [21.5, 10], [18.5, 14]], "mode": "courbe"},
         attributs={"debit_l_min": 3, "permanent": False},

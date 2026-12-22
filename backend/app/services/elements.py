@@ -9,6 +9,7 @@ from ..models import (
     ElementSupprime,
     GeometrieSnapshot,
     RendementSnapshot,
+    TypeCatalogue,
     maintenant,
 )
 from ..schemas.element import (
@@ -83,6 +84,14 @@ def serialiser(element: Element) -> dict:
     }
 
 
+def _categorie_erp(type_catalogue: TypeCatalogue, demandee: str | None) -> str:
+    """Catégorie demandée, sinon le défaut du type. Une zone est un repère, pas
+    un élément : toujours celle de son type (GNR), non modifiable (spec 4)."""
+    if type_catalogue.est_zone is not None:
+        return type_catalogue.categorie_erp_defaut
+    return demandee or type_catalogue.categorie_erp_defaut
+
+
 def construire_element(session: Session, scenario_id: int, data: ElementCreate):
     """Valide et insère un Element, SANS recalcul des zones (usage : import en
     masse, où un seul recalcul est fait à la fin). Retourne (element, type)."""
@@ -94,7 +103,7 @@ def construire_element(session: Session, scenario_id: int, data: ElementCreate):
     element = Element(
         scenario_id=scenario_id,
         type_catalogue=data.type_catalogue,
-        categorie_erp=data.categorie_erp or type_catalogue.categorie_erp_defaut,
+        categorie_erp=_categorie_erp(type_catalogue, data.categorie_erp),
         primitive_geometrique=data.primitive_geometrique,
         geometrie=data.geometrie.model_dump(),
         attributs=attributs,
@@ -222,6 +231,7 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
             if champ in ("couleur", "texture", "texture_secondaire", "couleur_secondaire"):
                 valeur = valeur or None
             setattr(element, champ, valeur)
+    element.categorie_erp = _categorie_erp(type_catalogue, element.categorie_erp)
 
     session.flush()
     if element.scenario_id is not None:

@@ -28,7 +28,7 @@ export interface AnalysePerspectives {
 
 // Répartition des éléments d'un scénario dans les perspectives par défaut.
 // Les vues se recouvrent : un ouvrage hydraulique (WRK) est à la fois dans
-// Infrastructures et dans Topologie ; un descripteur naturel (GNR topo) n'est
+// Infrastructures et dans Topologie ; un élément naturel (CMP topo) n'est
 // que dans Topologie.
 export function analysePerspectives(
   scenario: ScenarioDetail,

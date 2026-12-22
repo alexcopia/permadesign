@@ -52,7 +52,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 310 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 320 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -159,6 +159,10 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `session.commit()` avant l'appel, et le service relit ses entrées au retour
   (cf. `creer_terrain`, `importer_mnt`). À appliquer aux ports encore mockés
   (climat, pédologie, rendement, livraison ERP) quand ils deviendront réels.
+- **Catégorie ERP** (spec 4) : éléments naturels du terrain (source, ruisseau,
+  relief) CMP par défaut ; zones toujours GNR, imposé par le serveur
+  (`_categorie_erp`) et tu dans la fiche Élément. `seed_catalogue` n'ajoute que
+  les types manquants : changer un type existant demande une migration (0019).
 - **Suppression d'élément annulable** (`ElementSupprime`, migration 0018,
   `services/elements.py`) : le serveur garde 30 jours l'état complet (toutes les
   colonnes via `services/instantanes.py`, relevés, rendements, enfants) et le
