@@ -24,7 +24,9 @@ Profils (valeurs par défaut quand l'attribut manque) :
   des talus (pente H/V) ; sans cote saisie, cote d'équilibre déblai = remblai.
 
 Recalcul paresseux : une empreinte des entrées (ouvrages, MNT, repère) est
-comparée à celle du dernier calcul (Scenario.empreinte_modele).
+comparée à celle du dernier calcul (Scenario.empreinte_modele). Si elle a changé,
+seuls sont repris les ouvrages dont les entrées propres, ou le relief qu'ils
+lisent, ont changé (cf. `_recalculer`) : le résultat est celui d'un calcul complet.
 """
 
 import hashlib
@@ -70,6 +72,10 @@ LARGEUR_TROP_PLEIN_M = 1.0
 PAS_MIN_M = 0.05
 PAS_SURFACE_M = 0.25  # mares, terrassements
 NOEUDS_MAX = 400_000
+
+# À incrémenter quand le calcul d'un ouvrage change : les patchs enregistrés avant
+# ne sont plus réutilisés (au prochain recalcul du scénario).
+VERSION_CALCUL = 1
 
 
 # --- Grilles et échantillonnage -------------------------------------------
@@ -144,7 +150,7 @@ class Patch:
 def surface(mnt: MntTerrain, precedents: list[Patch], est: np.ndarray, nord: np.ndarray) -> np.ndarray:
     """Altitude du relief projeté (MNT + patchs déjà appliqués) aux points."""
     z = echantillonner(
-        altitudes_mnt(mnt).astype(np.float64), mnt.origine_est_m, mnt.origine_nord_m, mnt.pas_m, est, nord, True
+        altitudes_mnt(mnt), mnt.origine_est_m, mnt.origine_nord_m, mnt.pas_m, est, nord, True
     )
     if not precedents:
         return z
@@ -194,27 +200,38 @@ def _lire(attributs: dict | None, cle: str, defaut: float | None) -> float | Non
     return float(valeur)
 
 
-COTE_BLOC = 16  # nœuds
+# Réglés à la mesure : sans effet sur le résultat.
+COTE_BLOC = 6  # nœuds
+SEGMENTS_MORCEAU = 12
 
 
-def distance_proche(forme: BaseGeometry, grille: Grille, portee: float) -> np.ndarray:
-    """Distance des nœuds de la grille à la forme ; infinie au-delà de `portee`.
+def distance_proche(ligne: BaseGeometry, grille: Grille, portee: float) -> np.ndarray:
+    """Distance exacte des nœuds de la grille à la ligne jusqu'à `portee` ; au-delà,
+    une valeur quelconque plus grande que `portee`.
 
-    Une longue baissière n'occupe qu'une bande de sa grille : les blocs de nœuds
-    trop éloignés sont écartés d'après leur centre."""
-    est, nord = grille.coordonnees()
-    lignes = np.arange((grille.nb_lig - 1) // COTE_BLOC + 1)
-    colonnes = np.arange((grille.nb_col - 1) // COTE_BLOC + 1)
-    demi = (COTE_BLOC - 1) / 2 * grille.pas
-    centres_est, centres_nord = np.meshgrid(
-        grille.est0 + colonnes * COTE_BLOC * grille.pas + demi,
-        grille.nord0 - lignes * COTE_BLOC * grille.pas - demi,
+    Une longue baissière n'occupe qu'une bande de sa grille : par blocs de nœuds,
+    seuls les morceaux de ligne à portée sont mesurés. Le plus proche en fait
+    toujours partie, donc le minimum est celui de la ligne entière."""
+    points = shapely.get_coordinates(ligne)
+    morceaux = np.array(
+        [
+            shapely.linestrings(points[k : k + SEGMENTS_MORCEAU + 1])
+            for k in range(0, len(points) - 1, SEGMENTS_MORCEAU)
+        ]
     )
-    proches = shapely.distance(forme, shapely.points(centres_est, centres_nord)) <= portee + demi * 1.5
-    masque = proches.repeat(COTE_BLOC, axis=0).repeat(COTE_BLOC, axis=1)[: grille.nb_lig, : grille.nb_col]
-    d = np.full(est.shape, np.inf)
-    d[masque] = shapely.distance(forme, shapely.points(est[masque], nord[masque]))
-    return d
+    nb_lig = (grille.nb_lig - 1) // COTE_BLOC + 1
+    nb_col = (grille.nb_col - 1) // COTE_BLOC + 1
+    est = (grille.est0 + np.arange(nb_col * COTE_BLOC) * grille.pas).reshape(nb_col, COTE_BLOC)
+    nord = (grille.nord0 - np.arange(nb_lig * COTE_BLOC) * grille.pas).reshape(nb_lig, COTE_BLOC)
+    centres = shapely.points(*np.meshgrid(est.mean(axis=1), nord.mean(axis=1))).ravel()
+    demi = (COTE_BLOC - 1) / 2 * grille.pas
+    # 1,5 × demi : le coin d'un bloc est à √2 × demi de son centre.
+    blocs, voisins = shapely.STRtree(morceaux).query(centres, predicate="dwithin", distance=portee + demi * 1.5)
+    lignes, colonnes = np.divmod(blocs, nb_col)
+    noeuds = shapely.points(est[colonnes][:, None, :], nord[lignes][:, :, None])
+    d = np.full((nb_lig, nb_col, COTE_BLOC, COTE_BLOC), np.inf)
+    np.minimum.at(d, (lignes, colonnes), shapely.distance(morceaux[voisins][:, None, None], noeuds))
+    return d.swapaxes(1, 2).reshape(nb_lig * COTE_BLOC, nb_col * COTE_BLOC)[: grille.nb_lig, : grille.nb_col]
 
 
 # --- Profils -----------------------------------------------------------------
@@ -271,6 +288,14 @@ def _axe_avec_trop_plein(
     return shapely.LineString(np.vstack([cordon, arc[::-1]]))
 
 
+def _marge_baissiere(attributs: dict) -> float:
+    """De l'axe au bord de la grille : creusement, bourrelet et 50 cm."""
+    largeur_def, profondeur_def = LINEAIRES["baissiere"]
+    w = _lire(attributs, "largeur_m", largeur_def) / 2
+    profondeur = _lire(attributs, "profondeur_m", profondeur_def)
+    return w + 2 * (w * profondeur / _lire(attributs, "hauteur_bourrelet_m", profondeur)) + 0.5
+
+
 def calculer_lineaire(
     type_slug: str, ligne: BaseGeometry, attributs: dict, mnt: MntTerrain, precedents: list[Patch]
 ) -> Patch:
@@ -283,7 +308,7 @@ def calculer_lineaire(
     # creusement (2/3·l·p) : plus il est haut, plus il est étroit.
     hauteur = _lire(attributs, "hauteur_bourrelet_m", profondeur)
     wb = w * profondeur / hauteur
-    marge = w + 2 * wb + 0.5 if baissiere else w + 0.5
+    marge = _marge_baissiere(attributs) if baissiere else w + 0.5
     grille = grille_sur(ligne.bounds, marge, min(mnt.pas_m, min(largeur, 2 * wb) / 6 if baissiere else largeur / 6))
     d = distance_proche(ligne, grille, w)
     deltas = profil_lineaire(type_slug, d, largeur, profondeur)
@@ -412,35 +437,121 @@ def recalculer(session: Session, scenario: Scenario) -> None:
         _recalculer(session, scenario, suivi)
 
 
+def _hacher(*donnees) -> str:
+    return hashlib.sha256(json.dumps(donnees, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _enregistrable(patch: Patch, scenario_id: int, ordre: int, entrees: str) -> ModeleTerrainElement:
+    g = patch.grille
+    deltas = patch.deltas.astype("<f4").tobytes()
+    return ModeleTerrainElement(
+        scenario_id=scenario_id,
+        ordre=ordre,
+        pas_m=g.pas,
+        origine_est_m=g.est0,
+        origine_nord_m=g.nord0,
+        nb_colonnes=g.nb_col,
+        nb_lignes=g.nb_lig,
+        deltas=zlib.compress(deltas, 1),
+        deblai_m3=round(patch.deblai_m3, 3),
+        remblai_m3=round(patch.remblai_m3, 3),
+        cote_cible_m=patch.cote_cible_m,
+        empreinte_entrees=entrees,
+        empreinte_patch=hashlib.sha256(
+            repr((g.est0, g.nord0, g.pas, g.nb_col, g.nb_lig)).encode() + deltas
+        ).hexdigest(),
+    )
+
+
+def _grille(m: ModeleTerrainElement) -> Grille:
+    return Grille(m.origine_est_m, m.origine_nord_m, m.pas_m, m.nb_colonnes, m.nb_lignes)
+
+
+def _rectangle(g: Grille) -> tuple[float, float, float, float]:
+    return g.est0, g.nord0 - (g.nb_lig - 1) * g.pas, g.est0 + (g.nb_col - 1) * g.pas, g.nord0
+
+
+def _zone_lue(baissiere: Element, terrain: Terrain) -> tuple[float, float, float, float]:
+    """Rectangle contenant les points où une baissière lit le relief."""
+    marge = _marge_baissiere(baissiere.attributs or {})
+    est_min, nord_min, est_max, nord_max = forme_locale(baissiere.geometrie, terrain).bounds
+    return est_min - marge, nord_min - marge, est_max + marge, nord_max + marge
+
+
+def _qui_touchent(rectangles: np.ndarray, zone: tuple[float, float, float, float]) -> list[int]:
+    est_min, nord_min, est_max, nord_max = zone
+    r = rectangles
+    return np.flatnonzero(
+        (r[:, 0] <= est_max) & (r[:, 1] <= nord_max) & (r[:, 2] >= est_min) & (r[:, 3] >= nord_min)
+    ).tolist()
+
+
 def _recalculer(session: Session, scenario: Scenario, suivi: Callable[[int], None]) -> None:
+    """Recalcule les ouvrages dont les entrées ont changé, garde les autres.
+
+    Entrées d'un ouvrage : les siennes, plus ce qu'il lit du relief laissé par les
+    précédents. Un terrassement lit tous les autres terrassements ; une baissière,
+    les ouvrages dont la grille touche la sienne (pour savoir où est l'aval) ; les
+    autres, rien. Ce relief est comparé par son RÉSULTAT (`empreinte_patch`) : si un
+    voisin recalculé n'a pas bougé, la cascade s'arrête là."""
     terrain = scenario.terrain
     mnt = terrain.mnt
-    precedents: list[Patch] = []
-    for ordre, element in enumerate(ouvrages(scenario)):
+    liste = ouvrages(scenario) if mnt is not None else []
+    repere = [VERSION_CALCUL, terrain.taille_cellule_m, terrain.rotation_deg]
+    if mnt is not None:
+        importe_le = mnt.importe_le.isoformat() if mnt.importe_le else None
+        repere += [importe_le, mnt.origine_est_m, mnt.origine_nord_m, mnt.pas_m]
+    propres = [_hacher(repere, e.type_catalogue, e.geometrie, e.attributs) for e in liste]
+    # Les terrassements s'enchaînent : un seul change, tous sont repris, en pleine précision.
+    terrassements = [p for p, e in zip(propres, liste) if e.type_catalogue == TERRASSEMENT]
+    entrees_terrassements = _hacher(terrassements)
+    terrassements_gardes = all(
+        e.modele_terrain is not None and e.modele_terrain.empreinte_entrees == entrees_terrassements
+        for e in liste[: len(terrassements)]
+    )
+    exacts: list[Patch] = []
+
+    poses: list[ModeleTerrainElement] = []  # ouvrages déjà composés, et leurs rectangles
+    rectangles = np.empty((len(liste), 4))
+    lus: dict[int, Patch] = {}
+
+    def lire(k: int) -> Patch:
+        """Patch tel qu'enregistré : le même, que l'ouvrage soit gardé ou recalculé."""
+        if k not in lus:
+            m = poses[k]
+            lus[k] = Patch(_grille(m), lire_deltas(m), m.deblai_m3, m.remblai_m3)
+        return lus[k]
+
+    for ordre, element in enumerate(liste):
         suivi(ordre)
-        patch = calculer_element(element, terrain, mnt, precedents) if mnt is not None else None
-        if patch is None:
-            element.modele_terrain = None
-            continue
-        precedents.append(patch)
-        g = patch.grille
-        element.modele_terrain = ModeleTerrainElement(
-            scenario_id=scenario.id,
-            ordre=ordre,
-            pas_m=g.pas,
-            origine_est_m=g.est0,
-            origine_nord_m=g.nord0,
-            nb_colonnes=g.nb_col,
-            nb_lignes=g.nb_lig,
-            deltas=zlib.compress(patch.deltas.astype("<f4").tobytes(), 1),
-            deblai_m3=round(patch.deblai_m3, 3),
-            remblai_m3=round(patch.remblai_m3, 3),
-            cote_cible_m=patch.cote_cible_m,
-        )
-    suivi(len(ouvrages(scenario)))
-    # Ouvrages devenus autre chose (changement de type) : plus de modelé.
+        modele = element.modele_terrain
+        voisins: list[int] = []
+        if element.type_catalogue == TERRASSEMENT:
+            entrees = entrees_terrassements
+            garder = terrassements_gardes
+        else:
+            if element.type_catalogue == "baissiere":
+                voisins = _qui_touchent(rectangles[: len(poses)], _zone_lue(element, terrain))
+            entrees = _hacher(propres[ordre], [poses[k].empreinte_patch for k in voisins])
+            garder = modele is not None and modele.empreinte_entrees == entrees
+        if garder:
+            modele.ordre = ordre
+        else:
+            precedents = exacts if element.type_catalogue == TERRASSEMENT else [lire(k) for k in voisins]
+            patch = calculer_element(element, terrain, mnt, precedents)
+            if patch is None:
+                element.modele_terrain = None
+                continue
+            if element.type_catalogue == TERRASSEMENT:
+                exacts.append(patch)
+            modele = element.modele_terrain = _enregistrable(patch, scenario.id, ordre, entrees)
+        rectangles[len(poses)] = _rectangle(_grille(modele))
+        poses.append(modele)
+    suivi(len(liste))
+    # Ouvrages devenus autre chose (changement de type), ou terrain sans relief : plus de modelé.
+    modelants = {e.id for e in liste}
     for element in scenario.elements:
-        if element.type_catalogue not in TYPES_MODELE and element.modele_terrain is not None:
+        if element.id not in modelants and element.modele_terrain is not None:
             element.modele_terrain = None
     scenario.empreinte_modele = empreinte(scenario)
     session.flush()

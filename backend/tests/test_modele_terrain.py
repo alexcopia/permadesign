@@ -175,14 +175,82 @@ def test_recalcul_seulement_si_les_entrees_changent(session):
     assert service.bilan(scenario)["deblai_m3"] == 0
 
 
-def test_distance_limitee_a_la_bande_utile():
-    ligne = shapely.LineString([(0, 0), (40, 25), (70, 20)])
+def _etat(scenario):
+    """Tout ce qui est enregistré du modelé, hors date."""
+    champs = [c.key for c in type(scenario.elements[0]).modele_terrain.property.mapper.column_attrs if c.key != "calcule_le"]
+    return {
+        e.id: {c: getattr(e.modele_terrain, c) for c in champs} for e in scenario.elements if e.modele_terrain
+    }
+
+
+def test_ne_reprend_que_ce_qui_change_et_rend_le_calcul_complet(session, monkeypatch):
+    scenario = _terrain(session, pente_nord=0.02)
+    ligne = lambda x, y: {"type": "ligne", "points": [[x, y], [x + 12, y + 1], [x + 24, y]], "mode": "courbe"}  # noqa: E731
+    plateformes = [
+        _poser(session, scenario, "terrassement", _carre(x, -30, 10), "polygone", {"altitude_cible_m": z})
+        for x, z in ((-40, 101.5), (-33, 99.0))  # la seconde entame la première
+    ]
+    mare = _poser(session, scenario, "mare", _carre(20, 20, 8), "polygone")
+    fosse = _poser(session, scenario, "fosse", ligne(-40, 30), "ligne")
+    haute = _poser(session, scenario, "baissiere", ligne(-38, -24), "ligne", {"trop_plein": "A"})
+    voisine = _poser(session, scenario, "baissiere", ligne(-30, -23), "ligne", {"trop_plein": "B"})
+    loin = _poser(session, scenario, "baissiere", ligne(10, -10), "ligne")
+
+    calcules = []
+    reel = service.calculer_element
+    monkeypatch.setattr(service, "calculer_element", lambda e, *a: calcules.append(e.id) or reel(e, *a))
+
+    def reprises() -> set[int]:
+        """Ouvrages recalculés ; vérifie que le résultat est celui d'un calcul complet."""
+        session.expire_all()
+        calcules.clear()
+        assert service.a_jour(session, scenario)
+        repris, partiel = set(calcules), _etat(scenario)
+        for e in scenario.elements:
+            if e.modele_terrain:
+                e.modele_terrain.empreinte_entrees = None
+        calcules.clear()
+        service.recalculer(session, scenario)
+        assert set(calcules) == {e.id for e in scenario.elements} and _etat(scenario) == partiel
+        return repris
+
+    def modifier(e, **attributs):
+        elements_service.modifier_element(session, e.id, ElementUpdate(attributs={**(e.attributs or {}), **attributs}))
+
+    tous = {e.id for e in (*plateformes, mare, fosse, haute, voisine, loin)}
+    assert reprises() == tous
+    modifier(mare, profondeur_m=0.6)
+    assert reprises() == {mare.id}
+    modifier(fosse, profondeur_m=0.6)
+    assert reprises() == {fosse.id}
+    # Une baissière : elle, et celle qui la touche et la suit.
+    modifier(haute, profondeur_m=0.45)
+    assert reprises() == {haute.id, voisine.id}
+    modifier(voisine, profondeur_m=0.45)
+    assert reprises() == {voisine.id}
+    # Un terrassement : tous les terrassements, et les baissières posées dessus.
+    modifier(plateformes[0], altitude_cible_m=98.0)
+    assert reprises() == {*(p.id for p in plateformes), haute.id, voisine.id}
+    # Un ouvrage disparu change le relief de ceux qui le touchaient.
+    elements_service.supprimer_element(session, haute.id)
+    assert reprises() == {voisine.id}
+    elements_service.restaurer_element(session, haute.id)
+    assert reprises() == {haute.id, voisine.id}
+    # Le relief initial change : tout est à refaire.
+    scenario.terrain.mnt.pas_m *= 1.01
+    session.flush()
+    assert reprises() == tous
+
+
+@pytest.mark.parametrize("points", [[(0, 0), (40, 25), (70, 20)], [(0, 0), (30, 0), (30, 2), (0, 2.5)]])
+def test_distance_limitee_a_la_bande_utile(points):
+    ligne = shapely.LineString(points).segmentize(0.7)
     grille = service.grille_sur(ligne.bounds, 3.0, 0.3)
     est, nord = grille.coordonnees()
     exacte = shapely.distance(ligne, shapely.points(est, nord))
     d = service.distance_proche(ligne, grille, 1.5)
     assert np.array_equal(d[exacte <= 1.5], exacte[exacte <= 1.5])
-    assert (d[exacte > 1.5] > 1.5).all() and np.isinf(d).mean() > 0.5
+    assert (d[exacte > 1.5] > 1.5).all() and np.isinf(d).any()
 
 
 def test_relit_un_modele_enregistre_sans_compression(session):

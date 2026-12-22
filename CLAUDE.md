@@ -52,7 +52,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 398 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 400 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -260,6 +260,9 @@ cd frontend && npm run generate:types                       # → src/types/api.
   baissière, terrassement), compressés (`lire_deltas`). Recalcul paresseux par empreinte
   (`Scenario.empreinte_modele`) dans `GET /scenarios/{id}` et
   `GET /scenarios/{id}/modele-terrain`.
+  Seuls les ouvrages dont les entrées ont changé sont repris (`empreinte_entrees`,
+  `empreinte_patch`, migration 0021), à résultat **strictement égal** à un calcul
+  complet. Modifier le calcul d'un ouvrage : incrémenter `VERSION_CALCUL`.
 
 ### Frontend — état & conventions
 

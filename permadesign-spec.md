@@ -204,7 +204,7 @@ Une estimation manuelle est explicitement marquée comme telle dans `methode`, j
   - mare : berges 1V/3H jusqu'à la profondeur ;
   - **baissière** : creusement parabolique, plus un **bourrelet aval** (tertre) fait de la terre extraite (déblai ≈ remblai), à la hauteur voulue ; il s'interrompt au trop-plein et ferme l'autre bout ;
   - **terrassement** : plateforme à `altitude_cible_m`, raccordée par des talus de pente `pente_talus` (H/V, 1,5 par défaut). **Sans cote saisie, la cote est calculée pour équilibrer déblai et remblai.**
-- Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent. Les volumes accompagnent l'élément (sortie API, livraison à l'ERP).
+- Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent ; seuls sont repris les ouvrages touchés par le changement, à résultat identique à un calcul complet. Les volumes accompagnent l'élément (sortie API, livraison à l'ERP).
 
 ### 6.6 Baissières
 

@@ -509,6 +509,10 @@ class ModeleTerrainElement(Base):
     # Cote de plateforme retenue (terrassement : saisie ou d'équilibre).
     cote_cible_m: Mapped[float | None] = mapped_column(Float, nullable=True)
     calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    # Réutilisation au recalcul suivant : empreinte de ce dont l'ouvrage dépend, et
+    # de son patch, dont dépendent les suivants. Nulles : calculé avant qu'elles existent.
+    empreinte_entrees: Mapped[str | None] = mapped_column(String, nullable=True)
+    empreinte_patch: Mapped[str | None] = mapped_column(String, nullable=True)
 
     element: Mapped[Element] = relationship(back_populates="modele_terrain")
 
