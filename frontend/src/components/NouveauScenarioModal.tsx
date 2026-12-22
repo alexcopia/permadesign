@@ -69,11 +69,6 @@ export function NouveauScenarioModal({
               </option>
             ))}
           </select>
-          <span className="hint">
-            {parent
-              ? `Un instantané immuable de « ${parent.nom} » est enregistré comme version, puis copié.`
-              : 'Le scénario part du terrain vide (seuls les éléments préexistants du terrain).'}
-          </span>
         </label>
         <label>
           Description

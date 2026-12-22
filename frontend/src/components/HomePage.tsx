@@ -20,77 +20,80 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
   const [partage, setPartage] = useState<Scenario | null>(null)
 
   return (
-    <article className="terrain-card carte-domaine">
-      <Link to={`/terrains/${terrain.id}`} className="carte-domaine-bandeau" title="Voir la fiche du terrain">
-        <PaysageTerrain id={terrain.id} />
-        <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
-      </Link>
-      <div className="carte-domaine-corps">
-        <div className="carte-domaine-tete">
-          <div>
-            <h3>
-              <Link to={`/terrains/${terrain.id}`} title="Voir la fiche du terrain">
-                <span className="code-terrain">{terrain.code}</span>
-                {terrain.nom}
-              </Link>
-            </h3>
+    <>
+      <article className="terrain-card carte-domaine">
+        <Link to={`/terrains/${terrain.id}`} className="carte-domaine-bandeau" title="Voir la fiche du terrain">
+          <PaysageTerrain id={terrain.id} />
+          <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
+        </Link>
+        <div className="carte-domaine-corps">
+          <div className="carte-domaine-tete">
+            <div>
+              <h3>
+                <Link to={`/terrains/${terrain.id}`} title="Voir la fiche du terrain">
+                  <span className="code-terrain">{terrain.code}</span>
+                  {terrain.nom}
+                </Link>
+              </h3>
+            </div>
+            <Link
+              to={`/terrains/${terrain.id}`}
+              className="bouton-lien primaire"
+              title="Délimitation, informations, climat et scénarios du terrain"
+            >
+              Voir le terrain
+            </Link>
           </div>
-          <Link
-            to={`/terrains/${terrain.id}`}
-            className="bouton-lien primaire"
-            title="Délimitation, informations, climat et scénarios du terrain"
-          >
-            Voir le terrain
-          </Link>
-        </div>
-        <ul className="scenario-list">
-          {(scenarios ?? []).map((scenario) => (
-            <li key={scenario.id}>
-              <span
-                className={`scenario-puce${scenario.est_reference ? ' reference' : ''}`}
-                aria-hidden="true"
-                title={scenario.est_reference ? 'Scénario de référence' : undefined}
-              >
-                {scenario.est_reference ? '★' : '•'}
-              </span>
-              <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
-              {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
-              {scenario.est_reference && (
-                <span className="badge-reference" title="Scénario de référence : repère de travail du terrain">
-                  référence
+          <ul className="scenario-list">
+            {(scenarios ?? []).map((scenario) => (
+              <li key={scenario.id}>
+                <span
+                  className={`scenario-puce${scenario.est_reference ? ' reference' : ''}`}
+                  aria-hidden="true"
+                  title={scenario.est_reference ? 'Scénario de référence' : undefined}
+                >
+                  {scenario.est_reference ? '★' : '•'}
                 </span>
-              )}
-              <span className="flexible" />
-              {monTerrain && !scenario.est_reference && (
-                <button
-                  type="button"
-                  className="lien-partager"
-                  onClick={() => definirReference.mutate(scenario.id)}
-                  title="En faire le scénario de référence du terrain (repère de travail)"
-                >
-                  ☆ Référence
-                </button>
-              )}
-              {monTerrain && (
-                <button
-                  type="button"
-                  className="lien-partager"
-                  onClick={() => setPartage(scenario)}
-                  title="Partager ce scénario"
-                >
-                  Partager
-                </button>
-              )}
-            </li>
-          ))}
-          {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
-        </ul>
-        {monTerrain && (
-          <button type="button" className="carte-domaine-nouveau" onClick={() => setNouveauOuvert(true)}>
-            + Nouveau scénario…
-          </button>
-        )}
-      </div>
+                <Link to={`/scenarios/${scenario.id}`}>{scenario.nom}</Link>
+                {scenario.visibilite === 'public' && <span className="badge-public">public</span>}
+                {scenario.est_reference && (
+                  <span className="badge-reference" title="Scénario de référence : repère de travail du terrain">
+                    référence
+                  </span>
+                )}
+                <span className="flexible" />
+                {monTerrain && !scenario.est_reference && (
+                  <button
+                    type="button"
+                    className="lien-partager"
+                    onClick={() => definirReference.mutate(scenario.id)}
+                    title="En faire le scénario de référence du terrain (repère de travail)"
+                  >
+                    ☆ Référence
+                  </button>
+                )}
+                {monTerrain && (
+                  <button
+                    type="button"
+                    className="lien-partager"
+                    onClick={() => setPartage(scenario)}
+                    title="Partager ce scénario"
+                  >
+                    Partager
+                  </button>
+                )}
+              </li>
+            ))}
+            {scenarios?.length === 0 && <li className="placeholder">Aucun scénario.</li>}
+          </ul>
+          {monTerrain && (
+            <button type="button" className="carte-domaine-nouveau" onClick={() => setNouveauOuvert(true)}>
+              + Nouveau scénario…
+            </button>
+          )}
+        </div>
+      </article>
+      {/* Hors de la carte : son survol (transform) et ses styles déformeraient les fenêtres. */}
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
       {nouveauOuvert && (
         <NouveauScenarioModal
@@ -99,7 +102,7 @@ function TerrainCard({ terrain, monTerrain }: { terrain: Terrain; monTerrain: bo
           onFermer={() => setNouveauOuvert(false)}
         />
       )}
-    </article>
+    </>
   )
 }
 
