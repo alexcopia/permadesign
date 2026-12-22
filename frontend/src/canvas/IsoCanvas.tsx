@@ -22,6 +22,7 @@ import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps, grilleVersGps } from '../utils/geo'
+import { raisonPlan } from '../utils/messageEdition'
 import { AnnotationsCouche } from './AnnotationsCouche'
 import { BoussoleNord } from './BoussoleNord'
 import { attendreRendu, telechargerCanvasPng } from './captureImage'
@@ -133,6 +134,8 @@ interface Props {
   onExtremitesFlux: (sourceId: number, destinationId: number) => void
   // Faux en mode viewer / sans le verrou d'édition : force la lecture seule.
   editable?: boolean
+  // Pourquoi l'édition est impossible (menu contextuel) ; null = stylo tenu.
+  raisonLecture?: string | null
 }
 
 // Canvas de conception : rendu Pixi (iso ou plan) et interactions pointeur.
@@ -144,6 +147,7 @@ export function IsoCanvas({
   signalements,
   onExtremitesFlux,
   editable = true,
+  raisonLecture = null,
 }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
@@ -1016,7 +1020,8 @@ export function IsoCanvas({
           menu={menu}
           scenario={scenario}
           actions={actions}
-          peutEditer={peutEditer}
+          raisonLecture={raisonLecture}
+          raisonPlan={raisonPlan({ vueTerrain, tropLoin: !editionPossible(palier) }, 'coller sur le plan')}
           onFermer={() => setMenu(null)}
         />
       )}

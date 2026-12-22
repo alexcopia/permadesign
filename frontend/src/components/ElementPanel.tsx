@@ -128,11 +128,16 @@ function ChampNombre({
 export function ElementPanel({
   scenario,
   catalogue,
-  peutEditer = true,
+  peutEditer,
+  messageEdition,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
-  peutEditer?: boolean
+  // Tient le stylo : seule condition pour modifier les champs (le zoom et la vue
+  // ne limitent que l'édition à la souris, sur le plan).
+  peutEditer: boolean
+  // Ce qui limite l'édition et comment y remédier (utils/messageEdition.ts).
+  messageEdition: string | null
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const element =
@@ -176,6 +181,7 @@ export function ElementPanel({
       catalogue={catalogue}
       element={element}
       peutEditer={peutEditer}
+      messageEdition={messageEdition}
       onOuvrirCommentaires={commentable ? () => setCommentairesDe(element.id) : null}
     />
   )
@@ -186,11 +192,13 @@ function DetailElement({
   catalogue,
   element,
   peutEditer,
+  messageEdition,
   onOuvrirCommentaires,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   peutEditer: boolean
+  messageEdition: string | null
   element: ElementScenario
   // Nul en consultation d'une version (les commentaires visent le scénario vivant).
   onOuvrirCommentaires: (() => void) | null
@@ -388,10 +396,8 @@ function DetailElement({
           </span>
         </div>
       </div>
-      {!peutEditer && (
-        <p className="hint lecture-seule">
-          Lecture seule : prenez la main (Éditer) pour modifier l’élément. Vous pouvez le commenter.
-        </p>
+      {messageEdition && (
+        <p className={`hint${peutEditer ? '' : ' lecture-seule'}`}>{messageEdition}</p>
       )}
       {mesure && (
         <p>

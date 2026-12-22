@@ -5,8 +5,7 @@ import type { Perspective } from '../api/client'
 // Menu contextuel flottant (clic droit sur le canvas, dans l'emprise du terrain).
 // Sur un élément : copier, coller, et gestion des perspectives personnalisées.
 // Sur le terrain vide : coller uniquement (colle à l'endroit cliqué).
-// En lecture (`lecture`), les actions qui modifient la conception sont grisées.
-const TITRE_LECTURE = 'Lecture seule : prenez la main (Éditer) pour modifier le scénario'
+// Les actions impossibles sont grisées, leur raison en infobulle.
 
 export function MenuElement({
   x,
@@ -15,7 +14,8 @@ export function MenuElement({
   fluxId,
   perspectives,
   pressePapierVide,
-  lecture,
+  raisonLecture,
+  raisonPlan,
   commentable,
   onCommenter,
   onCopier,
@@ -38,7 +38,10 @@ export function MenuElement({
   fluxId: number | null
   perspectives: Perspective[]
   pressePapierVide: boolean
-  lecture: boolean
+  // Pourquoi la conception n'est pas modifiable (sans le stylo) ; null sinon.
+  raisonLecture: string | null
+  // Pourquoi on ne peut pas éditer à la souris sur le plan (coller) ; null sinon.
+  raisonPlan: string | null
   // Faux en consultation d'une version : les commentaires visent le scénario vivant.
   commentable: boolean
   onCommenter: () => void
@@ -56,6 +59,8 @@ export function MenuElement({
   onSupprimerFlux: () => void
   onFermer: () => void
 }) {
+  const lecture = raisonLecture !== null
+  const raisonCollage = raisonLecture ?? raisonPlan
   const [sous, setSous] = useState<'ajouter' | 'retirer' | null>(null)
 
   useEffect(() => {
@@ -85,14 +90,15 @@ export function MenuElement({
           type="button"
           className="menu-action menu-action-danger"
           disabled={lecture}
-          title={lecture ? TITRE_LECTURE : undefined}
+          title={raisonLecture ?? undefined}
           onClick={() => {
             onSupprimerFlux()
             onFermer()
           }}
         >
           Supprimer le flux
-          <span className="menu-raccourci">Suppr</span>
+          {/* La touche n'agit que si le plan est éditable. */}
+          {raisonPlan === null && <span className="menu-raccourci">Suppr</span>}
         </button>
       </div>
     )
@@ -122,8 +128,8 @@ export function MenuElement({
       <button
         type="button"
         className="menu-action"
-        disabled={pressePapierVide || lecture}
-        title={lecture ? TITRE_LECTURE : undefined}
+        disabled={pressePapierVide || raisonCollage !== null}
+        title={raisonCollage ?? undefined}
         onMouseEnter={() => setSous(null)}
         onClick={() => {
           onColler()
@@ -141,7 +147,7 @@ export function MenuElement({
             type="button"
             className="menu-action"
             disabled={lecture}
-            title={lecture ? TITRE_LECTURE : 'Annotation : note de design, visible sur le plan et les exports'}
+            title={raisonLecture ?? 'Annotation : note de design, visible sur le plan et les exports'}
             onMouseEnter={() => setSous(null)}
             onClick={() => {
               onAnnoter()
@@ -172,7 +178,7 @@ export function MenuElement({
               type="button"
               className="menu-action"
               disabled={lecture}
-              title={lecture ? TITRE_LECTURE : undefined}
+              title={raisonLecture ?? undefined}
               onMouseEnter={() => setSous(null)}
               onClick={() => {
                 onTexture()
@@ -197,7 +203,7 @@ export function MenuElement({
           )}
           <div
             className={`menu-item${lecture ? ' desactive' : ''}`}
-            title={lecture ? TITRE_LECTURE : undefined}
+            title={raisonLecture ?? undefined}
             onMouseEnter={() => setSous(lecture ? null : 'ajouter')}
           >
             <span>Ajouter à la perspective</span>
@@ -225,7 +231,7 @@ export function MenuElement({
           </div>
           <div
             className={`menu-item${lecture ? ' desactive' : ''}`}
-            title={lecture ? TITRE_LECTURE : undefined}
+            title={raisonLecture ?? undefined}
             onMouseEnter={() => setSous(lecture ? null : 'retirer')}
           >
             <span>Retirer d'une perspective</span>
@@ -256,7 +262,7 @@ export function MenuElement({
             type="button"
             className="menu-action menu-action-danger"
             disabled={lecture}
-            title={lecture ? TITRE_LECTURE : undefined}
+            title={raisonLecture ?? undefined}
             onMouseEnter={() => setSous(null)}
             onClick={() => {
               onSupprimer()
@@ -264,7 +270,8 @@ export function MenuElement({
             }}
           >
             Supprimer
-            <span className="menu-raccourci">Suppr</span>
+            {/* La touche n'agit que si le plan est éditable. */}
+            {raisonPlan === null && <span className="menu-raccourci">Suppr</span>}
           </button>
         </>
       )}

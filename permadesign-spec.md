@@ -369,7 +369,7 @@ Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
 3. **Éloigné** : les petits éléments sont réduits à leur coordonnée centrale (point) ; les zones, les lignes et les formes encore lisibles à l'écran gardent leur tracé. La grille reste visible (maille élargie), édition toujours possible.
 4. **Très éloigné** : seules les zones, les guildes (les petites réduites en point) et les formes encore lisibles à l'écran restent visibles, tout le reste disparaît ainsi que la grille, **lecture seule**.
 
-**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants.
+**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants. Cette limite ne vaut que pour l'édition sur le plan (pose, déplacement, remodelage à la souris) : les champs de la fiche Élément restent modifiables à tous les paliers, tant que l'utilisateur tient le stylo.
 
 **Échelle** : une barre d'échelle graphique (longueur ronde, dans le système d'unités de l'utilisateur) reste affichée à tous les paliers, y compris en lecture seule. Elle est exacte en vue plan ; en isométrie, elle vaut pour les longueurs horizontales de l'écran. Le carré de référence de la grille l'accompagne tant que la grille est visible. En 3D, la barre n'apparaît qu'en vue plan (l'échelle d'une perspective varie avec la profondeur).
 

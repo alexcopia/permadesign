@@ -47,7 +47,7 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 137 tests
+npx vitest run        # 146 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
@@ -130,8 +130,10 @@ cd frontend && npm run generate:types                       # → src/types/api.
     l'en-tête), icône bulle sur le plan (`useEtatCommentairesElements`,
     `etatsCommentairesParElement` : orangée si non lus, coche si tous les fils
     sont traités, lignes sinon ; masquable, `BasculeCommentaires`).
-  - En lecture : fiche Élément en `fieldset` désactivé, menu contextuel grisé
-    (sauf copier / commenter / afficher-masquer), bandeau « Lecture seule »
+  - En lecture (sans le stylo) : fiche Élément en `fieldset` désactivé — ses
+    champs restent modifiables de loin ou en vue terrain, qui ne bloquent que
+    l'édition à la souris (message : `utils/messageEdition.ts`) —, menu contextuel grisé
+    (sauf copier / commenter / afficher-masquer ; de loin, seul coller l'est), bandeau « Lecture seule »
     éphémère en bas de la carte.
 - **Climat et pédologie du terrain en cache** (spec 11.4 ;
   `CaracterisationTerrain`, migration 0016, `services/caracterisations.py`,

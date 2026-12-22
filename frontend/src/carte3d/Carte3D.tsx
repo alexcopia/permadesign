@@ -26,6 +26,7 @@ import type { Point2D } from '../canvas/projection'
 import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps } from '../utils/geo'
+import { raisonPlan } from '../utils/messageEdition'
 import { BasculeMoteur } from './BasculeMoteur'
 import { ElementsDrapes } from './ElementsDrapes'
 import { creerTextureRonde } from './textures3d'
@@ -49,6 +50,8 @@ interface Props {
   onExtremitesFlux: (sourceId: number, destinationId: number) => void
   // Faux en mode viewer / sans le verrou d'édition : lecture seule.
   editable?: boolean
+  // Pourquoi l'édition est impossible (menu contextuel) ; null = stylo tenu.
+  raisonLecture?: string | null
 }
 
 // Carte 3D : relief réel du terrain (MNT IGN), grille de conception drapée,
@@ -57,7 +60,7 @@ interface Props {
 // fossés, baissières, terrassements…), avec teinte déblai / remblai et bilan.
 // Navigation : voir CanvasCarte. Édition : mêmes gestes qu'en 2D, le pointeur
 // étant posé sur le relief (useInteractions3D).
-export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true }: Props) {
+export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true, raisonLecture = null }: Props) {
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const { data: reliefInitial, isLoading } = useRelief(scenario.terrain_id)
   // Version consultée : le modelé courant ne lui correspond pas (même en cache),
@@ -286,7 +289,8 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
           menu={menu}
           scenario={scenario}
           actions={interactions.actions}
-          peutEditer={interactions.peutEditer}
+          raisonLecture={raisonLecture}
+          raisonPlan={raisonPlan({ vueTerrain, tropLoin: false }, 'coller sur le plan')}
           onFermer={() => interactions.setMenu(null)}
         />
       )}

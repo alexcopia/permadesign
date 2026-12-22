@@ -161,8 +161,8 @@ export function BandeauxCanvas({
     : !editable
       ? 'Lecture seule — vous n’avez pas la main sur ce scénario'
       : vueTerrain
-        ? 'Vue vérifié terrain — lecture seule (l’édition porte sur l’esquisse)'
-        : 'Niveau de zoom éloigné — lecture seule'
+        ? 'Vue vérifié terrain — repassez en vue « esquisse » pour éditer sur le plan'
+        : 'Niveau de zoom éloigné — zoomez pour éditer sur le plan'
   return (
     <div className="canvas-bandeaux">
       {modeFlux && (

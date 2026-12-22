@@ -16,6 +16,7 @@ import { editionPossible, palierPourZoom } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useVerrouEdition } from '../state/useVerrouEdition'
+import { type ContexteEdition, messageEditionElement, raisonLecture } from '../utils/messageEdition'
 import { appliquerVisibiliteLocale } from '../utils/visibiliteLocale'
 import { BarreConstruction } from './BarreConstruction'
 import { BarreRessources } from './BarreRessources'
@@ -129,17 +130,26 @@ export function ScenarioPage() {
   const onglets = version ? ONGLETS.filter((o) => o.cle === 'element' || o.cle === 'calques') : ONGLETS
   const signalementsAffiches = version ? [] : (signalements ?? [])
   const panneauAffiche = onglets.some((o) => o.cle === panneau) ? panneau : 'element'
-  // Édition possible uniquement en mode design (droits + verrou), à l'esquisse
-  // et à un palier de zoom éditable (2D ; la carte 3D n'a pas de paliers).
-  const peutEditer =
-    edition.enDesign &&
-    (moteur3D || editionPossible(palierPourZoom(camera.zoom))) &&
-    vueGeometrie === 'esquisse'
+  // Édition sur le plan possible uniquement en mode design (droits + verrou), à
+  // l'esquisse et à un palier de zoom éditable (2D ; la carte 3D n'a pas de
+  // paliers). Les champs de la fiche Élément, eux, ne demandent que le mode design.
+  const vueTerrain = vueGeometrie !== 'esquisse'
+  const tropLoin = !moteur3D && !editionPossible(palierPourZoom(camera.zoom))
+  const peutEditer = edition.enDesign && !tropLoin && !vueTerrain
+  const contexteEdition: ContexteEdition = {
+    versionConsultee: version !== null,
+    enDesign: edition.enDesign,
+    peutDemander: edition.peutDemander,
+    estProprietaire: edition.estProprietaire,
+    editeurActif: edition.editeurActif?.nom ?? null,
+    vueTerrain,
+    tropLoin,
+  }
   // Pourquoi la construction est momentanément impossible (barre de construction).
   const raisonLectureSeule =
-    vueGeometrie !== 'esquisse'
+    vueTerrain
       ? 'Repassez en vue « esquisse » pour construire.'
-      : !moteur3D && !editionPossible(palierPourZoom(camera.zoom))
+      : tropLoin
         ? 'Zoomez pour construire (grille visible).'
         : undefined
 
@@ -184,6 +194,7 @@ export function ScenarioPage() {
               catalogue={catalogue}
               onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
               editable={edition.enDesign}
+              raisonLecture={raisonLecture(contexteEdition)}
             />
           </Suspense>
         ) : (
@@ -193,6 +204,7 @@ export function ScenarioPage() {
             signalements={signalementsAffiches}
             onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
             editable={edition.enDesign}
+            raisonLecture={raisonLecture(contexteEdition)}
           />
         )}
         {edition.enDesign && !panneauxMasques && (
@@ -240,7 +252,12 @@ export function ScenarioPage() {
               (fluxSelectionne ? (
                 <FluxPanel scenario={scenario} flux={fluxSelectionne} />
               ) : (
-                <ElementPanel scenario={scenario} catalogue={catalogue} peutEditer={peutEditer} />
+                <ElementPanel
+                  scenario={scenario}
+                  catalogue={catalogue}
+                  peutEditer={edition.enDesign}
+                  messageEdition={messageEditionElement(contexteEdition)}
+                />
               ))}
             {panneauAffiche === 'calques' && (
               <LayersPanel

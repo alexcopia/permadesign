@@ -19,16 +19,19 @@ export function MenuContextuelCanvas({
   menu,
   scenario,
   actions,
-  peutEditer,
+  raisonLecture,
+  raisonPlan,
   onFermer,
 }: {
   menu: CibleMenu
   scenario: ScenarioDetail
   actions: ActionsCanvas
-  // Faux en lecture : les actions de conception (dont annoter : les annotations
-  // sont du design) sont grisées ; copier, commenter et afficher / cacher les
-  // annotations restent possibles.
-  peutEditer: boolean
+  // En lecture (sans le stylo), les actions de conception (dont annoter : les
+  // annotations sont du design) sont grisées ; copier, commenter et afficher /
+  // cacher les annotations restent possibles.
+  raisonLecture: string | null
+  // Vue terrain ou zoom éloigné : seul coller, qui vise un point du plan, est grisé.
+  raisonPlan: string | null
   onFermer: () => void
 }) {
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
@@ -51,7 +54,8 @@ export function MenuContextuelCanvas({
       fluxId={fluxId}
       perspectives={scenario.perspectives}
       pressePapierVide={pressePapierVide}
-      lecture={!peutEditer}
+      raisonLecture={raisonLecture}
+      raisonPlan={raisonPlan}
       commentable={scenario.version_consultee == null}
       onCommenter={surElement((id) =>
         useUIStore.getState().setSaisieCommentaire({ elementId: id, x: menu.x, y: menu.y }),
