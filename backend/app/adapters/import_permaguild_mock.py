@@ -3,7 +3,7 @@ agro-paysager). PermaGuild partage l'écosystème de l'ERP : une guilde implant�
 EST l'objet ERP GuildImplantation (03_ERP_guild_API). Chaque guilde implantée a :
 - son identité ERP typée (`guild_implantation:<id>`) → `reference_externe`,
   liaison idempotente avec l'élément du design (réimport = mise à jour, jamais
-  de doublon), la même que celle de l'export ERP ;
+  de doublon), la même que celle des livraisons à l'ERP ;
 - sa position relevée sur le terrain (GPS) → capture « vérifié terrain » ;
 - son modèle dans le référentiel externe des guildes (catalogue) → attribut
   `guilde_modele` (identifiant du modèle, cf. referentiel_guildes_mock).

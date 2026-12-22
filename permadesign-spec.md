@@ -358,7 +358,7 @@ Langage visuel unique, réutilisé pour tous les cas de divergence déjà identi
 
 Aucun signalement ne bloque l'interaction ni l'enregistrement. La proposition de résolution (ex. création d'une zone intermédiaire en cas de chevauchement) reste disponible dans le panneau de signalements tant qu'elle n'est pas traitée.
 
-Ces badges suivent le même régime de visibilité que le reste du détail visuel au dézoom (voir 12.7) : ils disparaissent aux paliers de lecture seule, comme tout le reste.
+Ces badges suivent le même régime de visibilité que le reste du détail visuel au dézoom (voir 12.7) : ils disparaissent aux paliers éloignés (3 et 4).
 
 ### 12.7 Zoom et niveaux de détail (LOD)
 
@@ -366,10 +366,10 @@ Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
 
 1. **Rapproché** : sprites/icônes complets, édition possible.
 2. **Intermédiaire** : sprites retirés, seules les zones et les formes géométriques des éléments restent visibles, édition toujours possible.
-3. **Éloigné** : chaque élément est réduit à sa coordonnée centrale (point), **lecture seule**.
-4. **Très éloigné** : seules les zones et les guildes (réduites en point) restent visibles, tout le reste disparaît, **lecture seule**.
+3. **Éloigné** : les petits éléments sont réduits à leur coordonnée centrale (point) ; les zones, les lignes et les formes encore lisibles à l'écran gardent leur tracé. La grille reste visible (maille élargie), édition toujours possible.
+4. **Très éloigné** : seules les zones, les guildes (les petites réduites en point) et les formes encore lisibles à l'écran restent visibles, tout le reste disparaît ainsi que la grille, **lecture seule**.
 
-Aux paliers 3 et 4, aucune édition n'est possible, seules la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ces niveaux plutôt que affichés mais inopérants.
+**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants.
 
 **Échelle** : une barre d'échelle graphique (longueur ronde, dans le système d'unités de l'utilisateur) reste affichée à tous les paliers, y compris en lecture seule. Elle est exacte en vue plan ; en isométrie, elle vaut pour les longueurs horizontales de l'écran. Le carré de référence de la grille l'accompagne tant que la grille est visible. En 3D, la barre n'apparaît qu'en vue plan (l'échelle d'une perspective varie avec la profondeur).
 

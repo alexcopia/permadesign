@@ -53,7 +53,7 @@ cd ../frontend && npm run generate:types
 ## Fonctionnalités
 
 **Canvas** — pan (glisser), zoom (molette), rotation (Maj+glisser ou clic molette+glisser), 4 paliers de
-niveau de détail au zoom (paliers éloignés en lecture seule), accrochage à la
+niveau de détail au zoom (lecture seule au plus éloigné, sans grille), accrochage à la
 grille et aux contours de zones (Alt pour déroger), sélection multiple
 (Ctrl+clic, Ctrl+glisser), mesure temps réel (surface/longueur), édition par
 poignées, ajout de sommet (double-clic sur arête), suppression de sommet
@@ -89,7 +89,7 @@ mock (étape fournie par l'ERP, indice de révision, attribution de références
 externes aux éléments), tracée sur la version.
 
 **Scénarios** — création vide (héritant des CMP du Terrain), duplication
-(références externes réinitialisées, historique non copié), bascule par
+(références externes conservées, historique non copié), bascule par
 sélecteur dans l'en-tête.
 
 **Unités** — stockage métrique canonique, affichage métrique/impérial (bascule

@@ -1,4 +1,4 @@
-// Interactions pointeur de la carte 3D (J4) : mêmes gestes qu'en 2D —
+// Interactions pointeur de la carte 3D : mêmes gestes qu'en 2D —
 // sélection (Ctrl = bascule, Ctrl+glisser depuis le fond = rectangle),
 // déplacement, poignées (Alt+clic = suppression de sommet, double-clic sur une
 // arête = ajout), pose outil armé avec aperçu et accrochage (Alt = dérogation),

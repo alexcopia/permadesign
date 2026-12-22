@@ -91,7 +91,7 @@ class ScenarioOut(BaseModel):
     version_evaluation: str | None
     owner_id: int | None
     visibilite: str
-    # Scénario de référence du terrain : le seul exportable vers l'ERP.
+    # Scénario de référence du terrain : repère de travail (tous sont livrables).
     est_reference: bool = False
     description: str | None = None
     version_origine: VersionResumeOut | None = None

@@ -251,7 +251,7 @@ export const api = {
   creerVersion: (scenarioId: number, data: VersionCreate) =>
     request<VersionScenario>(`/scenarios/${scenarioId}/versions`, post(data)),
   obtenirScenario: (scenarioId: number) => request<ScenarioDetail>(`/scenarios/${scenarioId}`),
-  // Scénario de référence du terrain (seul exportable vers l'ERP).
+  // Scénario de référence du terrain (repère de travail : tous sont livrables).
   definirScenarioReference: (scenarioId: number) =>
     request<Scenario>(`/scenarios/${scenarioId}/reference`, { method: 'PUT' }),
   obtenirRapportConfig: () => request<RapportConfig>('/rapport-config'),

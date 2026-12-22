@@ -2,7 +2,7 @@
 // lecture qu'en 2D (couleurs du catalogue, zones permacoles en dégradé, zones
 // fonctionnelles en tireté, lignes à largeur réelle en ruban, esquisse en
 // pointillé en vue terrain). Préparation pure ; l'affichage est dans
-// ElementsDrapes.tsx. Visualisation seulement : l'édition reste en 2D (J4).
+// ElementsDrapes.tsx, l'édition dans useInteractions3D.ts.
 
 import type { ElementScenario, ReliefTerrain, TypeCatalogue } from '../api/client'
 import { contourMonde, pointReference } from '../canvas/geometrieUtils'

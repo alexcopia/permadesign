@@ -11,7 +11,7 @@ def creer_scenario(
     session: Session, terrain_id: int, data: ScenarioCreate, owner_id: int | None = None
 ) -> Scenario:
     obtenir_terrain(session, terrain_id)
-    # Le premier scénario d'un terrain en devient la référence (export ERP).
+    # Le premier scénario d'un terrain en devient la référence.
     premier = scenario_de_reference(session, terrain_id) is None
     scenario = Scenario(
         terrain_id=terrain_id,
@@ -33,9 +33,9 @@ def scenario_de_reference(session: Session, terrain_id: int) -> Scenario | None:
 
 
 def definir_reference(session: Session, scenario: Scenario) -> Scenario:
-    """Désigne le scénario de référence du terrain (un seul) : le seul exporté
-    vers l'ERP. Les éléments des autres scénarios gardent leurs références ERP
-    (synchronisation des relevés) mais ne peuvent plus écraser les objets ERP."""
+    """Désigne le scénario de référence du terrain (un seul). Repère de travail,
+    proposé par défaut : sans effet sur la livraison à l'ERP, ouverte à tous les
+    scénarios (spec 10.3)."""
     for autre in session.scalars(
         select(Scenario).where(Scenario.terrain_id == scenario.terrain_id, Scenario.est_reference)
     ):
@@ -98,9 +98,9 @@ def dupliquer_scenario(
     """Duplication ponctuelle (spec 12.15) : copie l'état courant, sans historique
     (unique stade esquisse), sans rendements, sans notation. Les références ERP
     sont conservées : la variante reste liée aux mêmes objets réels (ex. guildes
-    implantées suivies par PermaGuild) et reçoit leurs relevés ; elle n'est pas
-    le scénario de référence, donc jamais exportée vers l'ERP (pas d'écrasement
-    des objets du scénario de référence). Le duplicata appartient au duplicateur."""
+    implantées suivies par PermaGuild) et reçoit leurs relevés. Elle n'est pas
+    le scénario de référence, mais peut être livrée à l'ERP comme tout autre
+    (spec 10.3). Le duplicata appartient au duplicateur."""
     original = obtenir_scenario(session, scenario_id)
     copie = Scenario(terrain_id=original.terrain_id, nom=nom, owner_id=owner_id)
     session.add(copie)

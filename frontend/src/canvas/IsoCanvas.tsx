@@ -241,7 +241,7 @@ export function IsoCanvas({
   // grille au palier le plus éloigné). Partagé par le rendu et l'échelle.
   const pasGrille = palier === 1 ? 1 : palier === 2 ? 2 : palier === 3 ? 6 : 0
   const vueTerrain = vueGeometrie === 'terrain'
-  // Paliers 3-4 en lecture seule ; la vue terrain aussi (l'édition porte sur
+  // Palier 4 en lecture seule (voir lod.ts) ; la vue terrain aussi (l'édition porte sur
   // l'esquisse) ; le mode viewer / sans verrou aussi (`editable`).
   const peutEditer = editionPossible(palier) && !vueTerrain && editable
   // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
@@ -736,7 +736,7 @@ export function IsoCanvas({
         const p = mondeVersEcran(pointReference(geometrieAffichee(element).geometrie), camera)
         dessinerPastilleCommentaires(g, { x: p.x, y: p.y - 30 }, etat)
       }
-      if (palier > 2) return // les badges disparaissent aux paliers lecture seule (spec 12.6)
+      if (palier > 2) return // les badges disparaissent aux paliers éloignés (spec 12.6)
       for (const id of idsAvecSignalement) {
         const element = id != null ? elementsParId.get(id) : null
         if (!element || !element.visible) continue

@@ -5,9 +5,11 @@ Prototype web **standalone** de conception permacole. Domaine et code en
 référence : `permadesign-spec.md` (+ `01_synthese_methodologique_glossaire.md`,
 `02_entites_modele_donnees.md`, `03_ERP_guild_API.yaml`).
 
-Toutes les intégrations externes (évaluation permacole, référentiel de guildes,
-rendement, export ERP, capture PermaGuild, géocodage, climat) sont **mockées** derrière
-des ports (`backend/app/ports/` → `backend/app/adapters/*_mock.py`).
+Les intégrations externes passent par des ports (`backend/app/ports/` →
+`backend/app/adapters/`). **Réelles** : géocodage (Nominatim / OpenStreetMap) et
+altimétrie (IGN ; `PERMADESIGN_ALTIMETRIE=mock` hors ligne). **Mockées**
+(`*_mock.py`) : évaluation permacole, référentiel de guildes, rendement, livraison
+et ressources ERP, capture PermaGuild, climat, pédologie.
 
 ## Stack
 

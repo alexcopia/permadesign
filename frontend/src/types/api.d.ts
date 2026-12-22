@@ -423,8 +423,8 @@ export interface paths {
         get?: never;
         /**
          * Definir Reference
-         * @description Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :
-         *     décision du propriétaire du terrain.
+         * @description Désigne le scénario de référence du terrain (repère de travail, sans effet
+         *     sur la livraison à l'ERP) : décision du propriétaire du terrain.
          */
         put: operations["definir_reference_scenarios__scenario_id__reference_put"];
         post?: never;

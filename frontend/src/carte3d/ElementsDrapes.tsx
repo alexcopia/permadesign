@@ -22,7 +22,8 @@ import { construireRendus, type Libelle, type RenduPoint, type RenduSurface } fr
 // Éléments du scénario drapés sur le relief (projeté) : surfaces et zones
 // colorées, lignes en ruban à largeur réelle ou en trait, points en pastille
 // sur tige, numéros de zone et altitudes des courbes de niveau. La sélection
-// courante (faite en 2D) est surlignée. Visualisation seule (édition : J4).
+// courante (commune à la 2D) est surlignée. Affichage seulement : les
+// interactions sont dans useInteractions3D.ts.
 export function ElementsDrapes({
   scenario,
   catalogue,

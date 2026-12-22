@@ -1512,7 +1512,7 @@
           "scenarios"
         ],
         "summary": "Definir Reference",
-        "description": "Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :\ndécision du propriétaire du terrain.",
+        "description": "Désigne le scénario de référence du terrain (repère de travail, sans effet\nsur la livraison à l'ERP) : décision du propriétaire du terrain.",
         "operationId": "definir_reference_scenarios__scenario_id__reference_put",
         "security": [
           {

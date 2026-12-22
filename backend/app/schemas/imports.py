@@ -26,7 +26,7 @@ class ImportElementIn(BaseModel):
     primitive: PrimitiveGeometrique | None = None
     coords: list[tuple[float, float] | tuple[float, float, float]] = Field(default_factory=list)
     id_source: str | None = None
-    # Identité dans l'écosystème ERP (« type_objet:id », spec 10.2) : liaison
+    # Identité dans l'écosystème ERP (« type_objet:id », spec 10.4) : liaison
     # idempotente prioritaire sur (source, id_source).
     reference_externe: str | None = None
     reference_produit: str | None = None

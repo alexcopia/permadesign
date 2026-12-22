@@ -89,7 +89,7 @@ def exiger_role_editeur_scenario(
     user: User = Depends(get_current_user),
 ) -> Scenario:
     """Rôle éditeur (owner/editor) SANS exiger le verrou : actions ponctuelles
-    (notation, export) et acquisition du verrou lui-même."""
+    (notation, version, livraison) et acquisition du verrou lui-même."""
     scenario = _charger_scenario(session, scenario_id)
     if not permissions.peut_editer(session, scenario, user):
         raise HTTPException(status_code=403, detail="Édition non autorisée")

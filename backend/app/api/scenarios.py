@@ -244,8 +244,8 @@ def definir_reference(
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
-    """Désigne le scénario de référence du terrain (le seul exporté vers l'ERP) :
-    décision du propriétaire du terrain."""
+    """Désigne le scénario de référence du terrain (repère de travail, sans effet
+    sur la livraison à l'ERP) : décision du propriétaire du terrain."""
     if not permissions.peut_editer_terrain(session, scenario.terrain, user):
         raise HTTPException(
             status_code=403,

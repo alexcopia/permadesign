@@ -5,8 +5,8 @@ import { translater } from '../canvas/geometrieUtils'
 export const DECALAGE_COPIE = 1.5
 
 // Propriétés d'un nouvel élément identique à `src`, mais totalement indépendant :
-// pas d'id, pas de reference_externe (le backend en attribuera une seule si
-// l'objet est exporté), pas de parent_id ni d'appartenance de zone (recalculée
+// pas d'id, pas de reference_externe (l'ERP en attribuera une à sa
+// première livraison), pas de parent_id ni d'appartenance de zone (recalculée
 // à la création). Géométrie décalée pour rester visible.
 export function proprietesCopie(src: ElementScenario, dx: number, dy: number): ElementCreate {
   return {

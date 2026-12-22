@@ -455,7 +455,7 @@ def seed_si_vide(session: Session) -> None:
         terrain_id=terrain.id,
         nom="Scénario de démonstration",
         owner_id=demo.id,
-        est_reference=True,  # scénario de référence du terrain (export ERP)
+        est_reference=True,  # scénario de référence du terrain
     )
     session.add(scenario)
     session.flush()

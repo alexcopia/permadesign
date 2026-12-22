@@ -170,9 +170,8 @@ class Scenario(Base):
     # même pendant l'édition d'un designer : signalée aux clients connectés.
     maj_externe_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     maj_externe_resume: Mapped[str | None] = mapped_column(String, nullable=True)
-    # Scénario de référence du terrain (un seul) : le seul exportable vers
-    # l'ERP. Les variantes gardent les références ERP de leurs éléments (pour
-    # être synchronisées) mais ne peuvent pas écraser les objets ERP.
+    # Scénario de référence du terrain (un seul) : simple repère de travail,
+    # proposé par défaut. Tout scénario peut être livré à l'ERP (spec 10.3).
     est_reference: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Empreinte des entrées du modelé du terrain (ouvrages + MNT) au dernier
     # calcul : recalcul seulement si elle change (services/modele_terrain.py).
@@ -414,9 +413,9 @@ class Element(Base):
 
     # Identité de l'objet dans l'écosystème ERP, typée « type_objet:id » (ex.
     # « guild_implantation:42 ») : partagée par l'ERP et PermaGuild, elle sert à
-    # l'export (mise à jour plutôt que création) comme à la synchronisation des
-    # relevés (spec 10.2). Conservée à la duplication ; seul le scénario de
-    # référence est exporté.
+    # suivre l'élément d'une livraison à l'autre comme à synchroniser ses relevés
+    # (spec 10.4). Attribuée par l'ERP à la première livraison ; conservée à la
+    # duplication.
     reference_externe: Mapped[str | None] = mapped_column(String, nullable=True)
     reference_produit: Mapped[str | None] = mapped_column(String, nullable=True)
     references_competences: Mapped[list] = mapped_column(JSON, default=list)
