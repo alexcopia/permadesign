@@ -50,6 +50,8 @@ interface ChampAttribut {
   type: 'texte' | 'nombre' | 'booleen' | 'liste' | 'reference'
   unite?: string
   choix?: string[]
+  // Ce que recouvre chaque choix, en infobulle sur sa ligne.
+  aides_choix?: Record<string, string>
   referentiel?: string
   min?: number
   max?: number
@@ -364,14 +366,15 @@ function DetailElement({
             <select
               value={String(valeur ?? '')}
               disabled={grise}
-              aria-description={champ.aide}
+              title={champ.aides_choix?.[String(valeur ?? '')]}
+              aria-description={champ.aides_choix?.[String(valeur ?? '')] ?? champ.aide}
               onChange={(e) =>
                 enregistrerAttributs({ ...attributs, [champ.cle]: e.target.value || null })
               }
             >
               <option value="">{vide ?? '—'}</option>
               {(champ.choix ?? []).map((c) => (
-                <option key={c} value={c}>
+                <option key={c} value={c} title={champ.aides_choix?.[c]}>
                   {c}
                 </option>
               ))}

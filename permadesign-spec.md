@@ -117,7 +117,18 @@ Les catégories de menu (Eau, Structures légères, etc.) sont un regroupement d
 
 Deux types distincts au sein de la catégorie Zone :
 
-- **Zone permacole numérotée** : porte un attribut numéro de zone (0 à 5). Les valeurs décimales sont acceptées comme zones de transition légitimes (ex. 1,5), pas d'arrondi systématique.
+- **Zone permacole numérotée** : porte un attribut numéro de zone (0 à 5). Les valeurs décimales sont acceptées comme zones de transition légitimes (ex. 1,5), pas d'arrondi systématique. Elle porte aussi, au choix, son **type principal de couverture du sol** (chaque ligne de la liste s'explique au survol) :
+
+  | Couverture | Recouvre |
+  | --- | --- |
+  | Boisé | Bois et forêt |
+  | Prairie | Prairie, pâturage |
+  | Autres cultures | Céréales, semis dense, engrais verts |
+  | Cultures sarclées | Cultures en rangs espacés, non paillés |
+  | Semi-perméable | Chemin en graviers, terre battue, pavés drainants, dalle gazon |
+  | Imperméable | Toiture, béton, enrobé, roche affleurante |
+
+  Indicative : le dimensionnement hydraulique (6.7) garde sa propre hypothèse d'occupation du sol.
 - **Zone fonctionnelle libre** : délimitation d'usage sans numérotation (ex. zone humide, zone d'ombre), peut se superposer librement avec les zones permacoles ou entre elles.
 
 **Les zones ne sont pas des éléments du design** : ce sont des repères pour lire le terrain (charge de travail, placement des éléments). Leur surface est un indicateur propre, transmis à l'évaluation (`est_zone`), mais elle ne s'additionne jamais à la surface des éléments qu'elles recouvrent (surface totale, ratios).

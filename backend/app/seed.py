@@ -146,6 +146,16 @@ DIMENSIONS_BAISSIERE = [
     },
 ]
 
+# Couverture du sol d'une zone permacole → ce qu'elle recouvre (infobulle de chaque choix).
+COUVERTURES_SOL = {
+    "Boisé": "Bois et forêt",
+    "Prairie": "Prairie, pâturage",
+    "Autres cultures": "Céréales, semis dense, engrais verts",
+    "Cultures sarclées": "Cultures en rangs espacés, non paillés",
+    "Semi-perméable": "Chemin en graviers, terre battue, pavés drainants, dalle gazon",
+    "Imperméable": "Toiture, béton, enrobé, roche affleurante",
+}
+
 TYPES_CATALOGUE: list[dict] = [
     {
         "slug": "guilde",
@@ -270,6 +280,13 @@ TYPES_CATALOGUE: list[dict] = [
                 # Pas des flèches : 0,5 sur une valeur ronde (multiple de 0,05),
                 # 0,01 sur une valeur à précision fine (spec de saisie).
                 "pas_dynamique": True,
+            },
+            {
+                "cle": "couverture_sol",
+                "libelle": "Couverture du sol principale",
+                "type": "liste",
+                "choix": list(COUVERTURES_SOL),
+                "aides_choix": COUVERTURES_SOL,
             },
         ],
         "icone": {"couleur": "#7fa878", "couleur_contour": "#3c5c36", "forme": "losange"},

@@ -52,7 +52,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 400 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 405 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -190,6 +190,9 @@ cd frontend && npm run generate:types                       # → src/types/api.
   2D : `CourantEau.tsx` (ticker Pixi, sens d'après `useAltitudeDesign`) ; 3D :
   `CourantDrape.tsx` (`useFrame`). Animation hors de React : aucun état par image.
   Préférence `uiStore.animations` (paramètres et `canvas/MenuVue.tsx`).
+- **Couverture du sol** des zones permacoles (`couverture_sol`, migration 0022) :
+  indicative, sans effet sur l'hydraulique (`occupation`). `aides_choix` d'un champ
+  `liste` : infobulle de chaque ligne.
 - **Baissières** (spec 6.6 ; migration 0020) : à la main, ou par zone
   (`zone_baissieres`, choisie depuis la tuile « Baissière », `VARIANTES`).
   - Backend : `services/trace_baissieres.py` (pur : lignes de niveau, cascade

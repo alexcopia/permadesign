@@ -1,8 +1,15 @@
+import importlib.util
+from pathlib import Path
+
+import pytest
+
 from app.models import Element, Scenario, Signalement, Terrain
 from app.schemas.element import ElementCreate, ElementUpdate
 from app.schemas.geometrie import GeometriePoint, GeometriePolygone
+from app.seed import TYPES_CATALOGUE
 from app.services import elements as elements_service
 from app.services import signalements as signalements_service
+from app.services.erreurs import ValidationMetierError
 from sqlalchemy import select
 
 
@@ -133,3 +140,36 @@ def test_zone_fonctionnelle_se_superpose_librement(session):
         select(Signalement).where(Signalement.type == "chevauchement_zones")
     ).all()
     assert chevauchements == []
+
+
+@pytest.mark.parametrize("autre, commune", [("Prairie", "Prairie"), ("Boisé", None), (None, None)])
+def test_zone_intermediaire_garde_la_couverture_commune(session, autre, commune):
+    scenario = _preparer(session)
+    z1 = _zone(session, scenario.id, [[0, 0], [10, 0], [10, 10], [0, 10]], 1, "Z1")
+    z2 = _zone(session, scenario.id, [[6, 0], [16, 0], [16, 10], [6, 10]], 2, "Z2")
+    for zone, couverture in ((z1, "Prairie"), (z2, autre)):
+        elements_service.modifier_element(
+            session, zone.id, ElementUpdate(attributs={**zone.attributs, "couverture_sol": couverture})
+        )
+    signalement = session.scalars(select(Signalement).where(Signalement.type == "chevauchement_zones")).one()
+    signalements_service.resoudre(session, signalement.id, "appliquer")
+    zones = session.scalars(select(Element).where(Element.type_catalogue == "zone_permacole")).all()
+    milieu = next(z for z in zones if z.attributs["numero_zone"] == 1.5)
+    assert milieu.attributs.get("couverture_sol") == commune
+
+
+def test_couverture_du_sol_choisie_dans_la_liste(session):
+    zone = _zone(session, _preparer(session).id, [[0, 0], [10, 0], [10, 10], [0, 10]], 1)
+    with pytest.raises(ValidationMetierError):
+        elements_service.modifier_element(session, zone.id, ElementUpdate(attributs={"couverture_sol": "Perméable"}))
+
+
+def test_une_base_en_place_recoit_le_schema_du_catalogue():
+    """La migration, figée, et le catalogue d'une base neuve disent la même chose."""
+    chemin = Path(__file__).parents[1] / "migrations/versions/0022_couverture_sol.py"
+    spec = importlib.util.spec_from_file_location("m0022", chemin)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    schema = next(t for t in TYPES_CATALOGUE if t["slug"] == "zone_permacole")["schema_attributs"]
+    assert schema[-1] == migration.COUVERTURE_SOL
+    assert set(schema[-1]["choix"]) == set(schema[-1]["aides_choix"])

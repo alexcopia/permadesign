@@ -365,7 +365,7 @@ class TypeCatalogue(Base):
     cultivable: Mapped[bool] = mapped_column(Boolean, default=False)
     # 'permacole' | 'fonctionnelle' | null — les zones sont des types de catalogue à part.
     est_zone: Mapped[str | None] = mapped_column(String, nullable=True)
-    # Schéma des attributs spécifiques (liste de {cle, libelle, type, unite?, choix?, referentiel?}).
+    # Schéma des attributs spécifiques (liste de {cle, libelle, type, unite?, choix?, aides_choix?, referentiel?}).
     schema_attributs: Mapped[list] = mapped_column(JSON, default=list)
     # Icône = donnée de configuration : {couleur, couleur_contour, forme, pointille}.
     icone: Mapped[dict] = mapped_column(JSON, default=dict)

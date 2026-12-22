@@ -188,6 +188,10 @@ def resoudre_chevauchement(session: Session, signalement: Signalement) -> None:
         points = [[round(x, 3), round(y, 3)] for x, y in polygone.exterior.coords[:-1]]
         return {"type": "polygone", "points": points, "rayon_angles": 0}
 
+    # Même couverture du sol des deux côtés : la zone intermédiaire l'a aussi. Sinon, à dire.
+    couvertures = {(zone.attributs or {}).get("couverture_sol") for zone in (zone_a, zone_b)}
+    commune = couvertures.pop() if len(couvertures) == 1 else None
+
     # Une zone intermédiaire par partie de l'intersection.
     for i, partie in enumerate(parties(intersection)):
         session.add(
@@ -197,7 +201,10 @@ def resoudre_chevauchement(session: Session, signalement: Signalement) -> None:
                 categorie_erp=zone_a.categorie_erp,
                 primitive_geometrique="polygone",
                 geometrie=en_geometrie(partie),
-                attributs={"numero_zone": proposition.get("numero_propose")},
+                attributs={
+                    "numero_zone": proposition.get("numero_propose"),
+                    **({"couverture_sol": commune} if commune else {}),
+                },
                 nom=f"Zone {proposition.get('numero_propose')}"
                 + (f" ({i + 1})" if i > 0 else ""),
             )
