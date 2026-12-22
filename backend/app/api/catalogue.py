@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import get_referentiel_guildes_port
 from ..ports.referentiel_guildes import ReferentielGuildesPort
 from ..schemas.catalogue import CatalogueOut
@@ -14,13 +14,13 @@ router = APIRouter(tags=["catalogue"])
 
 
 @router.get("/catalogue", response_model=CatalogueOut)
-def obtenir_catalogue(session: Session = Depends(get_session)):
+def obtenir_catalogue(session: Session = SESSION):
     categories, types = service.lister_catalogue(session)
     return {"categories": categories, "types": types}
 
 
 @router.get("/types-flux", response_model=list[TypeFluxOut])
-def lister_types_flux(session: Session = Depends(get_session)):
+def lister_types_flux(session: Session = SESSION):
     return flux_service.lister_types_flux(session)
 
 

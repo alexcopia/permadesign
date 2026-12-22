@@ -19,6 +19,14 @@ def erp_neuf():
     get_livraison_erp_port.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def limiteur_neuf():
+    """Compteur de tentatives de connexion (en mémoire) remis à zéro."""
+    from app.services.limitation import limiteur_connexion
+
+    limiteur_connexion.reinitialiser()
+
+
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://")

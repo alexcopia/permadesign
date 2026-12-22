@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_lecture_scenario,
     exiger_role_editeur_scenario,
@@ -22,7 +22,7 @@ router = APIRouter(tags=["evaluation"])
 async def indicateurs_legers(
     scenario_id: int,
     data: IndicateursRequest,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     port: EvaluationServicePort = Depends(get_evaluation_port),
 ):
     return await service.indicateurs(session, port, scenario_id, data.sequence)
@@ -36,7 +36,7 @@ async def indicateurs_legers(
 )
 async def noter_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     port: EvaluationServicePort = Depends(get_evaluation_port),
 ):
     return await service.noter(session, port, scenario_id)
@@ -47,5 +47,5 @@ async def noter_scenario(
     response_model=list[NotationOut],
     dependencies=[Depends(exiger_lecture_scenario)],
 )
-def lister_notations(scenario_id: int, session: Session = Depends(get_session)):
+def lister_notations(scenario_id: int, session: Session = SESSION):
     return service.lister_notations(session, scenario_id)

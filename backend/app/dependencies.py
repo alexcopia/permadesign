@@ -26,7 +26,7 @@ from .ports.import_permaguild import PermaguildImportPort
 from .ports.pedologie import PedologiePort
 from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
-from .db import get_session
+from .db import SESSION
 from .models import Annotation, Commentaire, Element, Flux, Perspective, Scenario, Signalement, Terrain, User
 from .services import permissions, securite, verrou
 from .services.erreurs import IntrouvableError
@@ -38,11 +38,12 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=True)
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), session: Session = Depends(get_session)
+    token: str = Depends(oauth2_scheme), session: Session = SESSION
 ) -> User:
-    user_id = securite.decoder_token(token)
-    user = session.get(User, user_id) if user_id is not None else None
-    if user is None:
+    jeton = securite.decoder_token(token)
+    user = session.get(User, jeton.user_id) if jeton is not None else None
+    # Version dépassée : jeton révoqué (mot de passe changé depuis).
+    if user is None or jeton.version != user.version_jeton:
         raise HTTPException(
             status_code=401, detail="Non authentifié", headers={"WWW-Authenticate": "Bearer"}
         )
@@ -73,7 +74,7 @@ def _exiger_edition(session: Session, scenario: Scenario, user: User) -> None:
 
 def exiger_lecture_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Scenario:
     scenario = _charger_scenario(session, scenario_id)
@@ -84,7 +85,7 @@ def exiger_lecture_scenario(
 
 def exiger_role_editeur_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Scenario:
     """Rôle éditeur (owner/editor) SANS exiger le verrou : actions ponctuelles
@@ -97,7 +98,7 @@ def exiger_role_editeur_scenario(
 
 def exiger_editeur_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Scenario:
     """Rôle éditeur ET détention du verrou : mutations structurelles du design."""
@@ -108,7 +109,7 @@ def exiger_editeur_scenario(
 
 def exiger_proprietaire_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Scenario:
     scenario = _charger_scenario(session, scenario_id)
@@ -130,11 +131,33 @@ def _exiger_edition_element(session: Session, element: Element, user: User) -> N
         terrain = session.get(Terrain, element.terrain_id)
         if terrain is None or not permissions.peut_editer_terrain(session, terrain, user):
             raise HTTPException(status_code=403, detail="Édition du terrain non autorisée")
+    else:
+        raise HTTPException(status_code=403, detail="Élément sans scénario ni terrain")
+
+
+def exiger_lecture_via_element(
+    element_id: int,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+) -> Element:
+    """Lecture d'un élément : celle de son scénario, ou de son terrain (CMP)."""
+    element = session.get(Element, element_id)
+    if element is None:
+        raise IntrouvableError(f"Élément {element_id} introuvable")
+    if element.scenario is not None:
+        lisible = permissions.peut_lire(session, element.scenario, user)
+    else:
+        lisible = element.terrain is not None and permissions.terrain_visible(
+            session, element.terrain, user
+        )
+    if not lisible:
+        raise HTTPException(status_code=403, detail="Accès à l'élément refusé")
+    return element
 
 
 def exiger_editeur_via_element(
     element_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Element:
     element = session.get(Element, element_id)
@@ -146,7 +169,7 @@ def exiger_editeur_via_element(
 
 def exiger_editeur_via_flux(
     flux_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Flux:
     flux = session.get(Flux, flux_id)
@@ -158,7 +181,7 @@ def exiger_editeur_via_flux(
 
 def exiger_editeur_via_annotation(
     annotation_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Annotation:
     annotation = session.get(Annotation, annotation_id)
@@ -170,7 +193,7 @@ def exiger_editeur_via_annotation(
 
 def exiger_editeur_via_perspective(
     perspective_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Perspective:
     perspective = session.get(Perspective, perspective_id)
@@ -182,7 +205,7 @@ def exiger_editeur_via_perspective(
 
 def exiger_editeur_via_signalement(
     signalement_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Signalement:
     signalement = session.get(Signalement, signalement_id)
@@ -260,7 +283,7 @@ def _commentaire_et_scenario(session: Session, commentaire_id: int, user: User):
 
 def exiger_designer_via_commentaire(
     commentaire_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Commentaire:
     """Marquer traité : designers du scénario (rôle éditeur), sans le stylo."""
@@ -272,7 +295,7 @@ def exiger_designer_via_commentaire(
 
 def exiger_auteur_ou_designer_via_commentaire(
     commentaire_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ) -> Commentaire:
     """Supprimer : son auteur, ou un designer du scénario."""

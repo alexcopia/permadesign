@@ -1,5 +1,5 @@
 import type { components } from '../types/api'
-import { getToken, setToken } from './token'
+import { getToken, jetonRemplace, setToken } from './token'
 
 export type Utilisateur = components['schemas']['UserOut']
 export type TokenReponse = components['schemas']['TokenOut']
@@ -117,8 +117,7 @@ export interface RapportConfig {
 
 const BASE = '/api'
 
-function entetesAuth(supplementaires?: HeadersInit): HeadersInit {
-  const token = getToken()
+function entetesAuth(supplementaires?: HeadersInit, token = getToken()): HeadersInit {
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -128,16 +127,18 @@ function entetesAuth(supplementaires?: HeadersInit): HeadersInit {
 
 // Appel authentifié ; lève ErreurApi si la réponse n'est pas OK.
 async function envoyer(path: string, init?: RequestInit): Promise<Response> {
+  const token = getToken()
   const response = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: entetesAuth(init?.headers),
+    headers: entetesAuth(init?.headers, token),
   })
   if (!response.ok) {
     // Session expirée/invalide : on purge le jeton et on recharge vers le login
     // (uniquement si un jeton existait — une tentative de login qui échoue ne
-    // doit pas déclencher ce comportement).
-    if (response.status === 401 && getToken()) {
-      setToken(null)
+    // doit pas déclencher ce comportement). Jeton remplacé entre-temps
+    // (changement de mot de passe, ici ou dans un autre onglet) : on le garde.
+    if (response.status === 401 && token && token === getToken()) {
+      if (!jetonRemplace()) setToken(null)
       window.location.reload()
     }
     const corps = await response.json().catch(() => null)
@@ -183,7 +184,7 @@ export const api = {
   moi: () => request<Utilisateur>('/auth/me'),
   majProfil: (data: ProfilUpdate) => request<Utilisateur>('/auth/me', put(data)),
   changerMotDePasse: (data: MotDePasseUpdate) =>
-    request<void>('/auth/me/mot-de-passe', put(data)),
+    request<TokenReponse>('/auth/me/mot-de-passe', put(data)),
 
   // --- Partage & verrou d'un scénario ---
   definirVisibilite: (scenarioId: number, visibilite: 'prive' | 'public') =>

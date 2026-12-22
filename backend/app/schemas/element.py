@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -8,6 +8,9 @@ from .geometrie import Geometrie
 PrimitiveGeometrique = Literal["point", "cercle", "ellipse", "polygone", "ligne"]
 CategorieErp = Literal["GLD", "WRK", "CMP", "ELT", "GNR"]
 StadeGeometrie = Literal["esquisse", "verifie_terrain"]
+# #rrggbb, ou "" pour la retirer. Format strict : la valeur est insérée dans le
+# SVG des textures côté client.
+Couleur = Annotated[str, Field(pattern=r"^(#[0-9a-fA-F]{6})?$")]
 
 
 class ElementCreate(BaseModel):
@@ -41,10 +44,10 @@ class ElementRestore(BaseModel):
     reference_produit: str | None = None
     references_competences: list[str] = Field(default_factory=list)
     origine_id: int | None = None
-    couleur: str | None = None
+    couleur: Couleur | None = None
     texture: str | None = None
     texture_secondaire: str | None = None
-    couleur_secondaire: str | None = None
+    couleur_secondaire: Couleur | None = None
 
 
 class ElementUpdate(BaseModel):
@@ -62,10 +65,10 @@ class ElementUpdate(BaseModel):
     reference_produit: str | None = None
     references_competences: list[str] | None = None
     # Apparence (surfaces) : "" ou null pour retirer la couleur/texture.
-    couleur: str | None = None
+    couleur: Couleur | None = None
     texture: str | None = None
     texture_secondaire: str | None = None
-    couleur_secondaire: str | None = None
+    couleur_secondaire: Couleur | None = None
 
 
 class GeometrieSnapshotOut(BaseModel):

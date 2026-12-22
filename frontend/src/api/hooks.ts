@@ -79,7 +79,11 @@ export function useMajProfil() {
 }
 
 export function useChangerMotDePasse() {
-  return useMutation({ mutationFn: (data: MotDePasseUpdate) => api.changerMotDePasse(data) })
+  return useMutation({
+    mutationFn: (data: MotDePasseUpdate) => api.changerMotDePasse(data),
+    // Les jetons antérieurs sont révoqués : la session continue avec le nouveau.
+    onSuccess: (rep) => setToken(rep.token),
+  })
 }
 
 // --- Partage & verrou d'édition ---

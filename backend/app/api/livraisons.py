@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_lecture_scenario,
     exiger_role_editeur_scenario,
@@ -28,7 +28,7 @@ router = APIRouter(tags=["erp"])
 
 @router.get("/scenarios/{scenario_id}/livraisons/etapes", response_model=list[EtapeOut])
 def etapes(
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
     port: LivraisonErpPort = Depends(get_livraison_erp_port),
 ):
@@ -45,7 +45,7 @@ def etapes(
 def livrer(
     scenario_id: int,
     data: LivraisonCreate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     port: LivraisonErpPort = Depends(get_livraison_erp_port),
     user: User = Depends(get_current_user),
 ):
@@ -62,7 +62,7 @@ def livrer(
 @router.get("/scenarios/{scenario_id}/ressources-liees", response_model=RessourcesScenarioOut)
 def ressources_liees(
     rafraichir: bool = False,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
     port: RessourcesErpPort = Depends(get_ressources_erp_port),
 ):
@@ -76,7 +76,7 @@ def ressources_liees(
 )
 def detail_ressource(
     ressource_id: str,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
     port: RessourcesErpPort = Depends(get_ressources_erp_port),
 ):

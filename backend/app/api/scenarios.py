@@ -3,7 +3,7 @@ import base64
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_lecture_scenario,
     exiger_proprietaire_scenario,
@@ -46,7 +46,7 @@ router = APIRouter(tags=["scenarios"])
 def creer_scenario(
     terrain_id: int,
     data: ScenarioCreate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     """Nouveau scénario : initial (terrain vide) ou dérivé d'un scénario du
@@ -71,7 +71,7 @@ def creer_scenario(
 @router.get("/terrains/{terrain_id}/scenarios", response_model=list[ScenarioOut])
 def lister_scenarios(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     return [
@@ -84,7 +84,7 @@ def lister_scenarios(
 @router.get("/scenarios/{scenario_id}", response_model=ScenarioDetailOut)
 def obtenir_scenario(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
@@ -123,7 +123,7 @@ def obtenir_scenario(
 @router.get("/scenarios/{scenario_id}/modele-terrain", response_model=ModeleTerrainOut)
 def obtenir_modele_terrain(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     """Modelé du terrain du scénario : patchs Δz des ouvrages à ajouter au MNT
@@ -151,7 +151,7 @@ def obtenir_modele_terrain(
 def dupliquer_scenario(
     scenario_id: int,
     data: DupliquerRequest,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     _: Scenario = Depends(exiger_lecture_scenario),
 ):
@@ -162,7 +162,7 @@ def dupliquer_scenario(
 @router.put("/scenarios/{scenario_id}", response_model=ScenarioOut)
 def modifier_scenario(
     data: ScenarioUpdate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_role_editeur_scenario),
 ):
     """Nom et description du scénario."""
@@ -194,7 +194,7 @@ def _version_out(version: VersionScenario, detail: bool = False) -> dict:
 
 @router.get("/scenarios/{scenario_id}/versions", response_model=list[VersionOut])
 def lister_versions(
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     return [_version_out(v) for v in versions_service.lister_versions(session, scenario.id)]
@@ -202,7 +202,7 @@ def lister_versions(
 
 @router.get("/scenarios/{scenario_id}/versions/proposition", response_model=PropositionVersionOut)
 def proposition_version(
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     """Numéro proposé pour la prochaine version, et dernière version si l'état
@@ -217,7 +217,7 @@ def proposition_version(
 @router.post("/scenarios/{scenario_id}/versions", response_model=VersionOut, status_code=201)
 def creer_version(
     data: VersionCreate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_role_editeur_scenario),
 ):
@@ -231,7 +231,7 @@ def creer_version(
 @router.get("/scenarios/{scenario_id}/versions/{version_id}", response_model=VersionDetailOut)
 def obtenir_version(
     version_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     return _version_out(versions_service.obtenir_version(session, scenario.id, version_id), detail=True)
@@ -240,7 +240,7 @@ def obtenir_version(
 @router.put("/scenarios/{scenario_id}/reference", response_model=ScenarioOut)
 def definir_reference(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
@@ -260,7 +260,7 @@ def definir_reference(
 def definir_visibilite(
     scenario_id: int,
     data: VisibiliteUpdate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
 ):
     partages_service.definir_visibilite(session, scenario, data.visibilite)
@@ -279,7 +279,7 @@ def lister_partages(
 def ajouter_partage(
     scenario_id: int,
     data: PartageIn,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
 ):
     return partages_service.ajouter(session, scenario, data.email, data.role)
@@ -289,7 +289,7 @@ def ajouter_partage(
 def retirer_partage(
     scenario_id: int,
     user_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
 ):
     partages_service.retirer(session, scenario, user_id)
@@ -309,7 +309,7 @@ def etat_verrou(
 @router.post("/scenarios/{scenario_id}/verrou/acquerir", response_model=VerrouActionOut)
 def acquerir_verrou(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_role_editeur_scenario),
 ):
@@ -320,7 +320,7 @@ def acquerir_verrou(
 @router.post("/scenarios/{scenario_id}/verrou/battement", response_model=VerrouActionOut)
 def battement_verrou(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_role_editeur_scenario),
 ):
@@ -330,7 +330,7 @@ def battement_verrou(
 @router.post("/scenarios/{scenario_id}/verrou/liberer", status_code=204)
 def liberer_verrou(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
@@ -340,7 +340,7 @@ def liberer_verrou(
 @router.get("/scenarios/{scenario_id}/versions/{version_id}/scenario", response_model=ScenarioDetailOut)
 def scenario_a_la_version(
     version_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     """Le scénario tel qu'il était à cette version, en lecture seule."""

@@ -1,15 +1,9 @@
-import { marked } from 'marked'
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from 'react'
 
 import type { Annotation, AnnotationUpdate, ElementScenario } from '../api/client'
+import { rendreMarkdown } from '../utils/markdown'
 import { pointReference } from './geometrieUtils'
 import { type Camera, ecranVersMonde, mondeVersEcran, type Point2D } from './projection'
-
-marked.use({ breaks: true, gfm: true })
-
-function rendreMarkdown(texte: string): string {
-  return marked.parse(texte || '', { async: false }) as string
-}
 
 const IconeCorbeille = () => (
   <svg

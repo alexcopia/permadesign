@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 
 import { useLogin, useRegister } from '../api/hooks'
+import { LONGUEUR_MIN_MOT_DE_PASSE } from '../api/token'
 
 export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -64,7 +65,8 @@ export function LoginPage() {
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              minLength={6}
+              // Seulement à l'inscription : un compte existant peut avoir un mot de passe plus court.
+              minLength={mode === 'login' ? undefined : LONGUEUR_MIN_MOT_DE_PASSE}
               required
             />
           </label>
@@ -73,7 +75,8 @@ export function LoginPage() {
             {mode === 'login' ? 'Se connecter' : 'Créer le compte'}
           </button>
         </form>
-        {mode === 'login' && (
+        {/* Les comptes de démonstration n'existent pas en production. */}
+        {import.meta.env.DEV && mode === 'login' && (
           <p className="auth-demo">
             Compte de démonstration : <code>demo@permacopia.fr</code> / <code>demo1234</code>
           </p>

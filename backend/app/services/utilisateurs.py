@@ -27,9 +27,10 @@ def creer(session: Session, data: RegisterRequest) -> User:
 
 def authentifier(session: Session, email: str, mot_de_passe: str) -> User | None:
     user = obtenir_par_email(session, email)
-    if user is None or not securite.verifier(mot_de_passe, user.mot_de_passe_hash):
+    if user is None:
+        securite.verifier_sans_compte(mot_de_passe)
         return None
-    return user
+    return user if securite.verifier(mot_de_passe, user.mot_de_passe_hash) else None
 
 
 def mettre_a_jour(session: Session, user: User, data: ProfilUpdate) -> User:
@@ -45,7 +46,9 @@ def mettre_a_jour(session: Session, user: User, data: ProfilUpdate) -> User:
 
 
 def changer_mot_de_passe(session: Session, user: User, ancien: str, nouveau: str) -> None:
+    """Change le mot de passe et révoque tous les jetons déjà émis."""
     if not securite.verifier(ancien, user.mot_de_passe_hash):
         raise ValidationMetierError("Mot de passe actuel incorrect")
     user.mot_de_passe_hash = securite.hacher(nouveau)
+    user.version_jeton += 1
     session.flush()

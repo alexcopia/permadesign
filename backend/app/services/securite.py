@@ -4,6 +4,7 @@ Isolé derrière ces fonctions pour que la bascule vers OIDC ne touche que la
 vérification du jeton (`decoder_token`) et l'émission (`creer_token`)."""
 
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 import bcrypt
 import jwt
@@ -26,14 +27,30 @@ def verifier(mot_de_passe: str, empreinte: str) -> bool:
         return False
 
 
-def creer_token(user_id: int) -> str:
+# Empreinte d'un mot de passe inexistant : vérifiée quand le compte n'existe pas,
+# pour que le temps de réponse ne révèle pas quels emails ont un compte.
+_EMPREINTE_FACTICE = hacher("compte inexistant")
+
+
+def verifier_sans_compte(mot_de_passe: str) -> None:
+    verifier(mot_de_passe, _EMPREINTE_FACTICE)
+
+
+class Jeton(NamedTuple):
+    user_id: int
+    version: int  # User.version_jeton à l'émission
+
+
+def creer_token(user_id: int, version: int) -> str:
     expiration = datetime.now(timezone.utc) + timedelta(days=TOKEN_TTL_JOURS)
-    return jwt.encode({"sub": str(user_id), "exp": expiration}, SECRET_KEY, algorithm=JWT_ALGO)
+    charge = {"sub": str(user_id), "ver": version, "exp": expiration}
+    return jwt.encode(charge, SECRET_KEY, algorithm=JWT_ALGO)
 
 
-def decoder_token(token: str) -> int | None:
+def decoder_token(token: str) -> Jeton | None:
     try:
         charge = jwt.decode(token, SECRET_KEY, algorithms=[JWT_ALGO])
-        return int(charge["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        # Jetons émis avant l'ajout de la version : version initiale.
+        return Jeton(int(charge["sub"]), int(charge.get("ver", 0)))
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         return None

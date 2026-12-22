@@ -64,7 +64,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Changer Mot De Passe */
+        /**
+         * Changer Mot De Passe
+         * @description Révoque tous les jetons du compte ; celui renvoyé remplace le jeton courant.
+         */
         put: operations["changer_mot_de_passe_auth_me_mot_de_passe_put"];
         post?: never;
         delete?: never;
@@ -3199,11 +3202,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
             };
             /** @description Validation Error */
             422: {

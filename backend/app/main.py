@@ -21,20 +21,22 @@ from .api import (
     signalements,
     terrains,
 )
+from .config import ENVIRONNEMENT
 from .db import SessionLocal, engine
 from .dependencies import get_current_user
 from .migrations import appliquer_migrations
-from .seed import seed_si_vide
+from .seed import seed_initial
 from .ports.altimetrie import AltimetrieErreur
 from .ports.ressources_erp import ErpIndisponible
 from .services.erreurs import IntrouvableError, ValidationMetierError
+from .services.limitation import TropDeTentatives
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     appliquer_migrations(engine)
     with SessionLocal() as session:
-        seed_si_vide(session)
+        seed_initial(session, ENVIRONNEMENT)
     yield
 
 
@@ -62,6 +64,15 @@ async def altimetrie_handler(request: Request, exc: AltimetrieErreur):
 @app.exception_handler(ErpIndisponible)
 async def erp_handler(request: Request, exc: ErpIndisponible):
     return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@app.exception_handler(TropDeTentatives)
+async def trop_de_tentatives_handler(request: Request, exc: TropDeTentatives):
+    return JSONResponse(
+        status_code=429,
+        content={"detail": str(exc)},
+        headers={"Retry-After": str(exc.attente_s)},
+    )
 
 
 @app.exception_handler(ValidationMetierError)

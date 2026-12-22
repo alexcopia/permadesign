@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_editeur_scenario,
     exiger_proprietaire_scenario,
@@ -25,7 +25,7 @@ router = APIRouter(tags=["import"])
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def importer_elements(
-    scenario_id: int, data: ImportRequest, session: Session = Depends(get_session)
+    scenario_id: int, data: ImportRequest, session: Session = SESSION
 ) -> ImportResultat:
     """Importe en masse des éléments depuis des coordonnées (GPS ou grille)."""
     return service.importer(session, scenario_id, data)
@@ -38,7 +38,7 @@ def importer_elements(
 )
 def importer_depuis_permaguild(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     port: PermaguildImportPort = Depends(get_import_permaguild_port),
 ) -> ImportResultat:
     """Synchronise les guildes implantées suivies dans PermaGuild (adaptateur).
@@ -57,7 +57,7 @@ def importer_depuis_permaguild(
 def creer_jeton_integration(
     data: JetonIntegrationCreate,
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     """Jeton permettant à une application externe de synchroniser ce scénario
@@ -69,7 +69,7 @@ def creer_jeton_integration(
 @router.get("/scenarios/{scenario_id}/integrations", response_model=list[JetonIntegrationOut])
 def lister_jetons_integration(
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
 ):
     return integrations.lister_jetons(session, scenario.id)
 
@@ -78,7 +78,7 @@ def lister_jetons_integration(
 def revoquer_jeton_integration(
     jeton_id: int,
     scenario: Scenario = Depends(exiger_proprietaire_scenario),
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
 ):
     integrations.revoquer_jeton(session, scenario.id, jeton_id)
 
@@ -91,7 +91,7 @@ router_integrations = APIRouter(tags=["integrations"])
 def importer_par_integration(
     data: ImportRequest,
     x_jeton_integration: str = Header(..., description="Jeton d'intégration du scénario"),
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
 ) -> ImportResultat:
     """Point d'entrée des applications externes (ex. PermaGuild) : import
     idempotent (`source` + `id_source` obligatoires pour ne pas dupliquer)

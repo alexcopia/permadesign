@@ -38,7 +38,7 @@ def test_hash_et_token():
     empreinte = securite.hacher("secret123")
     assert securite.verifier("secret123", empreinte)
     assert not securite.verifier("mauvais", empreinte)
-    assert securite.decoder_token(securite.creer_token(42)) == 42
+    assert securite.decoder_token(securite.creer_token(42, 3)) == (42, 3)
     assert securite.decoder_token("bidon") is None
 
 
@@ -51,7 +51,7 @@ def test_creer_et_authentifier(session):
     assert utilisateurs.authentifier(session, "x@y.z", "faux") is None
     with pytest.raises(ValidationMetierError):
         utilisateurs.creer(
-            session, RegisterRequest(email="x@y.z", mot_de_passe="autre1", nom="dup")
+            session, RegisterRequest(email="x@y.z", mot_de_passe="autremotdepasse", nom="dup")
         )
 
 

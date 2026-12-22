@@ -417,6 +417,8 @@ export const TEXTURES: Texture[] = [
   },
 ]
 
+const COULEUR_REPLI = '#888888'
+
 const _parSlug = new Map(TEXTURES.map((t) => [t.slug, t]))
 
 export function texture(slug: string | null | undefined): Texture | undefined {
@@ -432,7 +434,10 @@ export function texturesParCategorie(): Map<string, Texture[]> {
 
 // SVG complet (aperçu ou rasterisation) teinté à `couleur`. La tuile est rendue
 // en 3×3 exemplaires décalés (raccord des bords), viewBox 0 0 100 100.
-export function svgTexture(t: Texture, couleur: string, taille = 100): string {
+// Couleur validée ici aussi (le serveur l'exige déjà) : elle est insérée telle
+// quelle dans le SVG, et une ancienne version de scénario peut en porter une autre.
+export function svgTexture(t: Texture, couleurDemandee: string, taille = 100): string {
+  const couleur = /^#[0-9a-f]{6}$/i.test(couleurDemandee) ? couleurDemandee : COULEUR_REPLI
   let motif = ''
   for (const dy of [-100, 0, 100]) {
     for (const dx of [-100, 0, 100]) {

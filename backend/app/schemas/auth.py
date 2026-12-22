@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from ..config import LONGUEUR_MIN_MOT_DE_PASSE
+
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -12,7 +14,7 @@ class UserOut(BaseModel):
 
 class RegisterRequest(BaseModel):
     email: EmailStr
-    mot_de_passe: str = Field(min_length=6)
+    mot_de_passe: str = Field(min_length=LONGUEUR_MIN_MOT_DE_PASSE)
     nom: str = Field(min_length=1)
 
 
@@ -35,4 +37,4 @@ class ProfilUpdate(BaseModel):
 
 class MotDePasseUpdate(BaseModel):
     ancien: str
-    nouveau: str = Field(min_length=6)
+    nouveau: str = Field(min_length=LONGUEUR_MIN_MOT_DE_PASSE)

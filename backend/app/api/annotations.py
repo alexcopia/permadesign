@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import exiger_editeur_scenario, exiger_editeur_via_annotation
 from ..schemas.annotation import (
     AnnotationCreate,
@@ -21,7 +21,7 @@ router = APIRouter(tags=["annotations"])
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def creer_annotation(
-    scenario_id: int, data: AnnotationCreate, session: Session = Depends(get_session)
+    scenario_id: int, data: AnnotationCreate, session: Session = SESSION
 ):
     return service.creer(session, scenario_id, data)
 
@@ -33,7 +33,7 @@ def creer_annotation(
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def restaurer_annotation(
-    scenario_id: int, data: AnnotationRestore, session: Session = Depends(get_session)
+    scenario_id: int, data: AnnotationRestore, session: Session = SESSION
 ):
     return service.restaurer(session, scenario_id, data)
 
@@ -44,7 +44,7 @@ def restaurer_annotation(
     dependencies=[Depends(exiger_editeur_via_annotation)],
 )
 def modifier_annotation(
-    annotation_id: int, data: AnnotationUpdate, session: Session = Depends(get_session)
+    annotation_id: int, data: AnnotationUpdate, session: Session = SESSION
 ):
     return service.modifier(session, annotation_id, data)
 
@@ -54,5 +54,5 @@ def modifier_annotation(
     status_code=204,
     dependencies=[Depends(exiger_editeur_via_annotation)],
 )
-def supprimer_annotation(annotation_id: int, session: Session = Depends(get_session)):
+def supprimer_annotation(annotation_id: int, session: Session = SESSION):
     service.supprimer(session, annotation_id)

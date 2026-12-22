@@ -403,6 +403,16 @@ def seed_catalogue(session: Session) -> None:
     session.flush()
 
 
+def seed_initial(session: Session, environnement: str) -> None:
+    """Données posées au démarrage. Les comptes de démonstration ont un mot de
+    passe public : jamais en production."""
+    if environnement == "production":
+        seed_catalogue(session)
+        session.commit()
+    else:
+        seed_si_vide(session)
+
+
 # --- Données de démonstration ------------------------------------------------
 
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useChangerMotDePasse, useMajProfil, useMe } from '../api/hooks'
+import { LONGUEUR_MIN_MOT_DE_PASSE } from '../api/token'
 import { type SystemeUnites, useUIStore } from '../state/uiStore'
 
 export function ProfilModal({ onClose }: { onClose: () => void }) {
@@ -72,13 +73,15 @@ export function ProfilModal({ onClose }: { onClose: () => void }) {
             type="password"
             value={nouveau}
             onChange={(e) => setNouveau(e.target.value)}
-            minLength={6}
+            minLength={LONGUEUR_MIN_MOT_DE_PASSE}
+            autoComplete="new-password"
           />
+          <span className="hint">{LONGUEUR_MIN_MOT_DE_PASSE} caractères au minimum.</span>
         </label>
         <button
           type="button"
           onClick={() => void changer()}
-          disabled={!ancien || nouveau.length < 6 || changerMdp.isPending}
+          disabled={!ancien || nouveau.length < LONGUEUR_MIN_MOT_DE_PASSE || changerMdp.isPending}
         >
           Modifier le mot de passe
         </button>

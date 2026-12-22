@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     get_altimetrie_port,
     get_climat_port,
@@ -37,11 +37,12 @@ router = APIRouter(prefix="/terrains", tags=["terrains"])
 @router.post("", response_model=TerrainOut, status_code=201)
 async def creer_terrain(
     data: TerrainCreate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     altimetrie: AltimetriePort = Depends(get_altimetrie_port),
 ):
     terrain = service.creer_terrain(session, data, owner_id=user.id)
+    session.commit()  # pas de verrou d'écriture pendant l'appel réseau
     # Relief réel importé d'office, sans bloquer la création si le fournisseur
     # est indisponible (réimport possible ensuite : POST /terrains/{id}/mnt).
     try:
@@ -53,7 +54,7 @@ async def creer_terrain(
 
 @router.get("", response_model=list[TerrainOut])
 def lister_terrains(
-    session: Session = Depends(get_session), user: User = Depends(get_current_user)
+    session: Session = SESSION, user: User = Depends(get_current_user)
 ):
     return [
         t for t in service.lister_terrains(session) if permissions.terrain_visible(session, t, user)
@@ -64,7 +65,7 @@ def lister_terrains(
 def code_propose(
     nom: str = Query(min_length=1),
     terrain_id: int | None = Query(default=None, description="Terrain renommé (son code reste disponible)"),
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
 ):
     """Trigramme / quadrigramme libre proposé pour un nom de terrain (TST, TST2…)."""
     return CodeProposeOut(code=service.proposer_code_terrain(session, nom, sauf_terrain_id=terrain_id))
@@ -73,7 +74,7 @@ def code_propose(
 @router.get("/{terrain_id}", response_model=TerrainOut)
 def obtenir_terrain(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     terrain = service.obtenir_terrain(session, terrain_id)
@@ -86,7 +87,7 @@ def obtenir_terrain(
 def modifier_terrain(
     terrain_id: int,
     data: TerrainUpdate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     terrain = service.obtenir_terrain(session, terrain_id)
@@ -99,7 +100,7 @@ def modifier_terrain(
 async def modifier_limites(
     terrain_id: int,
     data: LimitesUpdate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     altimetrie: AltimetriePort = Depends(get_altimetrie_port),
 ):
@@ -108,6 +109,7 @@ async def modifier_limites(
     if not permissions.peut_editer_terrain(session, terrain, user):
         raise HTTPException(status_code=403, detail="Seul le propriétaire peut modifier les limites du terrain")
     service.modifier_limites(session, terrain, data)
+    session.commit()  # pas de verrou d'écriture pendant l'appel réseau
     # Relief réimporté sur la nouvelle emprise ; à défaut, l'ancien (décalé) reste.
     try:
         await service_mnt.importer_mnt(session, terrain, altimetrie)
@@ -142,7 +144,7 @@ def _mnt_ou_404(terrain: Terrain):
 @router.post("/{terrain_id}/mnt", response_model=MntOut)
 async def importer_mnt(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     altimetrie: AltimetriePort = Depends(get_altimetrie_port),
 ):
@@ -154,7 +156,7 @@ async def importer_mnt(
 @router.get("/{terrain_id}/mnt", response_model=MntOut)
 def obtenir_mnt(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     return _mnt_ou_404(_terrain_visible(session, terrain_id, user))
@@ -167,7 +169,7 @@ def obtenir_mnt(
 )
 def altitudes_mnt(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     """Altitudes brutes : float32 little-endian, nb_lignes × nb_colonnes (ligne 0
@@ -179,7 +181,7 @@ def altitudes_mnt(
 @router.delete("/{terrain_id}/mnt", status_code=204)
 def supprimer_mnt(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     terrain = _terrain_editable(session, terrain_id, user)
@@ -193,7 +195,7 @@ def supprimer_mnt(
 @router.get("/{terrain_id}/climat", response_model=ClimatOut)
 async def climat_terrain(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     climat: ClimatPort = Depends(get_climat_port),
 ):
@@ -207,7 +209,7 @@ async def climat_terrain(
 def saisir_climat(
     terrain_id: int,
     data: ClimatSaisie,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     terrain = _terrain_editable(session, terrain_id, user)
@@ -217,7 +219,7 @@ def saisir_climat(
 @router.post("/{terrain_id}/climat/reestimer", response_model=ClimatOut)
 async def reestimer_climat(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     climat: ClimatPort = Depends(get_climat_port),
 ):
@@ -228,7 +230,7 @@ async def reestimer_climat(
 @router.get("/{terrain_id}/pedologie", response_model=PedologieOut)
 async def pedologie_terrain(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     pedologie: PedologiePort = Depends(get_pedologie_port),
 ):
@@ -242,7 +244,7 @@ async def pedologie_terrain(
 def saisir_pedologie(
     terrain_id: int,
     data: PedologieSaisie,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     terrain = _terrain_editable(session, terrain_id, user)
@@ -252,7 +254,7 @@ def saisir_pedologie(
 @router.post("/{terrain_id}/pedologie/reestimer", response_model=PedologieOut)
 async def reestimer_pedologie(
     terrain_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
     pedologie: PedologiePort = Depends(get_pedologie_port),
 ):

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_auteur_ou_designer_via_commentaire,
     exiger_designer_via_commentaire,
@@ -29,7 +29,7 @@ router = APIRouter(tags=["commentaires"])
 )
 def lister_commentaires(
     scenario_id: int,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     return service.lister(session, scenario_id, user.id)
@@ -43,7 +43,7 @@ def lister_commentaires(
 def marquer_commentaires_lus(
     scenario_id: int,
     data: LectureCommentaires,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     service.marquer_lus(session, scenario_id, data.ids, user.id)
@@ -58,7 +58,7 @@ def marquer_commentaires_lus(
 def creer_commentaire(
     scenario_id: int,
     data: CommentaireCreate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     return service.creer(session, scenario_id, data, auteur_id=user.id)
@@ -72,7 +72,7 @@ def creer_commentaire(
 def modifier_commentaire(
     commentaire_id: int,
     data: CommentaireUpdate,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     user: User = Depends(get_current_user),
 ):
     commentaire = service.marquer_traite(session, commentaire_id, data.traite)
@@ -84,5 +84,5 @@ def modifier_commentaire(
     status_code=204,
     dependencies=[Depends(exiger_auteur_ou_designer_via_commentaire)],
 )
-def supprimer_commentaire(commentaire_id: int, session: Session = Depends(get_session)):
+def supprimer_commentaire(commentaire_id: int, session: Session = SESSION):
     service.supprimer(session, commentaire_id)

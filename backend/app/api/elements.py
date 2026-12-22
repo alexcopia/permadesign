@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_editeur_scenario,
     exiger_editeur_via_element,
+    exiger_lecture_via_element,
     get_climat_port,
     get_pedologie_port,
     get_rendement_port,
@@ -37,7 +38,7 @@ router = APIRouter(tags=["elements"])
     status_code=201,
     dependencies=[Depends(exiger_editeur_scenario)],
 )
-def creer_element(scenario_id: int, data: ElementCreate, session: Session = Depends(get_session)):
+def creer_element(scenario_id: int, data: ElementCreate, session: Session = SESSION):
     return service.serialiser(service.creer_element(session, scenario_id, data))
 
 
@@ -48,7 +49,7 @@ def creer_element(scenario_id: int, data: ElementCreate, session: Session = Depe
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def regrouper_elements(
-    scenario_id: int, data: RegrouperRequest, session: Session = Depends(get_session)
+    scenario_id: int, data: RegrouperRequest, session: Session = SESSION
 ):
     return service.serialiser(service.regrouper(session, scenario_id, data))
 
@@ -60,7 +61,7 @@ def regrouper_elements(
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def restaurer_element(
-    scenario_id: int, data: ElementRestore, session: Session = Depends(get_session)
+    scenario_id: int, data: ElementRestore, session: Session = SESSION
 ):
     return service.serialiser(service.restaurer_element(session, scenario_id, data))
 
@@ -70,7 +71,7 @@ def restaurer_element(
     response_model=ElementOut,
     dependencies=[Depends(exiger_editeur_via_element)],
 )
-def modifier_element(element_id: int, data: ElementUpdate, session: Session = Depends(get_session)):
+def modifier_element(element_id: int, data: ElementUpdate, session: Session = SESSION):
     return service.serialiser(service.modifier_element(session, element_id, data))
 
 
@@ -79,7 +80,7 @@ def modifier_element(element_id: int, data: ElementUpdate, session: Session = De
     status_code=204,
     dependencies=[Depends(exiger_editeur_via_element)],
 )
-def supprimer_element(element_id: int, session: Session = Depends(get_session)):
+def supprimer_element(element_id: int, session: Session = SESSION):
     service.supprimer_element(session, element_id)
 
 
@@ -90,13 +91,17 @@ def supprimer_element(element_id: int, session: Session = Depends(get_session)):
     dependencies=[Depends(exiger_editeur_via_element)],
 )
 def ajouter_capture(
-    element_id: int, data: CaptureTerrainCreate, session: Session = Depends(get_session)
+    element_id: int, data: CaptureTerrainCreate, session: Session = SESSION
 ):
     return service.ajouter_capture_terrain(session, element_id, data)
 
 
-@router.get("/elements/{element_id}/captures-terrain", response_model=list[GeometrieSnapshotOut])
-def lister_captures(element_id: int, session: Session = Depends(get_session)):
+@router.get(
+    "/elements/{element_id}/captures-terrain",
+    response_model=list[GeometrieSnapshotOut],
+    dependencies=[Depends(exiger_lecture_via_element)],
+)
+def lister_captures(element_id: int, session: Session = SESSION):
     element = service.obtenir_element(session, element_id)
     return sorted(
         (s for s in element.geometrie_snapshots if s.stade == "verifie_terrain"),
@@ -105,8 +110,12 @@ def lister_captures(element_id: int, session: Session = Depends(get_session)):
     )
 
 
-@router.get("/elements/{element_id}/ecart", response_model=EcartOut)
-def obtenir_ecart(element_id: int, session: Session = Depends(get_session)):
+@router.get(
+    "/elements/{element_id}/ecart",
+    response_model=EcartOut,
+    dependencies=[Depends(exiger_lecture_via_element)],
+)
+def obtenir_ecart(element_id: int, session: Session = SESSION):
     return service.calculer_ecart_element(session, element_id)
 
 
@@ -119,7 +128,7 @@ def obtenir_ecart(element_id: int, session: Session = Depends(get_session)):
 async def estimer_rendement(
     element_id: int,
     data: RendementEstimation,
-    session: Session = Depends(get_session),
+    session: Session = SESSION,
     port: RendementPort = Depends(get_rendement_port),
     climat: ClimatPort = Depends(get_climat_port),
     pedologie: PedologiePort = Depends(get_pedologie_port),
@@ -136,11 +145,15 @@ async def estimer_rendement(
     dependencies=[Depends(exiger_editeur_via_element)],
 )
 def rendement_manuel(
-    element_id: int, data: RendementManuel, session: Session = Depends(get_session)
+    element_id: int, data: RendementManuel, session: Session = SESSION
 ):
     return rendement_service.enregistrer_manuel(session, element_id, data)
 
 
-@router.get("/elements/{element_id}/rendement", response_model=list[RendementSnapshotOut])
-def historique_rendement(element_id: int, session: Session = Depends(get_session)):
+@router.get(
+    "/elements/{element_id}/rendement",
+    response_model=list[RendementSnapshotOut],
+    dependencies=[Depends(exiger_lecture_via_element)],
+)
+def historique_rendement(element_id: int, session: Session = SESSION):
     return rendement_service.historique(session, element_id)

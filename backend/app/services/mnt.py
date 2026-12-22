@@ -41,8 +41,24 @@ def choisir_pas(largeur_m: float, hauteur_m: float) -> float:
     return max(PAS_MIN_M, math.sqrt(largeur_m * hauteur_m / POINTS_MAX))
 
 
+def _repere(terrain: Terrain) -> tuple:
+    """Entrées de l'import : ce qui détermine l'emprise demandée."""
+    return (
+        terrain.ancrage_lat,
+        terrain.ancrage_lon,
+        terrain.contour,
+        terrain.taille_cellule_m,
+        terrain.rotation_deg,
+    )
+
+
 async def importer_mnt(session: Session, terrain: Terrain, port: AltimetriePort) -> MntTerrain:
-    """Importe (ou réimporte) le MNT du terrain depuis le fournisseur."""
+    """Importe (ou réimporte) le MNT du terrain depuis le fournisseur.
+
+    L'appel réseau peut durer : l'appelant valide (commit) ses écritures AVANT,
+    sinon SQLite garde le verrou d'écriture et bloque toutes les autres. Le
+    terrain peut donc changer entre-temps : il est relu avant d'enregistrer."""
+    repere = _repere(terrain)
     est_min, est_max, nord_min, nord_max = emprise_locale(terrain)
     pas = choisir_pas(est_max - est_min, nord_max - nord_min)
     nb_col = int(math.floor((est_max - est_min) / pas)) + 1
@@ -61,6 +77,10 @@ async def importer_mnt(session: Session, terrain: Terrain, port: AltimetriePort)
     largeur_px = nb_col + 2
     hauteur_px = nb_lig + 2
     grille = await port.grille(bbox, largeur_px, hauteur_px)
+    session.refresh(terrain)
+    if _repere(terrain) != repere:
+        # Limites modifiées pendant l'appel : ce relief ne correspond plus.
+        raise AltimetrieErreur("Le terrain a été modifié pendant l'import du relief")
     source = grille.valeurs.astype(np.float64)
     if np.isnan(source).all():
         raise AltimetrieErreur("Aucune donnée d'altitude disponible sur l'emprise du terrain")

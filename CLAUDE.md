@@ -35,6 +35,8 @@ modification backend, il faut le redémarrer pour la prendre en compte.
 
 ### Comptes de démo (login obligatoire)
 
+Créés au démarrage **sauf en production** (`seed_initial`).
+
 - `demo@permacopia.fr` / `demo1234` — **propriétaire** du terrain+scénario démo.
 - `collab@permacopia.fr` / `collab1234` — **éditeur** partagé sur ce scénario.
 
@@ -43,12 +45,12 @@ modification backend, il faut le redémarrer pour la prendre en compte.
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 53 tests
+npx vitest run        # 134 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 94 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 295 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -143,9 +145,19 @@ cd frontend && npm run generate:types                       # → src/types/api.
   fonctionnelles) sont des repères, pas des éléments : comptées dans
   `nb_zones`, hors de `aire_elements_m2` (payload : `est_zone`). La synthèse distingue
   `aire_terrain_m2` (contour), `aire_elements_m2` et `surfaces_zones`.
-- **`get_session` committe en succès** (`db.py`) : les **services ne font que
-  `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
+- **`get_session` committe en succès** (`db.py`), **avant l'envoi de la
+  réponse** : dans les routes et gardes, toujours `session: Session = SESSION`
+  (portée « function »), jamais `Depends(get_session)`. Les **services ne font
+  que `flush`**, jamais `commit`. Le seed réutilise les services → ne pas mettre la
   logique d'autorisation dans les services.
+- **Pas d'appel réseau avec des écritures en attente** : SQLite garde le verrou
+  d'écriture et bloque toutes les autres requêtes. La route fait
+  `session.commit()` avant l'appel, et le service relit ses entrées au retour
+  (cf. `creer_terrain`, `importer_mnt`). À appliquer aux ports encore mockés
+  (climat, pédologie, rendement, livraison ERP) quand ils deviendront réels.
+- **Texte d'utilisateur → HTML** : uniquement par `utils/markdown.ts`
+  (`rendreMarkdown`, assaini par DOMPurify). Les couleurs d'éléments sont
+  limitées à `#rrggbb` (schéma `Couleur`).
 
 ## Architecture — repères
 
@@ -157,7 +169,15 @@ cd frontend && npm run generate:types                       # → src/types/api.
   Token en `localStorage` (`permadesign.token`) + header `Authorization`.
 - **Rôle effectif** (`services/permissions.py`) : owner > editor/viewer (partage)
   > viewer si public > sinon 403.
+- **Révocation** : `User.version_jeton`, inscrite dans le jeton, est incrémentée
+  au changement de mot de passe (la route renvoie un nouveau jeton).
+- **Connexion limitée** (`services/limitation.py`, 429) par adresse + email puis
+  par adresse, en mémoire du processus. Derrière un proxy, lancer uvicorn avec
+  `--proxy-headers --forwarded-allow-ips=<proxy>`, sinon tous les clients
+  partagent l'adresse du proxy.
 - **Gardes** au niveau des dépendances API (`dependencies.py`), pas des services.
+  `tests/test_securite_api.py` appelle **chaque route** à identifiant avec un
+  compte sans droit et exige un 403 : une nouvelle route sans garde échoue.
 - **Verrou d'édition** (`services/verrou.py`) : un seul éditeur actif
   (`Scenario.editeur_actif_id`, TTL 30 s, heartbeat 10 s, poll 6 s). Le
   propriétaire peut **préempter** ; le designer évincé repasse en lecture.

@@ -13,3 +13,13 @@ export function setToken(token: string | null): void {
   if (token) localStorage.setItem(CLE, token)
   else localStorage.removeItem(CLE)
 }
+
+// Vrai si un autre onglet a enregistré un jeton plus récent que celui de cet
+// onglet (le changement de mot de passe révoque les précédents).
+export function jetonRemplace(): boolean {
+  const enregistre = localStorage.getItem(CLE)
+  return enregistre !== null && enregistre !== jetonMemoire
+}
+
+// Règle du serveur (config.LONGUEUR_MIN_MOT_DE_PASSE) pour un nouveau mot de passe.
+export const LONGUEUR_MIN_MOT_DE_PASSE = 10

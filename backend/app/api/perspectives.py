@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import (
     exiger_editeur_scenario,
     exiger_editeur_via_perspective,
@@ -25,7 +25,7 @@ router = APIRouter(tags=["perspectives"])
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def creer_perspective(
-    scenario_id: int, data: PerspectiveCreate, session: Session = Depends(get_session)
+    scenario_id: int, data: PerspectiveCreate, session: Session = SESSION
 ):
     return service.serialiser(session, service.creer(session, scenario_id, data))
 
@@ -37,7 +37,7 @@ def creer_perspective(
     dependencies=[Depends(exiger_editeur_scenario)],
 )
 def restaurer_perspective(
-    scenario_id: int, data: PerspectiveRestore, session: Session = Depends(get_session)
+    scenario_id: int, data: PerspectiveRestore, session: Session = SESSION
 ):
     return service.serialiser(session, service.restaurer(session, scenario_id, data))
 
@@ -47,7 +47,7 @@ def restaurer_perspective(
     response_model=list[PerspectiveOut],
     dependencies=[Depends(exiger_lecture_scenario)],
 )
-def lister_perspectives(scenario_id: int, session: Session = Depends(get_session)):
+def lister_perspectives(scenario_id: int, session: Session = SESSION):
     return [service.serialiser(session, p) for p in service.lister(session, scenario_id)]
 
 
@@ -57,7 +57,7 @@ def lister_perspectives(scenario_id: int, session: Session = Depends(get_session
     dependencies=[Depends(exiger_editeur_via_perspective)],
 )
 def renommer_perspective(
-    perspective_id: int, data: PerspectiveUpdate, session: Session = Depends(get_session)
+    perspective_id: int, data: PerspectiveUpdate, session: Session = SESSION
 ):
     return service.serialiser(session, service.renommer(session, perspective_id, data.nom))
 
@@ -67,7 +67,7 @@ def renommer_perspective(
     status_code=204,
     dependencies=[Depends(exiger_editeur_via_perspective)],
 )
-def supprimer_perspective(perspective_id: int, session: Session = Depends(get_session)):
+def supprimer_perspective(perspective_id: int, session: Session = SESSION):
     service.supprimer(session, perspective_id)
 
 
@@ -77,7 +77,7 @@ def supprimer_perspective(perspective_id: int, session: Session = Depends(get_se
     dependencies=[Depends(exiger_editeur_via_perspective)],
 )
 def ajouter_element(
-    perspective_id: int, element_id: int, session: Session = Depends(get_session)
+    perspective_id: int, element_id: int, session: Session = SESSION
 ):
     return service.serialiser(session, service.ajouter_element(session, perspective_id, element_id))
 
@@ -88,6 +88,6 @@ def ajouter_element(
     dependencies=[Depends(exiger_editeur_via_perspective)],
 )
 def retirer_element(
-    perspective_id: int, element_id: int, session: Session = Depends(get_session)
+    perspective_id: int, element_id: int, session: Session = SESSION
 ):
     return service.serialiser(session, service.retirer_element(session, perspective_id, element_id))

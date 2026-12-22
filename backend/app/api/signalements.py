@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import exiger_editeur_via_signalement, exiger_lecture_scenario
 from ..schemas.signalement import ResolutionRequest, SignalementOut
 from ..services import signalements as service
@@ -14,7 +14,7 @@ router = APIRouter(tags=["signalements"])
     response_model=list[SignalementOut],
     dependencies=[Depends(exiger_lecture_scenario)],
 )
-def lister_signalements(scenario_id: int, session: Session = Depends(get_session)):
+def lister_signalements(scenario_id: int, session: Session = SESSION):
     return service.lister(session, scenario_id)
 
 
@@ -24,6 +24,6 @@ def lister_signalements(scenario_id: int, session: Session = Depends(get_session
     dependencies=[Depends(exiger_editeur_via_signalement)],
 )
 def resoudre_signalement(
-    signalement_id: int, data: ResolutionRequest, session: Session = Depends(get_session)
+    signalement_id: int, data: ResolutionRequest, session: Session = SESSION
 ):
     return service.resoudre(session, signalement_id, data.action)

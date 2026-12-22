@@ -39,6 +39,9 @@ class User(Base):
     nom: Mapped[str] = mapped_column(String)
     # Préférences utilisateur (ex. {unites, langue}).
     parametres: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Inscrite dans chaque jeton émis ; incrémentée au changement de mot de passe,
+    # ce qui révoque les jetons antérieurs.
+    version_jeton: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
 

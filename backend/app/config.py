@@ -32,6 +32,14 @@ def charger_secret(env: Mapping[str, str] = os.environ) -> str:
 SECRET_KEY = charger_secret()
 JWT_ALGO = "HS256"
 TOKEN_TTL_JOURS = 7
+# Exigée à l'inscription et au changement (les comptes existants restent valables).
+LONGUEUR_MIN_MOT_DE_PASSE = 10
+
+# Tentatives de connexion permises par fenêtre glissante : par couple (adresse,
+# email), puis par adresse seule (essai d'un même mot de passe sur N comptes).
+CONNEXION_FENETRE_S = 15 * 60
+CONNEXION_MAX_PAR_COMPTE = 10
+CONNEXION_MAX_PAR_ADRESSE = 50
 
 # Durée de vie d'un battement de verrou d'édition : au-delà, le verrou est
 # considéré périmé (onglet fermé sans libération) et peut être repris.

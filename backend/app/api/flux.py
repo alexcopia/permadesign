@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..db import get_session
+from ..db import SESSION
 from ..dependencies import exiger_editeur_scenario, exiger_editeur_via_flux
 from ..schemas.flux import FluxCreate, FluxOut, FluxRestore, FluxUpdate
 from ..services import flux as service
@@ -21,7 +21,7 @@ def _serialiser(session: Session, flux) -> dict:
     status_code=201,
     dependencies=[Depends(exiger_editeur_scenario)],
 )
-def creer_flux(scenario_id: int, data: FluxCreate, session: Session = Depends(get_session)):
+def creer_flux(scenario_id: int, data: FluxCreate, session: Session = SESSION):
     return _serialiser(session, service.creer_flux(session, scenario_id, data))
 
 
@@ -31,19 +31,19 @@ def creer_flux(scenario_id: int, data: FluxCreate, session: Session = Depends(ge
     status_code=201,
     dependencies=[Depends(exiger_editeur_scenario)],
 )
-def restaurer_flux(scenario_id: int, data: FluxRestore, session: Session = Depends(get_session)):
+def restaurer_flux(scenario_id: int, data: FluxRestore, session: Session = SESSION):
     return _serialiser(session, service.restaurer_flux(session, scenario_id, data))
 
 
 @router.put(
     "/flux/{flux_id}", response_model=FluxOut, dependencies=[Depends(exiger_editeur_via_flux)]
 )
-def modifier_flux(flux_id: int, data: FluxUpdate, session: Session = Depends(get_session)):
+def modifier_flux(flux_id: int, data: FluxUpdate, session: Session = SESSION):
     return _serialiser(session, service.modifier_flux(session, flux_id, data))
 
 
 @router.delete(
     "/flux/{flux_id}", status_code=204, dependencies=[Depends(exiger_editeur_via_flux)]
 )
-def supprimer_flux(flux_id: int, session: Session = Depends(get_session)):
+def supprimer_flux(flux_id: int, session: Session = SESSION):
     service.supprimer_flux(session, flux_id)
