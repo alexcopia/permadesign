@@ -20,10 +20,13 @@ from .modele_terrain import LARGEUR_TROP_PLEIN_M, LINEAIRES, MARE, forme_locale,
 from .trace_baissieres import ESPACEMENT_SANS_RELIEF_M, ReliefLisse, ZoneTropGrande
 
 DUREE_DEFAUT_MIN = 120.0
-OCCUPATION_DEFAUT = "Pâturé"
+# Hors des zones permacoles, ou dans une zone qui n'en dit rien.
+COUVERTURE_DEFAUT = "Prairie"
+ZONE_PERMACOLE = "zone_permacole"
 # Sans relief, pente prise faute de mieux.
 PENTE_INCONNUE_PCT = 5.0
-# Part du ruissellement décennal quand le sol est sec : convention de l'outil.
+# Part du ruissellement décennal quand le sol est sec : convention de l'outil. Une
+# surface imperméable, elle, ruisselle autant.
 RUISSELLEMENT_SEC = 0.5
 # Pluie d'une saison rapportée à la moyenne de l'année : bornée, pour rester entre
 # la pluie courante et la décennale.
@@ -58,6 +61,7 @@ class Donnees:
 
     baissieres: list[Baissiere]
     autres_ouvrages: list
+    couvertures: list[tuple[str, shapely.Geometry]]  # des zones permacoles, les plus petites en dernier
     emprise: shapely.Polygon | None  # du relief ; None : non importé
     altitude: Callable | None
     pas: float
@@ -69,7 +73,7 @@ class Donnees:
 def rassembler(scenario: Scenario, climat, precipitations, pedologie) -> Donnees:
     terrain = scenario.terrain
     par_id = {e.id: e for e in scenario.elements}
-    baissieres, autres = [], []
+    baissieres, autres, couvertures = [], [], []
     for element in scenario.elements:
         if element.type_catalogue == BAISSIERE:
             axe = forme_locale(element.geometrie, terrain)
@@ -79,6 +83,10 @@ def rassembler(scenario: Scenario, climat, precipitations, pedologie) -> Donnees
             forme = forme_locale(element.geometrie, terrain)
             largeur = (element.attributs or {}).get("largeur_m") or LINEAIRES.get(element.type_catalogue, (0, 0))[0]
             autres.append(forme.buffer(largeur / 2) if largeur else forme)
+        elif element.type_catalogue == ZONE_PERMACOLE and (element.attributs or {}).get("couverture_sol"):
+            couvertures.append((element.attributs["couverture_sol"], forme_locale(element.geometrie, terrain)))
+    # Une zone dans une autre est plus précise qu'elle.
+    couvertures.sort(key=lambda c: -c[1].area)
     mnt = terrain.mnt
     emprise = altitude = None
     if mnt is not None:
@@ -95,6 +103,7 @@ def rassembler(scenario: Scenario, climat, precipitations, pedologie) -> Donnees
     return Donnees(
         baissieres=baissieres,
         autres_ouvrages=autres,
+        couvertures=couvertures,
         emprise=emprise,
         altitude=altitude,
         pas=mnt.pas_m if mnt is not None else 1.0,
@@ -168,7 +177,26 @@ def _destinations(baissieres: list[Baissiere], relief: ReliefLisse | None) -> di
     return vers
 
 
-def _hypotheses(b: Baissiere, donnees: Donnees, bassin: Bassin) -> tuple[dict, str | None]:
+def _couvertures(
+    b: Baissiere, donnees: Donnees, releve: bassins.BassinReleve | None
+) -> list[tuple[str, float, bool]]:
+    """Couvertures du bassin, la plus étendue d'abord : nom, part, supposée ou non."""
+    if saisie := b.saisies.get("occupation"):
+        return [(saisie, 1.0, False)]
+    if releve is not None:
+        parts = releve.couvertures
+    else:
+        # Bassin inconnu : ce que la baissière traverse.
+        parts, reste = {}, b.axe
+        for nom, forme in reversed(donnees.couvertures):
+            parts[nom] = parts.get(nom, 0.0) + reste.intersection(forme).length / b.axe.length
+            reste = reste.difference(forme)
+        parts[None] = reste.length / b.axe.length
+    trouvees = sorted(((nom, part) for nom, part in parts.items() if part > 1e-6), key=lambda c: -c[1])
+    return [(nom or COUVERTURE_DEFAUT, part, nom is None) for nom, part in trouvees or [(None, 1.0)]]
+
+
+def _hypotheses(b: Baissiere, donnees: Donnees, bassin: Bassin, couverture: str) -> tuple[dict, str | None]:
     """Valeurs saisies, complétées par des estimations ; et pourquoi cette formule."""
     h = {c: v for c, v in b.saisies.items() if c != "surface_alimentation_m2"}
     # Un seul des deux coefficients de Montana ne veut rien dire.
@@ -178,7 +206,7 @@ def _hypotheses(b: Baissiere, donnees: Donnees, bassin: Bassin) -> tuple[dict, s
             for c in paire:
                 h.pop(c, None)
     saisies = set(h)
-    h.setdefault("occupation", OCCUPATION_DEFAUT)
+    h.setdefault("occupation", couverture)
     h.setdefault("type_sol", hydrologie.sol_de_texture(donnees.texture))
     h.setdefault("infiltration_mm_h", hydrologie.INFILTRATION_MM_H[h["type_sol"]])
     h.setdefault("duree_pluie_min", DUREE_DEFAUT_MIN)
@@ -219,15 +247,31 @@ def _apports(b: Baissiere, donnees: Donnees, releve: bassins.BassinReleve | None
     # Il pleut aussi dans la baissière.
     totale = surface_m2 + b.aire
     bassin = Bassin(totale, chemin + b.largeur, pente_chemin)
-    h, raison = _hypotheses(b, donnees, bassin)
+    parts = _couvertures(b, donnees, releve)
+    h, raison = _hypotheses(b, donnees, bassin, parts[0][0])
+    couvertures = [
+        {
+            "couverture": nom,
+            "part": part,
+            "coefficient": hydrologie.coefficient_decennal(nom, h["type_sol"], pente_pct),
+            "supposee": supposee,
+        }
+        for nom, part, supposee in parts
+    ]
 
     def pondere(c: float) -> float:
         return (c * surface_m2 + b.aire) / totale
 
-    c10 = hydrologie.coefficient_decennal(h["occupation"], h["type_sol"], pente_pct)
+    # Moyennes pondérées par la surface (Sétra, annexe 4.1.2 ; TR-55).
+    c10 = sum(c["part"] * c["coefficient"] for c in couvertures)
+    c_sec = sum(
+        c["part"] * c["coefficient"] * (1 if c["couverture"] == "Imperméable" else RUISSELLEMENT_SEC)
+        for c in couvertures
+    )
+    cn = sum(c["part"] * hydrologie.curve_number(c["couverture"], h["type_sol"]) for c in couvertures)
     a10, b10, a100, b100 = (h[f"montana_{c}"] for c in ("a10", "b10", "a100", "b100"))
     formules = [
-        {"nom": f, "minutes": hydrologie.temps_de_concentration(f, bassin, h["occupation"], h["type_sol"])}
+        {"nom": f, "minutes": hydrologie.temps_de_concentration(f, bassin, cn)}
         for f in hydrologie.FORMULES
     ]
     calcule = next(f["minutes"] for f in formules if f["nom"] == h["formule_tc"])
@@ -245,7 +289,7 @@ def _apports(b: Baissiere, donnees: Donnees, releve: bassins.BassinReleve | None
 
     seche, humide = saisons
     pluies = [
-        ("seche", saison(seche), c10 * RUISSELLEMENT_SEC),
+        ("seche", saison(seche), c_sec),
         ("humide", saison(humide), c10),
         ("decennale", i10, c10),
         ("centennale", hydrologie.intensite_mm_h(a100, b100, tc100), c100),
@@ -276,6 +320,7 @@ def _apports(b: Baissiere, donnees: Donnees, releve: bassins.BassinReleve | None
             "raison_formule": raison,
             "formules": formules,
             "hypotheses": h,
+            "couvertures": couvertures,
             "debits": debits,
         },
         volumes=volumes,
@@ -290,7 +335,9 @@ def calculer(donnees: Donnees) -> dict:
     if liste and donnees.altitude is not None:
         autour = shapely.box(*shapely.total_bounds([b.axe for b in liste]))
         relief = bassins.relief_lisse(donnees.emprise, donnees.altitude, donnees.pas, autour)
-        releves = bassins.bassins(relief, {b.id: (b.axe, b.largeur) for b in liste}, donnees.autres_ouvrages)
+        releves = bassins.bassins(
+            relief, {b.id: (b.axe, b.largeur) for b in liste}, donnees.autres_ouvrages, donnees.couvertures
+        )
         # Le fond et le trop-plein se jugent sur le sol du tracé, au mètre près.
         try:
             sol = ReliefLisse(autour, donnees.altitude, marge=bassins.DESCENTE_MAX_M)

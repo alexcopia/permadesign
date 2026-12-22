@@ -55,6 +55,26 @@ const ORIGINES_SURFACE: Record<HydrauliqueBaissiere['origine_surface'], string> 
 export const texteSurface = (b: HydrauliqueBaissiere, unites: SystemeUnites) =>
   `${formatterSurfaceM2(Math.round(b.surface_alimentation_m2), unites)} (${ORIGINES_SURFACE[b.origine_surface]})`
 
+// Couverture du sol du bassin, d'après les zones permacoles ou la saisie.
+export function texteCouvertures(b: HydrauliqueBaissiere): string {
+  return b.couvertures
+    .map(({ couverture, part, supposee }) => {
+      // Une part infime reste dite, sans paraître nulle.
+      const pct = part < 0.01 ? '< 1' : nombre(100 * part, 0)
+      return `${couverture}${b.couvertures.length > 1 ? ` ${pct} %` : ''}${supposee ? ' (supposé)' : ''}`
+    })
+    .join(', ')
+}
+
+// Infobulle : le ruissellement que chaque couverture apporte.
+export function aideCouvertures(b: HydrauliqueBaissiere): string {
+  const taux = b.couvertures.map((c) => `${c.couverture.toLowerCase()} ${nombre(100 * c.coefficient, 0)} %`)
+  const suppose = b.couvertures.some((c) => c.supposee)
+    ? ' Supposé : hors des zones permacoles dont la couverture du sol est renseignée.'
+    : ''
+  return `Ruissellement d’une pluie décennale, selon le sol et la pente : ${taux.join(', ')}.${suppose}`
+}
+
 // Bilan d'une zone : la somme de ses baissières, sans compter deux fois l'eau
 // qu'elles se transmettent.
 export function bilanZone(baissieres: HydrauliqueBaissiere[]) {
@@ -76,6 +96,8 @@ export function bilanZone(baissieres: HydrauliqueBaissiere[]) {
 export function valeurRetenue(b: HydrauliqueBaissiere | undefined, cle: string): string | undefined {
   const valeur = (b?.hypotheses as Record<string, unknown> | undefined)?.[cle]
   if (!b || valeur == null) return undefined
+  const estimee = b.hypotheses.estimees.includes(cle)
+  if (cle === 'occupation' && estimee) return `Estimé : ${texteCouvertures(b)}`
   const texte = typeof valeur === 'number' ? nombre(valeur, 3) : String(valeur)
-  return b.hypotheses.estimees.includes(cle) ? `Estimé : ${texte}` : `De la zone : ${texte}`
+  return estimee ? `Estimé : ${texte}` : `De la zone : ${texte}`
 }

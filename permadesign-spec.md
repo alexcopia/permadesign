@@ -128,7 +128,7 @@ Deux types distincts au sein de la catégorie Zone :
   | Semi-perméable | Chemin en graviers, terre battue, pavés drainants, dalle gazon |
   | Imperméable | Toiture, béton, enrobé, roche affleurante |
 
-  Indicative : le dimensionnement hydraulique (6.7) garde sa propre hypothèse d'occupation du sol.
+  Elle fixe la part de la pluie qui ruisselle vers les baissières (6.7), selon la surface qu'elle occupe dans leur bassin. Dans des zones qui se recouvrent, la plus petite l'emporte.
 - **Zone fonctionnelle libre** : délimitation d'usage sans numérotation (ex. zone humide, zone d'ombre), peut se superposer librement avec les zones permacoles ou entre elles.
 
 **Les zones ne sont pas des éléments du design** : ce sont des repères pour lire le terrain (charge de travail, placement des éléments). Leur surface est un indicateur propre, transmis à l'évaluation (`est_zone`), mais elle ne s'additionne jamais à la surface des éléments qu'elles recouvrent (surface totale, ratios).
@@ -245,17 +245,31 @@ Une estimation manuelle est explicitement marquée comme telle dans `methode`, j
 | --- | --- |
 | Surface d'alimentation | Écoulement au plus pentu sur le relief : ce qui arrive à la baissière avant toute autre baissière ou ouvrage ; signalée si elle dépasse le relief étudié (sur un terrain de plus de 9 km², les environs des baissières, 500 m au moins, pour garder des mailles de 3 m). Sans relief : longueur × espacement. |
 | Type de sol | D'après la pédologie du terrain : sableux, crayeux, limono-argileux, argileux compact |
-| Coefficient de ruissellement décennal | Tableau du guide « Assainissement routier » (Sétra, 2006) : occupation (boisé, pâturé, cultivé) × pente × sol. Crayeux, absent du tableau : moyenne du sable et du limon. |
+| Couverture du sol du bassin | Celle des zones permacoles (5.3), chacune pour sa part de la surface d'alimentation ; **prairie** ailleurs, signalée « supposé ». Sans relief : ce que la baissière traverse. Une couverture saisie sur la baissière ou sa zone vaut pour tout le bassin. |
+| Coefficient de ruissellement décennal | Moyenne des couvertures, pondérée par la surface (tableau ci-dessous) : couverture × pente × sol. Crayeux, absent des sources : moyenne du sable et du limon. |
 | Coefficient centennal | `C = 0,8 (1 − P0 / P100)`, `P0 = (1 − C10 / 0,8) P10` (Sétra) |
 | Temps de concentration | Cemagref, Giandotti, Kirpich, Mockus, Passini, Turazza ou Ventura. D'office : Kirpich jusqu'à 1 km² dès 3 % de pente, sinon Cemagref ; Giandotti, Ventura puis Passini au-delà. 6 min au moins. |
 | Pluie décennale | Montana `i = a·t^(−b)`, coefficients régionaux de l'instruction technique de 1977 (I, II, III), ou ceux de la station Météo-France saisis à la main |
 | Pluie centennale | 1,5 × la décennale, ou coefficients saisis |
-| Périodes sèche et humide | Trois mois de suite les moins, les plus arrosés, d'après les pluies mensuelles moyennes du terrain (11.4). Averse courante (0,6 × la décennale), pondérée par la pluie de la saison ; ruissellement réduit de moitié en période sèche (**convention de l'outil**). |
+| Périodes sèche et humide | Trois mois de suite les moins, les plus arrosés, d'après les pluies mensuelles moyennes du terrain (11.4). Averse courante (0,6 × la décennale), pondérée par la pluie de la saison ; ruissellement réduit de moitié en période sèche, sauf sur l'imperméable (**convention de l'outil**). |
 | Débit de pointe | Méthode rationnelle, pluie tombée dans la baissière comprise. Au-delà de 1 km² d'alimentation, la fiche prévient que le débit est surestimé (hors du domaine de la formule). |
 | Volumes ruisselés (10 et 100 ans) | Pour une averse de 2 h par défaut |
 | Volume retenu | Section parabolique sous le seuil du trop-plein, en suivant le terrain |
 | Débordement | Ruisselé + reçu d'amont − infiltré pendant l'averse − retenu ; passe à la baissière suivante de la cascade |
 | Trop-plein conseillé | Seuil épais, débit centennal de la cascade, 15 cm d'eau au plus (ou la moitié du bourrelet) |
+
+**Ruissellement décennal par couverture** (pentes < 5 %, < 10 %, au-delà ; ordres de grandeur) :
+
+| Couverture | Sableux | Limono-argileux | Argileux compact | Source |
+| --- | --- | --- | --- | --- |
+| Boisé | 0,10 / 0,25 / 0,30 | 0,30 / 0,35 / 0,50 | 0,40 / 0,50 / 0,60 | [Sétra 2006](https://piles.cerema.fr/IMG/pdf/setra_guide_technique_assainissement_routier_2006_cle04a7e3.pdf), tableau 1, « bois » |
+| Prairie | 0,10 / 0,15 / 0,22 | 0,30 / 0,36 / 0,42 | 0,40 / 0,55 / 0,60 | Idem, « pâturage » |
+| Autres cultures | 0,21 / 0,28 / 0,36 | 0,35 / 0,42 / 0,50 | 0,42 / 0,55 / 0,60 | **Déduit** : 0,7 × les cultures sarclées, rapport moyen des coefficients de l'[AREAS](https://www.areas-asso.fr/wp-content/uploads/2023/09/presentation-risq1-01-06-2023.pdf) en Seine-Maritime ; jamais moins que la prairie |
+| Cultures sarclées | 0,30 / 0,40 / 0,52 | 0,50 / 0,60 / 0,72 | 0,60 / 0,70 / 0,82 | Sétra, « culture » |
+| Semi-perméable | 0,50 | 0,50 | 0,50 / 0,55 / 0,60 | Sétra (grave non traitée) et [guide wallon 2017](https://cpdt.wallonie.be/wp-content/uploads/2023/06/guide-technique-eaux-pluviales1.pdf) (terre battue) : 0,5 ; jamais moins que la prairie. Le guide wallon va de 0,4 (dalle gazon) à 0,7 (pavés drainants) |
+| Imperméable | 1 | 1 | 1 | Sétra, parties revêtues |
+
+La formule de Mockus emploie les « curve numbers » du [TR-55](https://ehs.umich.edu/wp-content/uploads/2017/01/TR-55_curve_numbers.pdf) (USDA, 1986), pondérés de même.
 
 Sur de petites surfaces, toutes les formules donnent moins de 6 min : le choix de la formule ne change alors rien au débit.
 

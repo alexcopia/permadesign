@@ -6,7 +6,8 @@ baissière rencontrée. Un creux du relief déborde par son point le plus bas.
 
 import heapq
 import math
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 import numpy as np
 import shapely
@@ -24,6 +25,8 @@ class BassinReleve:
     pente_chemin: float  # m/m, le long du plus long chemin
     pente_pct: float  # médiane du terrain
     tronque: bool  # l'eau arrive aussi d'au-delà du relief importé
+    # Part du bassin sous chaque couverture du sol ; None : non renseignée.
+    couvertures: dict[str | None, float] = field(default_factory=dict)
 
 
 # Relief où chercher l'eau. Sur un grand terrain, ses mailles deviendraient plus
@@ -91,27 +94,39 @@ def _receveurs(z: np.ndarray, puits: np.ndarray, pas: float) -> np.ndarray:
     return receveur.ravel()
 
 
-def bassins(
-    relief: ReliefLisse, baissieres: dict[int, tuple[BaseGeometry, float]], autres: list[BaseGeometry]
-) -> dict[int, BassinReleve]:
-    """Bassins des baissières (id → axe, largeur). Les `autres` ouvrages creusés
-    arrêtent aussi l'eau."""
-    pas = relief.pas
+def _etiqueter(relief: ReliefLisse, formes: list[tuple[int, BaseGeometry]]) -> np.ndarray:
+    """Numéro de la dernière forme qui couvre chaque maille ; 0 : aucune."""
     etiquette = np.zeros(relief.z.shape, int)
-    formes = [(-1, f) for f in autres] + [
-        # Assez large pour qu'aucun chemin ne passe entre deux mailles.
-        (i + 1, axe.buffer(max(largeur / 2, 0.75 * pas)))
-        for i, (axe, largeur) in enumerate(baissieres.values())
-    ]
     for numero, forme in formes:
         if forme.is_empty:
             continue
         # Seules les mailles de son rectangle peuvent être dedans.
         e0, n0, e1, n1 = forme.bounds
-        lignes = slice(*np.searchsorted(-relief.nord, [-n1, -n0 + pas]))
-        colonnes = slice(*np.searchsorted(relief.est, [e0, e1 + pas]))
+        lignes = slice(*np.searchsorted(-relief.nord, [-n1, -n0 + relief.pas]))
+        colonnes = slice(*np.searchsorted(relief.est, [e0, e1 + relief.pas]))
         est, nord = np.meshgrid(relief.est[colonnes], relief.nord[lignes])
         etiquette[lignes, colonnes][shapely.contains_xy(forme, est, nord)] = numero
+    return etiquette
+
+
+def bassins(
+    relief: ReliefLisse,
+    baissieres: dict[int, tuple[BaseGeometry, float]],
+    autres: list[BaseGeometry],
+    couvertures: Sequence[tuple[str, BaseGeometry]] = (),
+) -> dict[int, BassinReleve]:
+    """Bassins des baissières (id → axe, largeur). Les `autres` ouvrages creusés
+    arrêtent aussi l'eau. `couvertures` du sol : en cas de recouvrement, la dernière
+    l'emporte."""
+    pas = relief.pas
+    formes = [(-1, f) for f in autres] + [
+        # Assez large pour qu'aucun chemin ne passe entre deux mailles.
+        (i + 1, axe.buffer(max(largeur / 2, 0.75 * pas)))
+        for i, (axe, largeur) in enumerate(baissieres.values())
+    ]
+    etiquette = _etiqueter(relief, formes)
+    noms = [None, *dict.fromkeys(nom for nom, _ in couvertures)]
+    couverture = _etiqueter(relief, [(noms.index(nom), forme) for nom, forme in couvertures]).ravel()
     puits = etiquette.ravel()
     aval = _receveurs(relief.z, etiquette != 0, pas)
     colonnes = relief.z.shape[1]
@@ -143,6 +158,9 @@ def bassins(
             pente_chemin=max(0.0, float(z[loin] - z[aval[loin]]) / longueur),
             pente_pct=100 * float(np.median(raideur[mailles])),
             tronque=bool(bord[mailles].any()),
+            couvertures={
+                noms[k]: n / mailles.size for k, n in enumerate(np.bincount(couverture[mailles]).tolist()) if n
+            },
         )
     return resultat
 

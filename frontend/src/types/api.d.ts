@@ -1686,6 +1686,20 @@ export interface components {
             /** Traite */
             traite: boolean;
         };
+        /**
+         * CouvertureOut
+         * @description Part du bassin sous une couverture du sol, et son ruissellement décennal.
+         */
+        CouvertureOut: {
+            /** Couverture */
+            couverture: string;
+            /** Part */
+            part: number;
+            /** Coefficient */
+            coefficient: number;
+            /** Supposee */
+            supposee: boolean;
+        };
         /** DebitOut */
         DebitOut: {
             /**
@@ -2181,6 +2195,8 @@ export interface components {
             /** Formules */
             formules: components["schemas"]["FormuleOut"][];
             hypotheses: components["schemas"]["HypothesesOut"];
+            /** Couvertures */
+            couvertures: components["schemas"]["CouvertureOut"][];
             /** Debits */
             debits: components["schemas"]["DebitOut"][];
             /** Volumes */

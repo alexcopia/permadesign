@@ -50,10 +50,27 @@ CATEGORIES_MENU = [
     ("topologie", "Topologie", 9),
 ]
 
+# Couverture du sol d'une zone permacole → ce qu'elle recouvre (infobulle de chaque choix).
+COUVERTURES_SOL = {
+    "Boisé": "Bois et forêt",
+    "Prairie": "Prairie, pâturage",
+    "Autres cultures": "Céréales, semis dense, engrais verts",
+    "Cultures sarclées": "Cultures en rangs espacés, non paillés",
+    "Semi-perméable": "Chemin en graviers, terre battue, pavés drainants, dalle gazon",
+    "Imperméable": "Toiture, béton, enrobé, roche affleurante",
+}
+
 # Hypothèses du dimensionnement hydraulique (spec 6.7), sur une baissière ou sur
 # toute sa zone. Vides, elles sont estimées d'après le terrain.
 HYPOTHESES_HYDRAULIQUES = [
-    {"cle": "occupation", "libelle": "Occupation du sol en amont", "type": "liste", "choix": list(hydrologie.OCCUPATIONS)},
+    {
+        "cle": "occupation",
+        "libelle": "Couverture du sol en amont",
+        "type": "liste",
+        "choix": list(COUVERTURES_SOL),
+        "aides_choix": COUVERTURES_SOL,
+        "aide": "Vide : d'après les zones permacoles du bassin ; prairie ailleurs",
+    },
     {"cle": "type_sol", "libelle": "Type de sol", "type": "liste", "choix": list(hydrologie.SOLS)},
     {
         "cle": "infiltration_mm_h",
@@ -145,16 +162,6 @@ DIMENSIONS_BAISSIERE = [
         "aide": "Vide : 1 m",
     },
 ]
-
-# Couverture du sol d'une zone permacole → ce qu'elle recouvre (infobulle de chaque choix).
-COUVERTURES_SOL = {
-    "Boisé": "Bois et forêt",
-    "Prairie": "Prairie, pâturage",
-    "Autres cultures": "Céréales, semis dense, engrais verts",
-    "Cultures sarclées": "Cultures en rangs espacés, non paillés",
-    "Semi-perméable": "Chemin en graviers, terre battue, pavés drainants, dalle gazon",
-    "Imperméable": "Toiture, béton, enrobé, roche affleurante",
-}
 
 TYPES_CATALOGUE: list[dict] = [
     {

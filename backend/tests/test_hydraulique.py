@@ -7,6 +7,7 @@ import shapely
 from app.schemas.climat import ClimatOut
 from app.schemas.pedologie import PedologieOut
 from app.models import Element
+from app.seed import COUVERTURES_SOL
 from app.services import bassins, generation_baissieres, hydraulique, hydrologie, precipitations
 from app.services.hydrologie import Bassin
 from app.services.modele_terrain import forme_locale
@@ -36,25 +37,39 @@ EXEMPLE_AREAS = Bassin(surface_m2=5_589_000, longueur_m=4059, pente=51 / 4059)
     [("Kirpich", 63), ("Giandotti", 164), ("Ventura", 161), ("Passini", 165), ("Cemagref", 79)],
 )
 def test_temps_de_concentration_de_l_exemple_de_l_areas(formule, minutes):
-    calcule = hydrologie.temps_de_concentration(formule, EXEMPLE_AREAS, "Pâturé", "Limono-argileux")
+    calcule = hydrologie.temps_de_concentration(formule, EXEMPLE_AREAS, 74)
     assert calcule == pytest.approx(minutes, rel=0.02)
 
 
 def test_mockus_depend_du_sol_et_de_l_occupation():
-    def tc(occupation, sol):
-        return hydrologie.temps_de_concentration("Mockus", Bassin(50_000, 300, 0.05), occupation, sol)
+    def tc(couverture, sol):
+        cn = hydrologie.curve_number(couverture, sol)
+        return hydrologie.temps_de_concentration("Mockus", Bassin(50_000, 300, 0.05), cn)
 
     # 984 pieds, CN 74, 5 % : 984^0,8 · 4,51^0,7 / (1140 · √5) h.
-    assert tc("Pâturé", "Limono-argileux") == pytest.approx(16.8, abs=0.2)
-    assert tc("Boisé", "Sableux") > tc("Pâturé", "Sableux") > tc("Cultivé", "Argileux compact")
+    assert tc("Prairie", "Limono-argileux") == pytest.approx(16.8, abs=0.2)
+    assert tc("Boisé", "Sableux") > tc("Prairie", "Sableux") > tc("Cultures sarclées", "Argileux compact")
 
 
 def test_ruissellement_tableau_du_setra():
     c = hydrologie.coefficient_decennal
-    assert c("Pâturé", "Limono-argileux", 7) == 0.36
-    assert c("Cultivé", "Argileux compact", 25) == 0.82
+    assert c("Prairie", "Limono-argileux", 7) == 0.36
+    assert c("Cultures sarclées", "Argileux compact", 25) == 0.82
     assert c("Boisé", "Sableux", 2) == 0.10
     assert c("Boisé", "Crayeux", 2) == pytest.approx(0.20)
+
+
+def test_ruissellement_des_couvertures_absentes_du_setra():
+    assert set(COUVERTURES_SOL) == set(hydrologie._RUISSELLEMENT) == set(hydrologie._CURVE_NUMBER)
+    for sol in ("Sableux", "Limono-argileux", "Argileux compact"):
+        for pente in (2, 7, 25):
+            c = {nom: hydrologie.coefficient_decennal(nom, sol, pente) for nom in COUVERTURES_SOL}
+            attendu = max(0.7 * c["Cultures sarclées"], c["Prairie"])
+            assert c["Autres cultures"] == pytest.approx(attendu, abs=0.0051)
+            assert c["Semi-perméable"] == max(0.5, c["Prairie"])
+            assert c["Imperméable"] == 1
+        cn = [hydrologie.curve_number(nom, sol) for nom in COUVERTURES_SOL]
+        assert cn == sorted(cn)  # du plus au moins absorbant
 
 
 def test_ruissellement_centennal_de_l_exemple_du_setra():
@@ -206,14 +221,73 @@ def test_hypotheses_propres_puis_de_la_zone(session):
         session, scenario, "zone_baissieres", _carre(-12, -12, 24), "polygone",
         {"type_sol": "Sableux", "occupation": "Boisé", "montana_a10": 8.0, "montana_b10": 0.6},
     )
-    e = _baissiere(session, scenario, 0, occupation="Cultivé", montana_a100=9.0)
+    e = _baissiere(session, scenario, 0, occupation="Autres cultures", montana_a100=9.0)
     e.parent_id = zone.id
     b = _calcul(session, scenario)[1][e.id]
     h = b["hypotheses"]
-    assert (h["type_sol"], h["occupation"], h["montana_a10"]) == ("Sableux", "Cultivé", 8.0)
+    assert (h["type_sol"], h["occupation"], h["montana_a10"]) == ("Sableux", "Autres cultures", 8.0)
     # Un coefficient de Montana sans l'autre est ignoré.
     assert h["montana_a100"] == pytest.approx(12.0) and "montana_a100" in h["estimees"]
     assert "type_sol" not in h["estimees"] and "duree_pluie_min" in h["estimees"]
+
+
+def _zone(session, scenario, est, nord, cote, couverture):
+    attributs = {"numero_zone": 2, **({"couverture_sol": couverture} if couverture else {})}
+    return _poser(session, scenario, "zone_permacole", _carre(est, nord, cote), "polygone", attributs)
+
+
+def _parts(b):
+    return {(c["couverture"], c["supposee"]): c["part"] for c in b["couvertures"]}
+
+
+def test_couverture_du_bassin_d_apres_les_zones_permacoles(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    e = _baissiere(session, scenario, 0)
+    sans = _calcul(session, scenario)[1][e.id]
+    assert _parts(sans) == {("Prairie", True): 1.0}
+
+    # Tout le terrain boisé ; la moitié ouest, dans une zone plus petite, imperméable ;
+    # une zone qui n'en dit rien ne change rien.
+    _zone(session, scenario, -200, -200, 400, "Boisé")
+    _zone(session, scenario, -100, -50, 100, "Imperméable")
+    _zone(session, scenario, -5, -20, 10, None)
+    b = _calcul(session, scenario)[1][e.id]
+    parts = _parts(b)
+    assert set(parts) == {("Boisé", False), ("Imperméable", False)}
+    assert sum(parts.values()) == pytest.approx(1)
+    assert parts["Imperméable", False] == pytest.approx(0.5, abs=0.05)
+
+    # Moyenne pondérée, plus la pluie tombée dans la baissière.
+    c = {x["couverture"]: x["coefficient"] for x in b["couvertures"]}
+    totale = b["surface_alimentation_m2"]
+    moyen = parts["Boisé", False] * c["Boisé"] + parts["Imperméable", False] * c["Imperméable"]
+    debits = {d["pluie"]: d for d in b["debits"]}
+    assert debits["decennale"]["coefficient"] == pytest.approx((moyen * (totale - 20) + 20) / totale)
+    # Sol sec : seul le bois ruisselle deux fois moins.
+    sec = parts["Boisé", False] * c["Boisé"] / 2 + parts["Imperméable", False]
+    assert debits["seche"]["coefficient"] == pytest.approx((sec * (totale - 20) + 20) / totale)
+    assert _volume(b, 10)["ruissele_m3"] > _volume(sans, 10)["ruissele_m3"]
+
+
+def test_la_couverture_saisie_l_emporte_sur_les_zones(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    _zone(session, scenario, -200, -200, 400, "Imperméable")
+    e = _baissiere(session, scenario, 0, occupation="Boisé")
+    b = _calcul(session, scenario)[1][e.id]
+    assert _parts(b) == {("Boisé", False): 1.0}
+    assert "occupation" not in b["hypotheses"]["estimees"]
+
+
+def test_couverture_sans_relief_celle_que_la_baissiere_traverse(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    session.delete(scenario.terrain.mnt)
+    session.flush()
+    _zone(session, scenario, -50, -50, 100, "Prairie")
+    _zone(session, scenario, 5, -10, 20, "Cultures sarclées")  # le quart est
+    e = _baissiere(session, scenario, 0)
+    assert _parts(_calcul(session, scenario)[1][e.id]) == pytest.approx(
+        {("Prairie", False): 0.75, ("Cultures sarclées", False): 0.25}
+    )
 
 
 def test_une_baissiere_de_niveau_se_remplit_entierement_sur_un_relief_grossier(session):

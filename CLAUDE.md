@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 229 tests
+npx vitest run        # 230 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 405 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 409 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -191,8 +191,11 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `CourantDrape.tsx` (`useFrame`). Animation hors de React : aucun état par image.
   Préférence `uiStore.animations` (paramètres et `canvas/MenuVue.tsx`).
 - **Couverture du sol** des zones permacoles (`couverture_sol`, migration 0022) :
-  indicative, sans effet sur l'hydraulique (`occupation`). `aides_choix` d'un champ
-  `liste` : infobulle de chaque ligne.
+  pondère, par surface du bassin, le ruissellement vers les baissières
+  (`hydraulique._couvertures`, `bassins.py`) ; la plus petite zone l'emporte,
+  prairie supposée ailleurs. `occupation` (mêmes choix, migration 0023), saisie sur
+  la baissière ou sa zone, est prioritaire. `aides_choix` d'un champ `liste` :
+  infobulle de chaque ligne.
 - **Baissières** (spec 6.6 ; migration 0020) : à la main, ou par zone
   (`zone_baissieres`, choisie depuis la tuile « Baissière », `VARIANTES`).
   - Backend : `services/trace_baissieres.py` (pur : lignes de niveau, cascade

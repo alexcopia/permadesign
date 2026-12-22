@@ -3,32 +3,42 @@
 Sources : guide technique « Assainissement routier » (Sétra, 2006) pour la méthode
 rationnelle, les coefficients de ruissellement et leur passage à la centennale ;
 supports « hydraulique douce » de l'AREAS pour les temps de concentration ;
-instruction technique de 1977 pour les pluies décennales par région. Ce sont des
-ordres de grandeur de pré-dimensionnement : chaque hypothèse est modifiable.
+instruction technique de 1977 pour les pluies décennales par région ; « TR-55 »
+(USDA, 1986) pour les « curve numbers ». Ce sont des ordres de grandeur de pré-dimensionnement : chaque hypothèse est modifiable.
 """
 
 import math
 from dataclasses import dataclass
 
 SOLS = ("Sableux", "Crayeux", "Limono-argileux", "Argileux compact")
-OCCUPATIONS = ("Boisé", "Pâturé", "Cultivé")
 FORMULES = ("Cemagref", "Giandotti", "Kirpich", "Mockus", "Passini", "Turazza", "Ventura")
 REGIONS = ("I", "II", "III")
 
 # --- Ruissellement --------------------------------------------------------------
 
-# Pluie décennale (Sétra, tableau 1) : occupation → pente < 5 %, < 10 %, au-delà →
-# sable grossier, limoneux, argileux.
+# Pluie décennale : couverture → pente < 5 %, < 10 %, au-delà → sable grossier,
+# limoneux, argileux.
+# - Boisé, prairie, cultures sarclées : « bois », « pâturage » et « culture » du
+#   tableau 1 du Sétra.
+# - Autres cultures : le Sétra ne les distingue pas. 0,7 × les sarclées, rapport moyen
+#   des mesures de l'AREAS en Seine-Maritime (sur 2 à 10 % de pente : 18/25, 23/32,
+#   10/18, 18/25, 8/11, 10/15), sans descendre sous la prairie.
+# - Semi-perméable : 0,5, accotement en grave non traitée du Sétra et terre battue du
+#   guide wallon des ouvrages de rétention (2017), sans descendre sous la prairie.
+# - Imperméable : 1, chaussées et parties revêtues du Sétra.
 _RUISSELLEMENT = {
     "Boisé": ((0.10, 0.30, 0.40), (0.25, 0.35, 0.50), (0.30, 0.50, 0.60)),
-    "Pâturé": ((0.10, 0.30, 0.40), (0.15, 0.36, 0.55), (0.22, 0.42, 0.60)),
-    "Cultivé": ((0.30, 0.50, 0.60), (0.40, 0.60, 0.70), (0.52, 0.72, 0.82)),
+    "Prairie": ((0.10, 0.30, 0.40), (0.15, 0.36, 0.55), (0.22, 0.42, 0.60)),
+    "Autres cultures": ((0.21, 0.35, 0.42), (0.28, 0.42, 0.55), (0.36, 0.50, 0.60)),
+    "Cultures sarclées": ((0.30, 0.50, 0.60), (0.40, 0.60, 0.70), (0.52, 0.72, 0.82)),
+    "Semi-perméable": ((0.50, 0.50, 0.50), (0.50, 0.50, 0.55), (0.50, 0.50, 0.60)),
+    "Imperméable": ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0)),
 }
 RUISSELLEMENT_MAX = 0.8
 
 
-def coefficient_decennal(occupation: str, sol: str, pente_pct: float) -> float:
-    sable, limon, argile = _RUISSELLEMENT[occupation][0 if pente_pct < 5 else 1 if pente_pct < 10 else 2]
+def coefficient_decennal(couverture: str, sol: str, pente_pct: float) -> float:
+    sable, limon, argile = _RUISSELLEMENT[couverture][0 if pente_pct < 5 else 1 if pente_pct < 10 else 2]
     # La craie n'est pas dans le tableau : entre le sable et le limon.
     return {"Sableux": sable, "Crayeux": (sable + limon) / 2, "Limono-argileux": limon, "Argileux compact": argile}[sol]
 
@@ -52,9 +62,21 @@ def coefficient_rare(c10: float, rapport_pluie: float) -> float:
 TC_MIN_MIN = 6.0
 PENTE_MIN = 0.003
 
-# « Curve number » (USDA, TR-55) : bois et prairie en bon état, culture en ligne ;
+# « Curve number » (TR-55, tables 2-2a à c), en bon état : bois, pâturage, céréales et
+# cultures en rangs sans courbes de niveau, chemin de gravier, surface revêtue ;
 # groupes hydrologiques A, B, C, D.
-_CURVE_NUMBER = {"Boisé": (30, 55, 70, 77), "Pâturé": (39, 61, 74, 80), "Cultivé": (67, 78, 85, 89)}
+_CURVE_NUMBER = {
+    "Boisé": (30, 55, 70, 77),
+    "Prairie": (39, 61, 74, 80),
+    "Autres cultures": (63, 75, 83, 87),
+    "Cultures sarclées": (67, 78, 85, 89),
+    "Semi-perméable": (76, 85, 89, 91),
+    "Imperméable": (98, 98, 98, 98),
+}
+
+
+def curve_number(couverture: str, sol: str) -> float:
+    return _CURVE_NUMBER[couverture][SOLS.index(sol)]
 
 
 @dataclass
@@ -64,8 +86,8 @@ class Bassin:
     pente: float  # le long de ce chemin, m/m
 
 
-def temps_de_concentration(formule: str, bassin: Bassin, occupation: str, sol: str) -> float:
-    """En minutes."""
+def temps_de_concentration(formule: str, bassin: Bassin, cn: float) -> float:
+    """En minutes. `cn` : « curve number » moyen du bassin."""
     km2 = bassin.surface_m2 / 1e6
     km = bassin.longueur_m / 1000
     pente = max(bassin.pente, PENTE_MIN)
@@ -76,7 +98,6 @@ def temps_de_concentration(formule: str, bassin: Bassin, occupation: str, sol: s
     if formule == "Kirpich":
         return 0.0195 * (bassin.longueur_m / math.sqrt(pente)) ** 0.77
     if formule == "Mockus":
-        cn = _CURVE_NUMBER[occupation][SOLS.index(sol)]
         pieds = bassin.longueur_m / 0.3048
         return 60 * pieds**0.8 * (1000 / cn - 9) ** 0.7 / (1140 * math.sqrt(100 * pente))
     if formule == "Passini":

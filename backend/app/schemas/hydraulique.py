@@ -16,7 +16,7 @@ class FormuleOut(BaseModel):
 class HypothesesOut(BaseModel):
     """Valeurs retenues ; `estimees` : celles que personne n'a saisies."""
 
-    occupation: str
+    occupation: str  # estimée : couverture la plus étendue du bassin
     type_sol: str
     infiltration_mm_h: float
     region_pluie: str
@@ -27,6 +27,15 @@ class HypothesesOut(BaseModel):
     duree_pluie_min: float
     formule_tc: str
     estimees: list[str]
+
+
+class CouvertureOut(BaseModel):
+    """Part du bassin sous une couverture du sol, et son ruissellement décennal."""
+
+    couverture: str
+    part: float
+    coefficient: float
+    supposee: bool  # hors de toute zone permacole renseignée
 
 
 class DebitOut(BaseModel):
@@ -59,6 +68,7 @@ class HydrauliqueBaissiereOut(BaseModel):
     raison_formule: str | None  # si elle est choisie d'office
     formules: list[FormuleOut]
     hypotheses: HypothesesOut
+    couvertures: list[CouvertureOut]
     debits: list[DebitOut]
     volumes: list[VolumeOut]
     capacite_m3: float

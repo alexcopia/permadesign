@@ -5,11 +5,13 @@ import { useHydraulique } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 import { BAISSIERE, nomAffiche } from '../utils/baissieres'
 import {
+  aideCouvertures,
   bilanZone,
   formaterDebit,
   formaterVolume,
   LIBELLES_PLUIE,
   partRetenue,
+  texteCouvertures,
   texteSurface,
   valeurRetenue,
   verdict,
@@ -65,6 +67,11 @@ export function HydrauliqueDeBaissiere({
         <dd>{texteSurface(b, unites)}</dd>
         <dt>Pente moyenne</dt>
         <dd>{data.relief ? `${nombre(b.pente_pct, 1)} %` : `inconnue (${nombre(b.pente_pct)} % supposés)`}</dd>
+        <dt title={aideCouvertures(b)}>
+          Couverture du sol
+          <Aide texte={aideCouvertures(b)} />
+        </dt>
+        <dd>{texteCouvertures(b)}</dd>
         <dt>Volume retenu, pleine</dt>
         <dd>{formaterVolume(b.capacite_m3)}</dd>
         <dt>Infiltrée en</dt>

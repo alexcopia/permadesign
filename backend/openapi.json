@@ -5637,6 +5637,35 @@
         ],
         "title": "CommentaireUpdate"
       },
+      "CouvertureOut": {
+        "properties": {
+          "couverture": {
+            "type": "string",
+            "title": "Couverture"
+          },
+          "part": {
+            "type": "number",
+            "title": "Part"
+          },
+          "coefficient": {
+            "type": "number",
+            "title": "Coefficient"
+          },
+          "supposee": {
+            "type": "boolean",
+            "title": "Supposee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "couverture",
+          "part",
+          "coefficient",
+          "supposee"
+        ],
+        "title": "CouvertureOut",
+        "description": "Part du bassin sous une couverture du sol, et son ruissellement décennal."
+      },
       "DebitOut": {
         "properties": {
           "pluie": {
@@ -7521,6 +7550,13 @@
           "hypotheses": {
             "$ref": "#/components/schemas/HypothesesOut"
           },
+          "couvertures": {
+            "items": {
+              "$ref": "#/components/schemas/CouvertureOut"
+            },
+            "type": "array",
+            "title": "Couvertures"
+          },
           "debits": {
             "items": {
               "$ref": "#/components/schemas/DebitOut"
@@ -7598,6 +7634,7 @@
           "raison_formule",
           "formules",
           "hypotheses",
+          "couvertures",
           "debits",
           "volumes",
           "capacite_m3",

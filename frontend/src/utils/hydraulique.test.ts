@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HydrauliqueBaissiere } from '../api/client'
-import { bilanZone, partRetenue, texteSurface, verdict } from './hydraulique'
+import { aideCouvertures, bilanZone, partRetenue, texteCouvertures, texteSurface, valeurRetenue, verdict } from './hydraulique'
 
 function baissiere(id: number, excedents: [number, number], plus: Partial<HydrauliqueBaissiere> = {}) {
   return {
@@ -51,6 +51,22 @@ describe('dimensionnement des baissières', () => {
     expect(bilan.decennale).toEqual({ ruissele: 20, sorti: 1 })
     expect(bilan.centennale).toEqual({ ruissele: 40, sorti: 6 })
     expect(bilan.debordent).toHaveLength(2)
+  })
+
+  it('dit ce qui couvre le bassin, et ce qui est supposé', () => {
+    const couvertures = [
+      { couverture: 'Boisé', part: 0.62, coefficient: 0.35, supposee: false },
+      { couverture: 'Prairie', part: 0.376, coefficient: 0.36, supposee: true },
+      { couverture: 'Imperméable', part: 0.004, coefficient: 1, supposee: false },
+    ]
+    const hypotheses = { occupation: 'Boisé', estimees: ['occupation'] } as HydrauliqueBaissiere['hypotheses']
+    const b = baissiere(1, [0, 0], { couvertures, hypotheses })
+    expect(texteCouvertures(b)).toBe('Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
+    expect(valeurRetenue(b, 'occupation')).toBe('Estimé : Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
+    expect(aideCouvertures(b)).toContain('boisé 35 %, prairie 36 %, imperméable 100 %. Supposé :')
+    const saisie = baissiere(1, [0, 0], { couvertures: couvertures.slice(0, 1) })
+    expect(texteCouvertures(saisie)).toBe('Boisé')
+    expect(aideCouvertures(saisie)).not.toContain('Supposé')
   })
 
   it('dit d’où vient la surface', () => {
