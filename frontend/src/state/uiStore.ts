@@ -103,6 +103,10 @@ interface UIState {
   afficherAlertes: boolean
   basculerAlertes: () => void
 
+  // Zones de sol du terrain, masquées par défaut ; idem.
+  afficherSols: boolean
+  setAfficherSols: (affichees: boolean) => void
+
   // Animations de la carte (courant de l'eau), activées par défaut sauf si le
   // système demande de les réduire ; préférence mémorisée, qui prime alors.
   animations: boolean
@@ -237,6 +241,11 @@ export const useUIStore = create<UIState>((set) => ({
       localStorage.setItem('permadesign.alertes', s.afficherAlertes ? '0' : '1')
       return { afficherAlertes: !s.afficherAlertes }
     }),
+  afficherSols: typeof localStorage !== 'undefined' && localStorage.getItem('permadesign.sols') === '1',
+  setAfficherSols: (affichees) => {
+    localStorage.setItem('permadesign.sols', affichees ? '1' : '0')
+    set({ afficherSols: affichees })
+  },
   animations: animationsInitiales(),
   setAnimations: (actives) => {
     localStorage.setItem('permadesign.animations', actives ? '1' : '0')

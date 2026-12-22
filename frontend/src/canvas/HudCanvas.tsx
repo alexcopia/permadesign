@@ -4,6 +4,7 @@ import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeAlertes } from './BasculeAlertes'
 import { BasculeRessources } from './BasculeRessources'
+import { BasculeSols } from './BasculeSols'
 import { MenuVue } from './MenuVue'
 import type { Point2D } from './projection'
 import { AvancementCalcul } from '../components/AvancementCalcul'
@@ -105,6 +106,7 @@ export function HudCanvas({
         <BasculeRessources />
         <BasculeCommentaires />
         <BasculeAlertes />
+        <BasculeSols />
         <button
           type="button"
           className="canvas-hud-btn"

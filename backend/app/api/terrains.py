@@ -15,6 +15,7 @@ from ..ports.altimetrie import AltimetrieErreur, AltimetriePort
 from ..ports.climat import ClimatPort
 from ..ports.pedologie import PedologiePort
 from ..schemas.climat import ClimatOut, ClimatSaisie
+from ..schemas.element import ElementCreate, ElementOut
 from ..schemas.pedologie import PedologieOut, PedologieSaisie
 from ..schemas.precipitations import PrecipitationsOut, PrecipitationsSaisie
 from ..schemas.terrain import (
@@ -26,6 +27,7 @@ from ..schemas.terrain import (
     TerrainUpdate,
 )
 from ..services import caracterisations
+from ..services import elements as elements_service
 from ..services import mnt as service_mnt
 from ..services import permissions
 from ..services import terrains as service
@@ -274,6 +276,19 @@ async def pedologie_terrain(
     (ex. analyse de sol) prime."""
     terrain = _terrain_visible(session, terrain_id, user)
     return await caracterisations.obtenir(session, terrain, "pedologie", pedologie)
+
+
+@router.post("/{terrain_id}/zones-sol", response_model=ElementOut, status_code=201)
+def creer_zone_sol(
+    terrain_id: int,
+    data: ElementCreate,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+):
+    """Zone de sol, commune à tous les scénarios du terrain. Elle se modifie et se
+    supprime ensuite comme un élément (propriétaire du terrain)."""
+    terrain = _terrain_editable(session, terrain_id, user)
+    return elements_service.serialiser(elements_service.creer_zone_sol(session, terrain, data))
 
 
 @router.put("/{terrain_id}/pedologie", response_model=PedologieOut)

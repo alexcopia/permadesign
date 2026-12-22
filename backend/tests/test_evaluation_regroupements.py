@@ -87,3 +87,12 @@ def test_surface_du_terrain_distincte(session):
     synthese = construire_payload(session, scenario)["synthese"]
     assert synthese["aire_terrain_m2"] == 200.0
     assert synthese["aire_elements_m2"] == 4.0
+
+
+def test_zones_de_sol_hors_de_l_evaluation(session):
+    scenario = _scenario(session)
+    _planche(session, scenario, 0)
+    avant = construire_payload(session, scenario)
+    sol = ElementCreate(type_catalogue="zone_sol", primitive_geometrique="polygone", geometrie=_carre(0, 0, 9))
+    elements_service.creer_zone_sol(session, scenario.terrain, sol)
+    assert construire_payload(session, scenario) == avant

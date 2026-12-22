@@ -19,14 +19,14 @@ const DISTANCE_FERMETURE_PX = 10
 
 interface Options {
   typesParSlug: Map<string, TypeCatalogue>
-  contoursZonesPermacoles: [number, number][][]
+  contoursAccrochage: [number, number][][]
   altRef: RefObject<boolean>
   creer: (data: ElementCreate) => Promise<ElementScenario>
   // Monde → écran, dans la vue courante.
   projeter: (p: Point2D) => Point2D
 }
 
-export function usePose({ typesParSlug, contoursZonesPermacoles, altRef, creer, projeter }: Options) {
+export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, projeter }: Options) {
   const outilArme = useUIStore((s) => s.outilArme)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
   const ajouterPointTrace = useUIStore((s) => s.ajouterPointTrace)
@@ -48,7 +48,7 @@ export function usePose({ typesParSlug, contoursZonesPermacoles, altRef, creer, 
   const poserClic = (mondeBrut: Point2D, terminer = false) => {
     if (!outilArme) return
     // Accrochage grille + contours de zones, dérogation via Alt (spec 12.4).
-    const monde = accrocher(mondeBrut, contoursZonesPermacoles, altRef.current)
+    const monde = accrocher(mondeBrut, contoursAccrochage, altRef.current)
     const point: [number, number] = [arrondir(monde.x), arrondir(monde.y)]
     const base = { type_catalogue: outilArme.type, primitive_geometrique: outilArme.primitive }
     switch (outilArme.primitive) {

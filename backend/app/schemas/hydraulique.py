@@ -17,8 +17,8 @@ class HypothesesOut(BaseModel):
     """Valeurs retenues ; `estimees` : celles que personne n'a saisies."""
 
     occupation: str  # estimée : couverture la plus étendue du bassin
-    type_sol: str
-    infiltration_mm_h: float
+    type_sol: str  # estimé : le plus étendu du bassin
+    infiltration_mm_h: float  # sous la baissière
     region_pluie: str
     montana_a10: float
     montana_b10: float
@@ -36,6 +36,14 @@ class CouvertureOut(BaseModel):
     part: float
     coefficient: float
     supposee: bool  # hors de toute zone permacole renseignée
+
+
+class SolOut(BaseModel):
+    """Part du bassin sur un type de sol."""
+
+    sol: str
+    part: float
+    general: bool  # hors des zones de sol : celui de la fiche du terrain
 
 
 class DebitOut(BaseModel):
@@ -69,6 +77,7 @@ class HydrauliqueBaissiereOut(BaseModel):
     formules: list[FormuleOut]
     hypotheses: HypothesesOut
     couvertures: list[CouvertureOut]
+    sols: list[SolOut]
     debits: list[DebitOut]
     volumes: list[VolumeOut]
     capacite_m3: float

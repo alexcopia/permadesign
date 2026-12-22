@@ -13,14 +13,17 @@ export function slugsTopologie(catalogue: Catalogue): Set<string> {
   )
 }
 
+type NatureZone = 'permacole' | 'fonctionnelle' | 'sol'
+
 export interface AnalysePerspectives {
-  estZone: (e: ElementScenario) => 'permacole' | 'fonctionnelle' | null
+  estZone: (e: ElementScenario) => NatureZone | null
   estTopo: (e: ElementScenario) => boolean
   estTopoExclusif: (e: ElementScenario) => boolean
   guildes: ElementScenario[]
   infrastructures: ElementScenario[]
   zonesPermacoles: ElementScenario[]
   zonesFonctionnelles: ElementScenario[]
+  zonesSol: ElementScenario[]
   topologie: ElementScenario[]
   relief: ElementScenario[]
   hydrographie: ElementScenario[]
@@ -36,7 +39,7 @@ export function analysePerspectives(
 ): AnalysePerspectives {
   const typesParSlug = new Map(catalogue.types.map((t) => [t.slug, t]))
   const estZone = (e: ElementScenario) =>
-    (typesParSlug.get(e.type_catalogue)?.est_zone ?? null) as 'permacole' | 'fonctionnelle' | null
+    (typesParSlug.get(e.type_catalogue)?.est_zone ?? null) as NatureZone | null
   const slugsTopo = slugsTopologie(catalogue)
   const estTopo = (e: ElementScenario) => slugsTopo.has(e.type_catalogue)
   const estTopoExclusif = (e: ElementScenario) => estTopo(e) && e.categorie_erp !== 'WRK'
@@ -51,6 +54,7 @@ export function analysePerspectives(
     ),
     zonesPermacoles: els.filter((e) => estZone(e) === 'permacole'),
     zonesFonctionnelles: els.filter((e) => estZone(e) === 'fonctionnelle'),
+    zonesSol: els.filter((e) => estZone(e) === 'sol'),
     topologie: els.filter(estTopo),
     relief: els.filter((e) => estTopo(e) && TYPES_RELIEF.has(e.type_catalogue)),
     hydrographie: els.filter((e) => estTopo(e) && !TYPES_RELIEF.has(e.type_catalogue)),

@@ -14,6 +14,7 @@ import {
 } from '../canvas/iconRegistry'
 import { conduitDeLEau, traceVersAval } from '../canvas/courant'
 import type { Point2D } from '../canvas/projection'
+import { COULEUR_CONTOUR_SOL, couleurSol, etiquetteSol } from '../utils/sols'
 import { demiLargeurCellules } from '../canvas/ruban'
 import { draperRuban, draperSurface } from './drapage'
 import {
@@ -192,6 +193,11 @@ export function construireRendus(
       couleurContour = COULEUR_ZONE_FONCTIONNELLE
       opacite = 0.28
       pointille = true
+    } else if (natureZone === 'sol') {
+      couleur = couleurSol(element.attributs)
+      couleurContour = COULEUR_CONTOUR_SOL
+      opacite = 0.5
+      pointille = true
     } else if (natureZone) {
       couleur = couleurZonePermacole(numero)
       couleurContour = assombrir(couleurZonePermacole(numero))
@@ -208,11 +214,11 @@ export function construireRendus(
       pointille,
       ordre: natureZone ? 0 : 1,
     })
-    if (natureZone === 'permacole' && numero != null) {
+    if (natureZone === 'sol' || (natureZone === 'permacole' && numero != null)) {
       const c = grilleVersScene(pointReference(geometrie), relief, rs, 0.3)
       libelles.push({
         id: element.id,
-        texte: `Z${numero.toLocaleString('fr-FR')}`,
+        texte: natureZone === 'sol' ? etiquetteSol(element) : `Z${numero?.toLocaleString('fr-FR')}`,
         position: [c.x, c.y, c.z],
         zone: true,
       })

@@ -44,6 +44,7 @@ describe('messageEditionElement', () => {
   it('stylo tenu par un autre : préempter si propriétaire, sinon attendre', () => {
     const autre = { enDesign: false, editeurActif: 'Camille' }
     expect(message(autre)).toMatch(/Camille édite.*« Préempter »/)
+    expect(message({ solProtege: true })).toMatch(/seul son propriétaire/)
     expect(message({ ...autre, estProprietaire: false })).toMatch(/Camille édite.*Attendez/)
   })
 

@@ -23,6 +23,7 @@ import {
   useSupprimerAnnotation,
   useSupprimerFlux,
 } from '../api/hooks'
+import { useSolsModifiables } from '../state/droitsSols'
 import { genererBaissieres } from '../state/avancementCalcul'
 import { signalerEchec, signalerTrace } from '../state/generationBaissieres'
 import { commandeCreation, commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
@@ -30,6 +31,7 @@ import { restaurerElements, supprimerElements, useSupprimerElements } from '../s
 import { useUIStore } from '../state/uiStore'
 import { ZONE_BAISSIERES } from '../utils/baissieres'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
+import { ZONE_SOL } from '../utils/sols'
 import { cleAnnotation } from '../utils/visibiliteLocale'
 import { arrondir, pointReference } from './geometrieUtils'
 import { vueTropLoin } from './lod'
@@ -39,7 +41,7 @@ import type { Point2D } from './projection'
 // `editable` : en tenant le stylo. Sinon, masquer / afficher une annotation
 // reste local à l'affichage (utils/visibiliteLocale.ts).
 export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
-  const creerElement = useCreerElement(scenario.id)
+  const creerElement = useCreerElement(scenario)
   const modifierElement = useModifierElement(scenario.id)
   const { mutate: supprimerLot } = useSupprimerElements(scenario)
   const ajouterElementPerspective = useAjouterElementPerspective(scenario.id)
@@ -50,6 +52,12 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const supprimerFlux = useSupprimerFlux(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const queryClient = useQueryClient()
+  const solsModifiables = useSolsModifiables(scenario.terrain_id)
+  // Stylo mis à part : les zones de sol sont réservées au propriétaire du terrain.
+  const peutModifier = useCallback(
+    (typeCatalogue: string) => typeCatalogue !== ZONE_SOL || solsModifiables,
+    [solsModifiables],
+  )
 
   // Historise un lot d'éléments créés (annuler = suppression, refaire =
   // restauration avec les mêmes ids).
@@ -71,6 +79,8 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const creerAvecSuite = useCallback(
     async (data: ElementCreate): Promise<{ cree: ElementScenario; ids: number[] }> => {
       const cree = await creerElement.mutateAsync(data)
+      // Elle disparaîtrait sitôt dessinée.
+      if (cree.type_catalogue === ZONE_SOL) useUIStore.getState().setAfficherSols(true)
       if (cree.type_catalogue !== ZONE_BAISSIERES) return { cree, ids: [cree.id] }
       try {
         const resultat = await genererBaissieres(cree.id, false)
@@ -100,10 +110,12 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   // Supprime des éléments (annuler = restauration).
   const supprimer = useCallback(
     (ids: number[]) => {
-      const existants = ids.filter((id) => scenario.elements.some((e) => e.id === id))
+      const existants = ids.filter((id) =>
+        scenario.elements.some((e) => e.id === id && peutModifier(e.type_catalogue)),
+      )
       if (existants.length > 0) supprimerLot(existants)
     },
-    [scenario.elements, supprimerLot],
+    [scenario.elements, supprimerLot, peutModifier],
   )
 
   // Supprime un flux (annuler = restauration).
@@ -174,7 +186,8 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   // Colle le presse-papier avec un décalage (dx, dy) et sélectionne les copies.
   const collerAvecDecalage = useCallback(
     async (dx: number, dy: number) => {
-      const presse = useUIStore.getState().pressePapier
+      const presse = useUIStore.getState().pressePapier.filter((e) => peutModifier(e.type_catalogue))
+      if (presse.length === 0) return
       const crees: ElementScenario[] = []
       const ids: number[] = []
       for (const src of presse) {
@@ -185,7 +198,7 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
       useUIStore.getState().setSelection(crees.map((e) => e.id))
       historiserCreations('Collage', ids)
     },
-    [creerAvecSuite, historiserCreations],
+    [creerAvecSuite, historiserCreations, peutModifier],
   )
 
   // Ctrl+V : une copie indépendante par élément, décalée progressivement à
@@ -293,6 +306,7 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   }
 
   return {
+    peutModifier,
     creer,
     supprimer,
     supprimerUnFlux,

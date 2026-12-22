@@ -3,6 +3,7 @@ import type { SystemeUnites } from '../state/uiStore'
 import { type Baissiere, nomAffiche, textePente, textePenteInversee } from '../utils/baissieres'
 import { formatterLongueurM, formatterSurfaceM2 } from '../utils/unites'
 import { mesureGeometrie } from './geometrieUtils'
+import { etiquetteSol, ZONE_SOL } from '../utils/sols'
 
 // Fiche d'info suivant le pointeur au survol d'un élément (à la demande, et
 // d'office quand les panneaux latéraux sont masqués). Placée au-dessus et à
@@ -37,6 +38,7 @@ export function FicheSurvol({
   // Numéro de la zone elle-même, sinon de la zone permacole qui contient l'élément.
   const zone = e.attributs?.numero_zone != null ? e : elements.find((z) => z.id === e.zone_permacole_id)
   const numZone = zone?.attributs?.numero_zone != null ? Number(zone.attributs.numero_zone) : null
+  const estSol = e.type_catalogue === ZONE_SOL
   const flipX = largeurCanvas != null ? x > largeurCanvas - 250 : false
   // Par défaut la fiche est AU-DESSUS du pointeur (meilleure lecture) ; on ne
   // bascule en dessous que près du bord supérieur du canevas.
@@ -55,7 +57,7 @@ export function FicheSurvol({
           pas la forme géométrique, sans portée fonctionnelle. */}
       {(nomAffiche(e, undefined) !== e.type_catalogue || e.terrain_id != null) && (
         <div className="survol-sous">
-          {[nomAffiche(e, undefined) !== e.type_catalogue && (type?.libelle ?? e.type_catalogue), e.terrain_id != null && 'préexistant']
+          {[nomAffiche(e, undefined) !== e.type_catalogue && (type?.libelle ?? e.type_catalogue), e.terrain_id != null && (estSol ? 'terrain' : 'préexistant')]
             .filter(Boolean)
             .join(' · ')}
         </div>
@@ -68,7 +70,9 @@ export function FicheSurvol({
         </div>
       ))}
       <div className="survol-ligne">
-        Zone permacole : {numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}
+        {estSol
+          ? `Sol : ${etiquetteSol(e)}`
+          : `Zone permacole : ${numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}`}
       </div>
       {e.description && <div className="survol-desc">{e.description}</div>}
     </div>

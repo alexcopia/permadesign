@@ -363,7 +363,7 @@ class TypeCatalogue(Base):
     primitives: Mapped[list] = mapped_column(JSON)  # sous-ensemble de point/cercle/ellipse/polygone/ligne
     categorie_erp_defaut: Mapped[str] = mapped_column(String, default="GNR")
     cultivable: Mapped[bool] = mapped_column(Boolean, default=False)
-    # 'permacole' | 'fonctionnelle' | null — les zones sont des types de catalogue à part.
+    # 'permacole' | 'fonctionnelle' | 'sol' | null — les zones sont des types de catalogue à part.
     est_zone: Mapped[str | None] = mapped_column(String, nullable=True)
     # Schéma des attributs spécifiques (liste de {cle, libelle, type, unite?, choix?, aides_choix?, referentiel?}).
     schema_attributs: Mapped[list] = mapped_column(JSON, default=list)
@@ -385,7 +385,8 @@ class Element(Base):
     __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # Exactement l'un des deux : élément de scénario, ou élément préexistant du Terrain (CMP).
+    # Exactement l'un des deux : élément de scénario, ou élément du Terrain
+    # (préexistant, CMP, ou zone de sol), commun à ses scénarios.
     scenario_id: Mapped[int | None] = mapped_column(ForeignKey("scenarios.id"), nullable=True)
     terrain_id: Mapped[int | None] = mapped_column(ForeignKey("terrains.id"), nullable=True)
 

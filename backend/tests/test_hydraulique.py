@@ -7,7 +7,9 @@ import shapely
 from app.schemas.climat import ClimatOut
 from app.schemas.pedologie import PedologieOut
 from app.models import Element
+from app.schemas.element import ElementCreate
 from app.seed import COUVERTURES_SOL
+from app.services import elements as elements_service
 from app.services import bassins, generation_baissieres, hydraulique, hydrologie, precipitations
 from app.services.hydrologie import Bassin
 from app.services.modele_terrain import forme_locale
@@ -288,6 +290,66 @@ def test_couverture_sans_relief_celle_que_la_baissiere_traverse(session):
     assert _parts(_calcul(session, scenario)[1][e.id]) == pytest.approx(
         {("Prairie", False): 0.75, ("Cultures sarclées", False): 0.25}
     )
+
+
+def _sol(session, scenario, est, nord, cote, **attributs):
+    data = ElementCreate(
+        type_catalogue="zone_sol", primitive_geometrique="polygone", geometrie=_carre(est, nord, cote),
+        attributs=attributs,
+    )
+    return elements_service.creer_zone_sol(session, scenario.terrain, data)
+
+
+def _sols(b):
+    return {(s["sol"], s["general"]): s["part"] for s in b["sols"]}
+
+
+def test_ruissellement_selon_les_zones_de_sol(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    e = _baissiere(session, scenario, 0)
+    sans = _calcul(session, scenario)[1][e.id]
+    assert _sols(sans) == {("Limono-argileux", True): 1.0}
+
+    # Moitié ouest argileuse et boisée, moitié est au sol général, en prairie.
+    _sol(session, scenario, -100, -50, 100, texture="argileuse")
+    _zone(session, scenario, -100, -50, 100, "Boisé")
+    b = _calcul(session, scenario)[1][e.id]
+    sols = _sols(b)
+    assert sols["Argileux compact", False] == pytest.approx(0.5, abs=0.05)
+    assert sum(sols.values()) == pytest.approx(1)
+    # Le bois est sur l'argile : son coefficient est celui de l'argile, pas une moyenne.
+    c = {x["couverture"]: x["coefficient"] for x in b["couvertures"]}
+    pente = b["pente_pct"]
+    assert c["Boisé"] == pytest.approx(hydrologie.coefficient_decennal("Boisé", "Argileux compact", pente))
+    assert c["Prairie"] == pytest.approx(hydrologie.coefficient_decennal("Prairie", "Limono-argileux", pente))
+
+
+def test_infiltration_du_sol_sous_la_baissiere(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    e = _baissiere(session, scenario, 0)  # de -10 à 10
+    _sol(session, scenario, -100, -50, 100, texture="sableuse")  # moitié ouest
+    _sol(session, scenario, 5, -5, 10, infiltration_mm_h=0)  # quart est, mesuré : nul n'est pas vide
+    b = _calcul(session, scenario)[1][e.id]
+    assert b["hypotheses"]["infiltration_mm_h"] == pytest.approx(0.5 * 30 + 0.25 * 3.5)
+    assert "infiltration_mm_h" in b["hypotheses"]["estimees"]
+    # Un type de sol saisi vaut pour tout le bassin, et sous la baissière.
+    e.attributs = {**e.attributs, "type_sol": "Crayeux"}
+    b = _calcul(session, scenario)[1][e.id]
+    assert _sols(b) == {("Crayeux", False): 1.0} and b["hypotheses"]["infiltration_mm_h"] == 13
+
+
+def test_la_plus_petite_zone_de_sol_l_emporte(session):
+    scenario = _terrain(session, pente_nord=0.1)
+    e = _baissiere(session, scenario, 0)
+    _sol(session, scenario, -20, -20, 40, texture="argileuse")
+    # Celle-ci ne dit que la vitesse mesurée : la texture reste celle qui l'entoure.
+    _sol(session, scenario, -15, -5, 30, infiltration_mm_h=6)
+    _sol(session, scenario, -200, -200, 400, texture="sableuse")
+    b = _calcul(session, scenario)[1][e.id]
+    assert b["hypotheses"]["infiltration_mm_h"] == pytest.approx(6)
+    session.delete(scenario.terrain.mnt)
+    b = _calcul(session, scenario)[1][e.id]
+    assert _sols(b) == {("Argileux compact", False): 1.0}
 
 
 def test_une_baissiere_de_niveau_se_remplit_entierement_sur_un_relief_grossier(session):

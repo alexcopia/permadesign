@@ -1,7 +1,8 @@
 import { type Graphics, Matrix } from 'pixi.js'
 
-import type { Geometrie } from '../api/client'
+import type { ElementScenario, Geometrie } from '../api/client'
 import type { EtatCommentairesElement } from '../utils/commentaires'
+import { COULEUR_CONTOUR_SOL, couleurSol } from '../utils/sols'
 import { contourEllipse, contourMonde, pointReference, pointsAffichage } from './geometrieUtils'
 import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
@@ -250,6 +251,23 @@ export function dessinerZone(
     width: selectionnee ? 3 : 1,
     color: selectionnee ? COULEUR_SELECTION : assombrir(couleur),
   })
+}
+
+// Zone de sol : teinte de sa texture, contour en points pour ne pas se confondre
+// avec les zones du design.
+export function dessinerZoneSol(
+  g: Graphics,
+  geometrie: Geometrie,
+  attributs: ElementScenario['attributs'],
+  camera: Camera,
+  selectionnee: boolean,
+) {
+  if (geometrie.type !== 'polygone') return
+  const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  tracerPolyligne(g, points, true)
+  g.fill({ color: couleurSol(attributs), alpha: 0.5 })
+  tracerPolylignePointillee(g, [...points, points[0]], 3, 4)
+  g.stroke({ width: selectionnee ? 3 : 2, color: selectionnee ? COULEUR_SELECTION : COULEUR_CONTOUR_SOL })
 }
 
 // Sprite plat au point de référence (palier rapproché, spec 12.7 / 13.3).

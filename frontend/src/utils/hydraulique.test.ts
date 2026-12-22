@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { HydrauliqueBaissiere } from '../api/client'
-import { aideCouvertures, bilanZone, partRetenue, texteCouvertures, texteSurface, valeurRetenue, verdict } from './hydraulique'
+import { aideCouvertures, aideSols, bilanZone, partRetenue, texteCouvertures, texteSols, texteSurface, valeurRetenue, verdict } from './hydraulique'
+
+const espaces = (texte?: string) => texte?.replace(/\s/g, ' ')
 
 function baissiere(id: number, excedents: [number, number], plus: Partial<HydrauliqueBaissiere> = {}) {
   return {
@@ -61,12 +63,26 @@ describe('dimensionnement des baissières', () => {
     ]
     const hypotheses = { occupation: 'Boisé', estimees: ['occupation'] } as HydrauliqueBaissiere['hypotheses']
     const b = baissiere(1, [0, 0], { couvertures, hypotheses })
-    expect(texteCouvertures(b)).toBe('Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
-    expect(valeurRetenue(b, 'occupation')).toBe('Estimé : Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
+    expect(espaces(texteCouvertures(b))).toBe('Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
+    expect(espaces(valeurRetenue(b, 'occupation'))).toBe('Estimé : Boisé 62 %, Prairie 38 % (supposé), Imperméable < 1 %')
     expect(aideCouvertures(b)).toContain('boisé 35 %, prairie 36 %, imperméable 100 %. Supposé :')
     const saisie = baissiere(1, [0, 0], { couvertures: couvertures.slice(0, 1) })
     expect(texteCouvertures(saisie)).toBe('Boisé')
     expect(aideCouvertures(saisie)).not.toContain('Supposé')
+  })
+
+  it('dit sur quels sols est le bassin', () => {
+    const hypotheses = { infiltration_mm_h: 16.75, estimees: ['type_sol'] } as unknown as HydrauliqueBaissiere['hypotheses']
+    const sols = [
+      { sol: 'Argileux compact', part: 0.7, general: false },
+      { sol: 'Limono-argileux', part: 0.3, general: true },
+    ]
+    const b = baissiere(1, [0, 0], { sols, hypotheses })
+    expect(espaces(texteSols(b))).toBe('Argileux compact 70 %, Limono-argileux 30 % (sol général)')
+    expect(valeurRetenue({ ...b, hypotheses: { ...hypotheses, estimees: ['infiltration_mm_h'] } }, 'infiltration_mm_h')).toBe('Estimé : 16,8')
+    expect(aideSols(b)).toMatch(/16,8 mm\/h.*fiche du terrain/)
+    // Sans zone de sol, rien à distinguer.
+    expect(texteSols(baissiere(1, [0, 0], { sols: sols.slice(1) }))).toBe('Limono-argileux')
   })
 
   it('dit d’où vient la surface', () => {

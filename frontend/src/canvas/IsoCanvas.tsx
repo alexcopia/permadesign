@@ -24,6 +24,7 @@ import { useUIStore } from '../state/uiStore'
 import { decrireBaissiere } from '../utils/baissieres'
 import { formatterGps, grilleVersGps } from '../utils/geo'
 import { raisonPlan, refusDeplacement } from '../utils/messageEdition'
+import { COULEUR_CONTOUR_SOL, etiquetteSol, RAISON_SOL } from '../utils/sols'
 import { AnnotationsCouche } from './AnnotationsCouche'
 import { BoussoleNord } from './BoussoleNord'
 import { ancrageBulle, tenteDeplacement } from './bulle'
@@ -38,7 +39,7 @@ import {
   dessinerRectangleSelection,
   dessinerSolEtGrille,
 } from './couchesDessin'
-import { trierParProfondeur } from './depthSort'
+import { trierParEtendue, trierParProfondeur } from './depthSort'
 import {
   dessinerAlerte,
   dessinerBadge,
@@ -50,6 +51,7 @@ import {
   dessinerPointCle,
   dessinerTropPlein,
   dessinerZone,
+  dessinerZoneSol,
 } from './dessin'
 import { EchelleBarre } from './EchelleBarre'
 import { EchelleCarre } from './EchelleCarre'
@@ -239,13 +241,13 @@ export function IsoCanvas({
   const estGuilde = (e: ElementScenario) => Boolean(typesParSlug.get(e.type_catalogue)?.cultivable)
 
   const zones = scenario.elements.filter((e) => estZone(e) && e.visible)
+  const natureZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone
   const zonesPermacoles = zones
-    .filter((e) => typesParSlug.get(e.type_catalogue)?.est_zone === 'permacole')
+    .filter((e) => natureZone(e) === 'permacole')
     .sort((a, b) => Number(a.attributs?.numero_zone ?? 99) - Number(b.attributs?.numero_zone ?? 99))
-  const zonesFonctionnelles = zones.filter(
-    (e) => typesParSlug.get(e.type_catalogue)?.est_zone === 'fonctionnelle',
-  )
-  const contoursZonesPermacoles = zonesPermacoles
+  const zonesFonctionnelles = zones.filter((e) => natureZone(e) === 'fonctionnelle')
+  const zonesSol = trierParEtendue(zones.filter((e) => natureZone(e) === 'sol'))
+  const contoursAccrochage = [...zonesPermacoles, ...zonesSol]
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
     .map((g) => g.points)
@@ -265,7 +267,7 @@ export function IsoCanvas({
 
   const { outilArme, traceEnCours, poserClic, terminerTrace } = usePose({
     typesParSlug,
-    contoursZonesPermacoles,
+    contoursAccrochage,
     altRef,
     creer: actions.creer,
     projeter,
@@ -281,7 +283,8 @@ export function IsoCanvas({
   const peutEditer = !tropLoin && !vueTerrain && editable
   // De loin, seules les zones se dessinent et se remodèlent.
   const peutTracer = (slug: string) =>
-    peutEditer || (editable && !vueTerrain && editableDeLoin(typesParSlug.get(slug)))
+    actions.peutModifier(slug) &&
+    (peutEditer || (editable && !vueTerrain && editableDeLoin(typesParSlug.get(slug))))
   // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
   const survolActif = ficheSurvol || panneauxMasques
 
@@ -318,7 +321,8 @@ export function IsoCanvas({
   const elementsTries = trierParProfondeur(
     elementsCanvas.map((e) => ({ ...e, geometrie: geometrieAffichee(e).geometrie })),
   )
-  const zonesTriees = trierParProfondeur(zones)
+  // Les sols, dessinés par-dessus les autres zones, se touchent d'abord.
+  const zonesTriees = [...trierParProfondeur(zones.filter((e) => natureZone(e) !== 'sol')), ...zonesSol]
 
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
   const idsAvecRessources = useElementsAvecRessources(scenario)
@@ -433,11 +437,13 @@ export function IsoCanvas({
       return
     }
     setSelection([id])
-    if (peutEditer) {
+    const protege = !actions.peutModifier(elementsParId.get(id)?.type_catalogue ?? '')
+    if (peutEditer && !protege) {
       interactionRef.current = { mode: 'deplacement', elementId: id, geometrieInitiale: geometrie, mondeDepart: monde }
       return
     }
-    const message = refusDeplacement({ enDesign: editable, vueTerrain, tropLoin })
+    const message =
+      protege && peutEditer ? RAISON_SOL : refusDeplacement({ enDesign: editable, vueTerrain, tropLoin })
     if (message) interactionRef.current = { mode: 'deplacementRefuse', ecranDepart: ecran, message }
   }
 
@@ -596,7 +602,7 @@ export function IsoCanvas({
         }
         return
       case 'deplacement': {
-        const accroche = accrocher(monde, contoursZonesPermacoles, altRef.current)
+        const accroche = accrocher(monde, contoursAccrochage, altRef.current)
         const dx = arrondir(accroche.x - interaction.mondeDepart.x)
         const dy = arrondir(accroche.y - interaction.mondeDepart.y)
         setGeoTemporaire({
@@ -606,7 +612,7 @@ export function IsoCanvas({
         return
       }
       case 'poignee': {
-        const accroche = accrocher(monde, contoursZonesPermacoles, altRef.current)
+        const accroche = accrocher(monde, contoursAccrochage, altRef.current)
         setGeoTemporaire({
           id: interaction.elementId,
           geometrie: appliquerPoignee(interaction.geometrieInitiale, interaction.poignee, accroche),
@@ -751,6 +757,9 @@ export function IsoCanvas({
       }
       for (const zone of zonesFonctionnelles) {
         dessinerZone(g, geometrieAffichee(zone).geometrie, true, null, camera, enEvidence(zone.id))
+      }
+      for (const zone of zonesSol) {
+        dessinerZoneSol(g, geometrieAffichee(zone).geometrie, zone.attributs, camera, enEvidence(zone.id))
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -936,12 +945,15 @@ export function IsoCanvas({
   // Numéro de zone toujours affiché en texte, jamais porté par la seule couleur (spec 13.4).
   const etiquettesZones = zones.map((zone) => {
     const p = mondeVersEcran(pointReference(geometrieAffichee(zone).geometrie), camera)
-    const fonctionnelle = typesParSlug.get(zone.type_catalogue)?.est_zone === 'fonctionnelle'
+    const nature = natureZone(zone)
     const numero = zone.attributs?.numero_zone
-    const texte = fonctionnelle
-      ? (zone.nom ?? String(zone.attributs?.fonction ?? 'zone'))
-      : `Z${numero != null ? Number(numero).toLocaleString('fr-FR') : '?'}`
-    return { id: zone.id, texte, x: p.x, y: p.y, fonctionnelle }
+    const texte =
+      nature === 'sol'
+        ? etiquetteSol(zone)
+        : nature === 'fonctionnelle'
+          ? (zone.nom ?? String(zone.attributs?.fonction ?? 'zone'))
+          : `Z${numero != null ? Number(numero).toLocaleString('fr-FR') : '?'}`
+    return { id: zone.id, texte, x: p.x, y: p.y, nature }
   })
 
   // Étiquette d'altitude au milieu de chaque ligne de niveau visible.
@@ -1019,9 +1031,10 @@ export function IsoCanvas({
               x: e.x,
               y: e.y,
               anchor: 0.5,
-              style: e.fonctionnelle
-                ? { ...STYLE_ZONE, fill: 0x3d5266, fontStyle: 'italic' }
-                : { ...STYLE_ZONE, fill: COULEUR_CONTOUR_ZONE },
+              style:
+                e.nature === 'fonctionnelle'
+                  ? { ...STYLE_ZONE, fill: 0x3d5266, fontStyle: 'italic' }
+                  : { ...STYLE_ZONE, fill: e.nature === 'sol' ? COULEUR_CONTOUR_SOL : COULEUR_CONTOUR_ZONE },
               eventMode: 'none',
             }),
           )}

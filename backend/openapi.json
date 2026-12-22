@@ -1083,6 +1083,64 @@
         }
       }
     },
+    "/terrains/{terrain_id}/zones-sol": {
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Creer Zone Sol",
+        "description": "Zone de sol, commune à tous les scénarios du terrain. Elle se modifie et se\nsupprime ensuite comme un élément (propriétaire du terrain).",
+        "operationId": "creer_zone_sol_terrains__terrain_id__zones_sol_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElementCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/pedologie/reestimer": {
       "post": {
         "tags": [
@@ -7557,6 +7615,13 @@
             "type": "array",
             "title": "Couvertures"
           },
+          "sols": {
+            "items": {
+              "$ref": "#/components/schemas/SolOut"
+            },
+            "type": "array",
+            "title": "Sols"
+          },
           "debits": {
             "items": {
               "$ref": "#/components/schemas/DebitOut"
@@ -7635,6 +7700,7 @@
           "formules",
           "hypotheses",
           "couvertures",
+          "sols",
           "debits",
           "volumes",
           "capacite_m3",
@@ -9937,6 +10003,30 @@
           "timestamp"
         ],
         "title": "SignalementOut"
+      },
+      "SolOut": {
+        "properties": {
+          "sol": {
+            "type": "string",
+            "title": "Sol"
+          },
+          "part": {
+            "type": "number",
+            "title": "Part"
+          },
+          "general": {
+            "type": "boolean",
+            "title": "General"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sol",
+          "part",
+          "general"
+        ],
+        "title": "SolOut",
+        "description": "Part du bassin sur un type de sol."
       },
       "TerrainCreate": {
         "properties": {

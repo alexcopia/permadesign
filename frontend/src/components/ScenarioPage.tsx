@@ -17,6 +17,9 @@ import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useBaissieres } from '../canvas/useBaissieres'
 import { useVerrouEdition } from '../state/useVerrouEdition'
+import { useCalqueSols } from '../state/calqueSols'
+import { useSolsModifiables } from '../state/droitsSols'
+import { appliquerCalqueSols } from '../utils/sols'
 import { type ContexteEdition, messageEditionElement, raisonLecture } from '../utils/messageEdition'
 import { appliquerVisibiliteLocale } from '../utils/visibiliteLocale'
 import { AvancementCalcul } from './AvancementCalcul'
@@ -88,13 +91,13 @@ export function ScenarioPage() {
   // En lecture, masquer / afficher reste local à l'affichage (non enregistré).
   const visibiliteLocale = useUIStore((s) => s.visibiliteLocale)
   const effacerVisibiliteLocale = useUIStore((s) => s.effacerVisibiliteLocale)
-  const scenario = useMemo(
-    () =>
-      scenarioServeur && !edition.enDesign
-        ? appliquerVisibiliteLocale(scenarioServeur, visibiliteLocale)
-        : scenarioServeur,
-    [scenarioServeur, edition.enDesign, visibiliteLocale],
-  )
+  const { affiche: solsAffiches, solSelectionne } = useCalqueSols(scenarioServeur)
+  const solsModifiables = useSolsModifiables(scenarioServeur?.terrain_id ?? 0)
+  const scenario = useMemo(() => {
+    if (!scenarioServeur) return scenarioServeur
+    const visibles = edition.enDesign ? scenarioServeur : appliquerVisibiliteLocale(scenarioServeur, visibiliteLocale)
+    return appliquerCalqueSols(visibles, solsAffiches)
+  }, [scenarioServeur, edition.enDesign, visibiliteLocale, solsAffiches])
 
   const { signalements: baissieresSignalees } = useBaissieres(scenario, terrain)
 
@@ -155,6 +158,7 @@ export function ScenarioPage() {
     peutDemander: edition.peutDemander,
     estProprietaire: edition.estProprietaire,
     editeurActif: edition.editeurActif?.nom ?? null,
+    solProtege: solSelectionne && !solsModifiables,
     vueTerrain,
     tropLoin,
     zone: selectionIds.length === 1 && editableDeLoin(catalogue.types.find((t) => t.slug === typeSelection)),
@@ -226,6 +230,7 @@ export function ScenarioPage() {
             catalogue={catalogue}
             peutEditer={peutEditer}
             zonesSeulement={tropLoin && !vueTerrain}
+            solsModifiables={solsModifiables}
             raisonLectureSeule={raisonLectureSeule}
           />
         )}
@@ -270,7 +275,7 @@ export function ScenarioPage() {
                 <ElementPanel
                   scenario={scenario}
                   catalogue={catalogue}
-                  peutEditer={edition.enDesign}
+                  peutEditer={edition.enDesign && !contexteEdition.solProtege}
                   messageEdition={messageEditionElement(contexteEdition)}
                 />
               ))}

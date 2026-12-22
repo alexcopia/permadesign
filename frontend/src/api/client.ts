@@ -292,6 +292,8 @@ export const api = {
     }),
   creerElement: (scenarioId: number, data: ElementCreate) =>
     request<ElementScenario>(`/scenarios/${scenarioId}/elements`, post(data)),
+  creerZoneSol: (terrainId: number, data: ElementCreate) =>
+    request<ElementScenario>(`/terrains/${terrainId}/zones-sol`, post(data)),
   modifierElement: (elementId: number, data: ElementUpdate) =>
     request<ElementScenario>(`/elements/${elementId}`, put(data)),
   supprimerElement: (elementId: number) =>

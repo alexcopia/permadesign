@@ -29,6 +29,7 @@ import { analysePerspectives } from '../state/perspectives'
 import { useUIStore } from '../state/uiStore'
 import { cleAnnotation, cleElement, cleFlux } from '../utils/visibiliteLocale'
 import { nomAffiche } from '../utils/baissieres'
+import { etiquetteSol } from '../utils/sols'
 
 // Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
 // calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
@@ -85,6 +86,8 @@ export function LayersPanel({
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const afficherVecteursPente = useUIStore((s) => s.afficherVecteursPente)
   const setAfficherVecteursPente = useUIStore((s) => s.setAfficherVecteursPente)
+  const afficherSols = useUIStore((s) => s.afficherSols)
+  const setAfficherSols = useUIStore((s) => s.setAfficherSols)
   const { data: typesFlux } = useTypesFlux()
   const setVisibiliteLocale = useUIStore((s) => s.setVisibiliteLocale)
 
@@ -121,7 +124,7 @@ export function LayersPanel({
   }
 
   // Répartition dans les perspectives par défaut (logique partagée avec le rapport).
-  const { guildes, infrastructures, zonesPermacoles, zonesFonctionnelles, topologie, relief, hydrographie } =
+  const { guildes, infrastructures, zonesPermacoles, zonesFonctionnelles, zonesSol, topologie, relief, hydrographie } =
     analysePerspectives(scenario, catalogue)
   const toutesZones = [...zonesPermacoles, ...zonesFonctionnelles]
 
@@ -183,6 +186,15 @@ export function LayersPanel({
         {libelleType(e)}
         {e.categorie_erp === 'ELT' && ' (ELT)'}
         {e.terrain_id != null && ' (préexistant)'}
+      </button>
+    </div>
+  )
+
+  // Zone de sol : montrée ou masquée avec les autres, par le calque.
+  const rangSol = (e: ElementScenario) => (
+    <div key={e.id} className={`calque-ligne${selectionIds.includes(e.id) ? ' actif' : ''}`}>
+      <button type="button" className="calque-nom" onClick={() => selectionnerElement(e.id)}>
+        {e.nom ? `${e.nom} (${etiquetteSol({ ...e, nom: null })})` : etiquetteSol(e)}
       </button>
     </div>
   )
@@ -348,13 +360,18 @@ export function LayersPanel({
 
   // Œil maître : état et bascule globale de toutes les perspectives (= tous les
   // éléments, flux et annotations du scénario).
+  const elementsMasquables = scenario.elements.filter((e) => !zonesSol.includes(e))
   const etatsVisibles = [
-    ...scenario.elements.map((e) => e.visible),
+    ...elementsMasquables.map((e) => e.visible),
     ...scenario.flux.map((f) => f.visible),
     ...scenario.annotations.map((a) => a.visible),
   ]
-  const basculerTout = () =>
-    appliquerVisibilite(!etatsVisibles.every(Boolean), scenario.elements, scenario.flux, scenario.annotations)
+  const basculerTout = () => {
+    const afficher = !etatsVisibles.every(Boolean)
+    appliquerVisibilite(afficher, elementsMasquables, scenario.flux, scenario.annotations)
+    // Tout masquer masque aussi les sols ; ils ne reviennent qu'à la demande.
+    if (!afficher) setAfficherSols(false)
+  }
 
   return (
     <div className="calques">
@@ -428,6 +445,12 @@ export function LayersPanel({
             </div>
           </div>
         )}
+      </div>
+      <div className="perspective">
+        {enTete('sols', 'Sols du terrain', zonesSol.length, oeilGroupe(zonesSol.map(() => afficherSols)), () =>
+          setAfficherSols(!afficherSols),
+        )}
+        {corps('sols', zonesSol.map(rangSol), 'Aucune zone de sol : le sol est celui de la fiche du terrain.')}
       </div>
       <div className="perspective">
         {enTete('flux', 'Flux', scenario.flux.length, oeilGroupe(scenario.flux.map((f) => f.visible)), () =>

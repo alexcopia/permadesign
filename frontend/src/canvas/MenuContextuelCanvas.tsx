@@ -1,5 +1,6 @@
 import type { ScenarioDetail } from '../api/client'
 import { useUIStore } from '../state/uiStore'
+import { RAISON_SOL, ZONE_SOL } from '../utils/sols'
 import { MenuElement } from './MenuElement'
 import type { Point2D } from './projection'
 import { useActionBaissieres } from './useActionBaissieres'
@@ -39,6 +40,8 @@ export function MenuContextuelCanvas({
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
   const { elementId, fluxId } = menu
   const element = elementId != null ? scenario.elements.find((e) => e.id === elementId) : undefined
+  const raisonElement =
+    raisonLecture ?? (element && !actions.peutModifier(element.type_catalogue) ? RAISON_SOL : null)
   const actionEcoulement = useActionRelief(element, scenario, actions, raisonLecture)
   const actionBaissieres = useActionBaissieres(element, scenario, raisonLecture)
   const actionRelief = actionEcoulement ?? actionBaissieres
@@ -60,6 +63,7 @@ export function MenuContextuelCanvas({
       perspectives={scenario.perspectives}
       pressePapierVide={pressePapierVide}
       raisonLecture={raisonLecture}
+      raisonElement={raisonElement}
       raisonPlan={raisonPlan}
       commentable={scenario.version_consultee == null}
       onCommenter={surElement((id) =>
@@ -77,7 +81,7 @@ export function MenuContextuelCanvas({
         store.setDemandeTexture(true)
       })}
       actionRelief={actionRelief}
-      estSurface={typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse'}
+      estSurface={element?.type_catalogue !== ZONE_SOL && (typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse')}
       aAnnotation={annotations.length > 0}
       annotationAffichee={annotations.some((a) => a.visible)}
       onBasculerAnnotation={() => actions.basculerAnnotations(annotations)}

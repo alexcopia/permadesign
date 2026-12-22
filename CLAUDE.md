@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 230 tests
+npx vitest run        # 235 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 409 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 418 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -190,6 +190,15 @@ cd frontend && npm run generate:types                       # → src/types/api.
   2D : `CourantEau.tsx` (ticker Pixi, sens d'après `useAltitudeDesign`) ; 3D :
   `CourantDrape.tsx` (`useFrame`). Animation hors de React : aucun état par image.
   Préférence `uiStore.animations` (paramètres et `canvas/MenuVue.tsx`).
+- **Zones de sol** (spec 5.3 ; type `zone_sol`, `est_zone = 'sol'`) : éléments du
+  **terrain** (`terrain_id`), communs à ses scénarios. Créées par
+  `POST /terrains/{id}/zones-sol` (propriétaire seul ; un scénario les refuse),
+  modifiées et supprimées comme un élément du terrain. Hors évaluation. Calcul
+  d'eau : `hydraulique.Donnees.sols` / `infiltrations`, croisés avec la couverture
+  par surface du bassin (`BassinReleve.parts`) et sous la baissière (`bassins.le_long`).
+  Front : `utils/sols.ts` ; le calque (`state/calqueSols.ts`, `BasculeSols`) fixe
+  leur `visible` dans `ScenarioPage`, sans rien enregistrer ; droits :
+  `state/droitsSols.ts` (`actions.peutModifier`).
 - **Couverture du sol** des zones permacoles (`couverture_sol`, migration 0022) :
   pondère, par surface du bassin, le ruissellement vers les baissières
   (`hydraulique._couvertures`, `bassins.py`) ; la plus petite zone l'emporte,

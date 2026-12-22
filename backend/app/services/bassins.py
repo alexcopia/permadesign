@@ -8,6 +8,7 @@ import heapq
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import shapely
@@ -18,6 +19,14 @@ from .trace_baissieres import Altitude, ReliefLisse
 VOISINS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
+# Une couche décrit le terrain par des zones (valeur, forme) ; en cas de recouvrement,
+# la dernière l'emporte. Couverture du sol, type de sol…
+Couche = Sequence[tuple[Any, BaseGeometry]]
+# Part de la surface (ou de la longueur) pour chaque combinaison de valeurs, une par
+# couche ; None : hors de toute zone.
+Parts = dict[tuple, float]
+
+
 @dataclass
 class BassinReleve:
     surface_m2: float  # hors baissière elle-même
@@ -25,8 +34,7 @@ class BassinReleve:
     pente_chemin: float  # m/m, le long du plus long chemin
     pente_pct: float  # médiane du terrain
     tronque: bool  # l'eau arrive aussi d'au-delà du relief importé
-    # Part du bassin sous chaque couverture du sol ; None : non renseignée.
-    couvertures: dict[str | None, float] = field(default_factory=dict)
+    parts: Parts = field(default_factory=dict)
 
 
 # Relief où chercher l'eau. Sur un grand terrain, ses mailles deviendraient plus
@@ -109,15 +117,42 @@ def _etiqueter(relief: ReliefLisse, formes: list[tuple[int, BaseGeometry]]) -> n
     return etiquette
 
 
+def _parts(numeros: list[np.ndarray], couches: Sequence[Couche]) -> Parts:
+    """`numeros` : par couche, rang (1…) de la zone de chaque point ; 0 : aucune."""
+    tailles = [len(couche) + 1 for couche in couches]
+    nombres = np.bincount(np.ravel_multi_index(numeros, tailles))
+    parts: Parts = {}
+    for k in np.flatnonzero(nombres).tolist():
+        rangs = np.unravel_index(k, tailles)
+        cle = tuple(couche[r - 1][0] if r else None for r, couche in zip(rangs, couches))
+        parts[cle] = parts.get(cle, 0.0) + int(nombres[k]) / numeros[0].size
+    return parts
+
+
+PAS_LONG_M = 0.25
+
+
+def le_long(axe: BaseGeometry, couches: Sequence[Couche]) -> Parts:
+    """Ce que traverse `axe`, en part de sa longueur."""
+    n = max(math.ceil(axe.length / PAS_LONG_M), 8)
+    points = shapely.line_interpolate_point(axe, (np.arange(n) + 0.5) * axe.length / n)
+    numeros = []
+    for couche in couches:
+        numero = np.zeros(n, int)
+        for rang, (_, forme) in enumerate(couche, 1):
+            numero[shapely.contains(forme, points)] = rang
+        numeros.append(numero)
+    return _parts(numeros, couches)
+
+
 def bassins(
     relief: ReliefLisse,
     baissieres: dict[int, tuple[BaseGeometry, float]],
     autres: list[BaseGeometry],
-    couvertures: Sequence[tuple[str, BaseGeometry]] = (),
+    couches: Sequence[Couche] = (),
 ) -> dict[int, BassinReleve]:
     """Bassins des baissières (id → axe, largeur). Les `autres` ouvrages creusés
-    arrêtent aussi l'eau. `couvertures` du sol : en cas de recouvrement, la dernière
-    l'emporte."""
+    arrêtent aussi l'eau. `couches` : ce dont on relève les parts dans chaque bassin."""
     pas = relief.pas
     formes = [(-1, f) for f in autres] + [
         # Assez large pour qu'aucun chemin ne passe entre deux mailles.
@@ -125,8 +160,7 @@ def bassins(
         for i, (axe, largeur) in enumerate(baissieres.values())
     ]
     etiquette = _etiqueter(relief, formes)
-    noms = [None, *dict.fromkeys(nom for nom, _ in couvertures)]
-    couverture = _etiqueter(relief, [(noms.index(nom), forme) for nom, forme in couvertures]).ravel()
+    zones = [_etiqueter(relief, [(k, f) for k, (_, f) in enumerate(couche, 1)]).ravel() for couche in couches]
     puits = etiquette.ravel()
     aval = _receveurs(relief.z, etiquette != 0, pas)
     colonnes = relief.z.shape[1]
@@ -158,9 +192,7 @@ def bassins(
             pente_chemin=max(0.0, float(z[loin] - z[aval[loin]]) / longueur),
             pente_pct=100 * float(np.median(raideur[mailles])),
             tronque=bool(bord[mailles].any()),
-            couvertures={
-                noms[k]: n / mailles.size for k, n in enumerate(np.bincount(couverture[mailles]).tolist()) if n
-            },
+            parts=_parts([z[mailles] for z in zones], couches) if zones else {},
         )
     return resultat
 

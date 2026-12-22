@@ -9,6 +9,7 @@ from ..models import (
     ElementSupprime,
     GeometrieSnapshot,
     RendementSnapshot,
+    Terrain,
     TypeCatalogue,
     maintenant,
 )
@@ -28,6 +29,9 @@ from .instantanes import depuis_ligne, en_ligne
 from .scenarios import obtenir_scenario
 
 _adapter = TypeAdapter(Geometrie)
+
+# Nature (`est_zone`) des zones qui décrivent le sol du terrain.
+ZONE_DE_SOL = "sol"
 
 # Durée de conservation des éléments supprimés, bien au-delà d'une session
 # d'édition (l'historique d'annulation est vidé en quittant le scénario).
@@ -93,10 +97,37 @@ def _categorie_erp(type_catalogue: TypeCatalogue, demandee: str | None) -> str:
     return demandee or type_catalogue.categorie_erp_defaut
 
 
+def _refuser_zone_sol(type_catalogue: TypeCatalogue) -> None:
+    if type_catalogue.est_zone == ZONE_DE_SOL:
+        raise ValidationMetierError("Une zone de sol appartient au terrain, pas à un scénario")
+
+
+def creer_zone_sol(session: Session, terrain: Terrain, data: ElementCreate) -> Element:
+    """Zone de sol : décrit le terrain, commune à tous ses scénarios."""
+    type_catalogue = catalogue_service.obtenir_type(session, data.type_catalogue)
+    if type_catalogue.est_zone != ZONE_DE_SOL:
+        raise ValidationMetierError(f"« {type_catalogue.libelle} » n'est pas une zone de sol")
+    catalogue_service.valider_primitive(type_catalogue, data.primitive_geometrique, data.geometrie.type)
+    element = Element(
+        terrain_id=terrain.id,
+        type_catalogue=data.type_catalogue,
+        categorie_erp=type_catalogue.categorie_erp_defaut,
+        primitive_geometrique=data.primitive_geometrique,
+        geometrie=data.geometrie.model_dump(),
+        attributs=catalogue_service.valider_attributs(type_catalogue, data.attributs),
+        nom=data.nom,
+        description=data.description,
+    )
+    session.add(element)
+    session.flush()
+    return element
+
+
 def construire_element(session: Session, scenario_id: int, data: ElementCreate):
     """Valide et insère un Element, SANS recalcul des zones (usage : import en
     masse, où un seul recalcul est fait à la fin). Retourne (element, type)."""
     type_catalogue = catalogue_service.obtenir_type(session, data.type_catalogue)
+    _refuser_zone_sol(type_catalogue)
     catalogue_service.valider_primitive(
         type_catalogue, data.primitive_geometrique, data.geometrie.type
     )
@@ -195,6 +226,7 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
                 "utilisez l'annulation (Ctrl+Z) pour revenir en arrière."
             )
         nouveau_type = catalogue_service.obtenir_type(session, data.type_catalogue)
+        _refuser_zone_sol(nouveau_type)
         catalogue_service.valider_primitive(
             nouveau_type, element.primitive_geometrique, element.geometrie["type"]
         )

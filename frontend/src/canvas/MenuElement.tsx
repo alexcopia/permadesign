@@ -16,6 +16,7 @@ export function MenuElement({
   perspectives,
   pressePapierVide,
   raisonLecture,
+  raisonElement,
   raisonPlan,
   commentable,
   onCommenter,
@@ -42,6 +43,8 @@ export function MenuElement({
   pressePapierVide: boolean
   // Pourquoi la conception n'est pas modifiable (sans le stylo) ; null sinon.
   raisonLecture: string | null
+  // Pourquoi cet élément-ci ne peut être supprimé, stylo tenu ou non ; null sinon.
+  raisonElement: string | null
   // Pourquoi on ne peut pas éditer à la souris sur le plan (coller) ; null sinon.
   raisonPlan: string | null
   // Faux en consultation d'une version : les commentaires visent le scénario vivant.
@@ -279,8 +282,8 @@ export function MenuElement({
           <button
             type="button"
             className="menu-action menu-action-danger"
-            disabled={lecture}
-            title={raisonLecture ?? undefined}
+            disabled={raisonElement !== null}
+            title={raisonElement ?? undefined}
             onMouseEnter={() => setSous(null)}
             onClick={() => {
               onSupprimer()

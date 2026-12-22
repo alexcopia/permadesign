@@ -34,6 +34,8 @@ import type {
   Terrain,
   TypeCatalogue,
 } from '../api/client'
+import { ZONE_SOL } from '../utils/sols'
+import { trierParEtendue } from '../canvas/depthSort'
 import { contourMonde, ajouterSommet, arrondir, pointReference, pointsAffichage, supprimerSommet, translater } from '../canvas/geometrieUtils'
 import {
   appliquerPoignee,
@@ -154,17 +156,20 @@ export function useInteractions3D({
   const visibles = scenario.elements
     .filter((e) => e.visible)
     .map((e) => ({ ...e, geometrie: geometrieAffichee(e) }))
-  const contoursZonesPermacoles = scenario.elements
-    .filter((e) => e.visible && typesParSlug.get(e.type_catalogue)?.est_zone === 'permacole')
+  const contoursAccrochage = scenario.elements
+    .filter((e) => e.visible && ['permacole', 'sol'].includes(typesParSlug.get(e.type_catalogue)?.est_zone ?? ''))
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
     .map((g) => g.points)
 
   const selectionPrincipale = selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
 
+  const remodelable =
+    selectionPrincipale !== null && peutEditer && actions.peutModifier(selectionPrincipale.type_catalogue)
+
   const { outilArme, traceEnCours, poserClic, terminerTrace } = usePose({
     typesParSlug,
-    contoursZonesPermacoles,
+    contoursAccrochage,
     altRef,
     creer: actions.creer,
     projeter: (p) => projecteur()(p),
@@ -185,8 +190,8 @@ export function useInteractions3D({
     return camera && rs ? projecteur3D(camera, taille, relief, rs) : () => ({ x: -1e6, y: -1e6 })
   }
 
-  // Éléments au premier plan d'abord (plus proches de la caméra), puis zones :
-  // elementSousCurseur teste du dernier au premier.
+  // Éléments au premier plan d'abord (plus proches de la caméra), puis zones, sols
+  // en tête : elementSousCurseur teste du dernier au premier.
   const candidats = () => {
     const camera = cameraRef.current
     const distanceCamera = (e: ElementScenario) => {
@@ -196,7 +201,11 @@ export function useInteractions3D({
     }
     const tri = (liste: ElementScenario[]) =>
       liste.map((e) => ({ e, d: distanceCamera(e) })).sort((a, b) => b.d - a.d).map((x) => x.e)
-    return { elements: tri(visibles.filter((e) => !estZone(e))), zones: tri(visibles.filter(estZone)) }
+    const estSol = (e: ElementScenario) => e.type_catalogue === ZONE_SOL
+    return {
+      elements: tri(visibles.filter((e) => !estZone(e))),
+      zones: [...tri(visibles.filter((e) => estZone(e) && !estSol(e))), ...trierParEtendue(visibles.filter(estSol))],
+    }
   }
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D, projeter: Projecteur) => {
     const { elements, zones } = candidats()
@@ -247,7 +256,7 @@ export function useInteractions3D({
       return
     }
 
-    if (outilArme && peutEditer) {
+    if (outilArme && peutEditer && actions.peutModifier(outilArme.type)) {
       consommer(e)
       poserClic(monde, e.ctrlKey || e.metaKey)
       return
@@ -256,7 +265,7 @@ export function useInteractions3D({
     const ctrl = e.ctrlKey || e.metaKey
 
     // 1. Poignées de la sélection courante (Alt+clic = suppression de sommet).
-    if (selectionPrincipale && peutEditer) {
+    if (selectionPrincipale && remodelable) {
       const geometrie = geometrieAffichee(selectionPrincipale)
       const poignee = poigneeSousCurseur(geometrie, ecran, projeter)
       if (poignee) {
@@ -288,7 +297,7 @@ export function useInteractions3D({
         return
       }
       setSelection([cible.id])
-      if (peutEditer) {
+      if (peutEditer && actions.peutModifier(cible.type_catalogue)) {
         interactionRef.current = {
           mode: 'deplacement',
           elementId: cible.id,
@@ -329,7 +338,7 @@ export function useInteractions3D({
     }
     const point = sol(ecran)
     if (!point) return
-    const accroche = accrocher(point.monde, contoursZonesPermacoles, altRef.current)
+    const accroche = accrocher(point.monde, contoursAccrochage, altRef.current)
     if (interaction.mode === 'deplacement') {
       const dx = arrondir(accroche.x - interaction.mondeDepart.x)
       const dy = arrondir(accroche.y - interaction.mondeDepart.y)
@@ -410,7 +419,7 @@ export function useInteractions3D({
     const ecran = ecranDe(e)
     const point = sol(ecran)
     if (!point) return
-    if (selectionPrincipale && peutEditer && !outilArme) {
+    if (selectionPrincipale && remodelable && !outilArme) {
       const geometrie = selectionPrincipale.geometrie
       const arete = areteSousCurseur(geometrie, ecran, projecteur())
       if (arete !== null) {
@@ -496,6 +505,7 @@ export function useInteractions3D({
     actions,
     projecteur,
     peutEditer,
+    remodelable,
     selectionPrincipale: selectionPrincipale ? { ...selectionPrincipale, geometrie: geometrieAffichee(selectionPrincipale) } : null,
     outilArme,
     traceEnCours,

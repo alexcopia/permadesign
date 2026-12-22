@@ -55,15 +55,31 @@ const ORIGINES_SURFACE: Record<HydrauliqueBaissiere['origine_surface'], string> 
 export const texteSurface = (b: HydrauliqueBaissiere, unites: SystemeUnites) =>
   `${formatterSurfaceM2(Math.round(b.surface_alimentation_m2), unites)} (${ORIGINES_SURFACE[b.origine_surface]})`
 
-// Couverture du sol du bassin, d'après les zones permacoles ou la saisie.
-export function texteCouvertures(b: HydrauliqueBaissiere): string {
-  return b.couvertures
-    .map(({ couverture, part, supposee }) => {
+// Composition du bassin : nom, part s'il y en a plusieurs, mention éventuelle.
+function texteParts(parts: { nom: string; part: number; mention: string | false }[]): string {
+  return parts
+    .map(({ nom, part, mention }) => {
       // Une part infime reste dite, sans paraître nulle.
       const pct = part < 0.01 ? '< 1' : nombre(100 * part, 0)
-      return `${couverture}${b.couvertures.length > 1 ? ` ${pct} %` : ''}${supposee ? ' (supposé)' : ''}`
+      return `${nom}${parts.length > 1 ? ` ${pct}\u00a0%` : ''}${mention ? ` (${mention})` : ''}`
     })
     .join(', ')
+}
+
+// Couverture du sol du bassin, d'après les zones permacoles ou la saisie.
+export const texteCouvertures = (b: HydrauliqueBaissiere) =>
+  texteParts(b.couvertures.map((c) => ({ nom: c.couverture, part: c.part, mention: c.supposee && 'supposé' })))
+
+// Types de sol du bassin, d'après les zones de sol, la fiche du terrain ou la saisie.
+export const texteSols = (b: HydrauliqueBaissiere) =>
+  texteParts(b.sols.map((s) => ({ nom: s.sol, part: s.part, mention: b.sols.length > 1 && s.general && 'sol général' })))
+
+export function aideSols(b: HydrauliqueBaissiere): string {
+  const infiltration = `Sous la baissière, l’eau s’infiltre à ${nombre(b.hypotheses.infiltration_mm_h, 1)} mm/h.`
+  const general = b.sols.some((s) => s.general)
+    ? ' Hors des zones de sol dessinées sur le plan, c’est le sol de la fiche du terrain.'
+    : ''
+  return `Sol de la surface d’alimentation. ${infiltration}${general}`
 }
 
 // Infobulle : le ruissellement que chaque couverture apporte.
@@ -98,6 +114,7 @@ export function valeurRetenue(b: HydrauliqueBaissiere | undefined, cle: string):
   if (!b || valeur == null) return undefined
   const estimee = b.hypotheses.estimees.includes(cle)
   if (cle === 'occupation' && estimee) return `Estimé : ${texteCouvertures(b)}`
-  const texte = typeof valeur === 'number' ? nombre(valeur, 3) : String(valeur)
+  if (cle === 'type_sol' && estimee) return `Estimé : ${texteSols(b)}`
+  const texte = typeof valeur === 'number' ? nombre(valeur, estimee && cle === 'infiltration_mm_h' ? 1 : 3) : String(valeur)
   return estimee ? `Estimé : ${texte}` : `De la zone : ${texte}`
 }

@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { api, type Indicateurs, type ScenarioDetail } from '../api/client'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
+import { ZONE_SOL } from '../utils/sols'
 
 // Barre de « ressources » au-dessus de la carte, façon jeu de construction :
 // compteurs iconographiés des indicateurs clés du scénario (spec 12.16), du
@@ -155,7 +156,7 @@ export function BarreRessources({ scenario, nbSignalements }: { scenario: Scenar
       <Compteur
         icone="elements"
         teinte="#8a7556"
-        valeur={nombre(scenario.elements.length)}
+        valeur={nombre(scenario.elements.filter((e) => e.type_catalogue !== ZONE_SOL).length)}
         libelle="Éléments"
         detail={<span>{scenario.flux.length} flux entre éléments</span>}
         panneau="calques"

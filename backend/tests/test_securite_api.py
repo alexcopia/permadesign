@@ -80,6 +80,10 @@ SANS_COMPTE = {"/auth/login", "/auth/register", "/integrations/import"}
 # Corps valides des routes dont la garde est dans le corps de la fonction (la
 # validation du corps passe avant).
 CORPS = {
+    ("POST", "/terrains/{terrain_id}/zones-sol"): {
+        "type_catalogue": "zone_sol", "primitive_geometrique": "polygone",
+        "geometrie": {"type": "polygone", "points": [[0, 0], [1, 0], [1, 1]]},
+    },
     ("POST", "/terrains/{terrain_id}/scenarios"): {"nom": "S"},
     ("PUT", "/terrains/{terrain_id}/limites"): {"contour": [[0, 0], [1, 0], [1, 1]]},
     ("PUT", "/terrains/{terrain_id}/climat"): {

@@ -27,6 +27,7 @@ import {
 import { attendreRelecture, elementEnCache, retenirSaisie } from '../state/saisiesEnCours'
 import { useUIStore } from '../state/uiStore'
 import { type EtatCommentairesElement, etatsCommentairesParElement } from '../utils/commentaires'
+import { ZONE_SOL } from '../utils/sols'
 import { getToken, setToken } from './token'
 
 // --- Authentification & profil ---
@@ -496,10 +497,11 @@ export function useDefinirScenarioReference() {
   })
 }
 
-export function useCreerElement(scenarioId: number) {
-  const invalider = useInvalidationScenario(scenarioId)
+export function useCreerElement({ id, terrain_id }: Pick<ScenarioDetail, 'id' | 'terrain_id'>) {
+  const invalider = useInvalidationScenario(id)
   return useMutation({
-    mutationFn: (data: ElementCreate) => api.creerElement(scenarioId, data),
+    mutationFn: (data: ElementCreate) =>
+      data.type_catalogue === ZONE_SOL ? api.creerZoneSol(terrain_id, data) : api.creerElement(id, data),
     onSuccess: invalider,
   })
 }

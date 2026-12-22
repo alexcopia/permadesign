@@ -5,7 +5,8 @@
 import { Application, Container, Graphics, Text } from 'pixi.js'
 
 import type { Catalogue, ElementScenario, FluxScenario, Geometrie } from '../../api/client'
-import { dessinerElement, dessinerFleche, dessinerZone, tracerPolyligne } from '../dessin'
+import { COULEUR_CONTOUR_SOL, etiquetteSol } from '../../utils/sols'
+import { dessinerElement, dessinerFleche, dessinerZone, dessinerZoneSol, tracerPolyligne } from '../dessin'
 import { pointReference } from '../geometrieUtils'
 import { COULEUR_FLUX, iconeDuType } from '../iconRegistry'
 import {
@@ -195,6 +196,10 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
   for (const e of donnees.aDessiner) {
     const z = estZone(e)
     if (!z) continue
+    if (z === 'sol') {
+      dessinerZoneSol(g, e.geometrie, e.attributs, camera, false)
+      continue
+    }
     const numero = e.attributs?.numero_zone != null ? Number(e.attributs.numero_zone) : null
     dessinerZone(g, e.geometrie, z === 'fonctionnelle', numero, camera, false)
   }
@@ -228,6 +233,8 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
     if (z === 'permacole') {
       const numero = e.attributs?.numero_zone
       ajouterTexte(racine, `Z${numero != null ? Number(numero) : '?'}`, pointReference(e.geometrie), camera, STYLE_ZONE)
+    } else if (z === 'sol') {
+      ajouterTexte(racine, etiquetteSol(e), pointReference(e.geometrie), camera, { ...STYLE_ZONE, fill: COULEUR_CONTOUR_SOL })
     } else if (z === 'fonctionnelle') {
       ajouterTexte(racine, e.nom ?? 'zone', pointReference(e.geometrie), camera, { ...STYLE_ZONE, fill: 0x3d5266 })
     } else if (e.type_catalogue === 'ligne_niveau') {

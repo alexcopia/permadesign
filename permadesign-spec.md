@@ -130,6 +130,11 @@ Deux types distincts au sein de la catégorie Zone :
 
   Elle fixe la part de la pluie qui ruisselle vers les baissières (6.7), selon la surface qu'elle occupe dans leur bassin. Dans des zones qui se recouvrent, la plus petite l'emporte.
 - **Zone fonctionnelle libre** : délimitation d'usage sans numérotation (ex. zone humide, zone d'ombre), peut se superposer librement avec les zones permacoles ou entre elles.
+- **Zone de sol** : texture, profondeur exploitable et vitesse d'infiltration d'une partie du terrain. Le sol n'est pas un choix de conception :
+  - elle appartient au **Terrain** (9), commune à tous ses scénarios, et seul le **propriétaire du terrain** la crée, la modifie ou la supprime, comme la fiche Sol (11.4) ;
+  - hors de toute zone de sol, c'est le sol de la fiche du terrain ; une poche dans une autre zone l'emporte (la plus petite), pour les seules valeurs qu'elle renseigne ;
+  - elle détermine le ruissellement et l'infiltration des baissières (6.7), n'entre pas dans l'évaluation, et figure dans les versions des scénarios ;
+  - un **calque** « Sols » (2D, 3D), masqué par défaut, les montre ensemble ; il s'affiche de lui-même quand on en dessine ou en sélectionne une.
 
 **Les zones ne sont pas des éléments du design** : ce sont des repères pour lire le terrain (charge de travail, placement des éléments). Leur surface est un indicateur propre, transmis à l'évaluation (`est_zone`), mais elle ne s'additionne jamais à la surface des éléments qu'elles recouvrent (surface totale, ratios).
 
@@ -244,9 +249,10 @@ Une estimation manuelle est explicitement marquée comme telle dans `methode`, j
 | Grandeur | Calcul |
 | --- | --- |
 | Surface d'alimentation | Écoulement au plus pentu sur le relief : ce qui arrive à la baissière avant toute autre baissière ou ouvrage ; signalée si elle dépasse le relief étudié (sur un terrain de plus de 9 km², les environs des baissières, 500 m au moins, pour garder des mailles de 3 m). Sans relief : longueur × espacement. |
-| Type de sol | D'après la pédologie du terrain : sableux, crayeux, limono-argileux, argileux compact |
+| Type de sol du bassin | Sableux, crayeux, limono-argileux ou argileux compact, d'après la texture des zones de sol (5.3), chacune pour sa part de la surface d'alimentation ; ailleurs, celle de la fiche du terrain (11.4). Sans relief : ce que la baissière traverse. Un type saisi sur la baissière ou sa zone vaut pour tout le bassin. |
+| Vitesse d'infiltration | Sous la baissière, en moyenne sur sa longueur : mesurée dans la zone de sol, sinon type d'après sa texture ; ailleurs, d'après la fiche du terrain |
 | Couverture du sol du bassin | Celle des zones permacoles (5.3), chacune pour sa part de la surface d'alimentation ; **prairie** ailleurs, signalée « supposé ». Sans relief : ce que la baissière traverse. Une couverture saisie sur la baissière ou sa zone vaut pour tout le bassin. |
-| Coefficient de ruissellement décennal | Moyenne des couvertures, pondérée par la surface (tableau ci-dessous) : couverture × pente × sol. Crayeux, absent des sources : moyenne du sable et du limon. |
+| Coefficient de ruissellement décennal | Moyenne pondérée par la surface de chaque couple couverture × sol (tableau ci-dessous), selon la pente. Crayeux, absent des sources : moyenne du sable et du limon. |
 | Coefficient centennal | `C = 0,8 (1 − P0 / P100)`, `P0 = (1 − C10 / 0,8) P10` (Sétra) |
 | Temps de concentration | Cemagref, Giandotti, Kirpich, Mockus, Passini, Turazza ou Ventura. D'office : Kirpich jusqu'à 1 km² dès 3 % de pente, sinon Cemagref ; Giandotti, Ventura puis Passini au-delà. 6 min au moins. |
 | Pluie décennale | Montana `i = a·t^(−b)`, coefficients régionaux de l'instruction technique de 1977 (I, II, III), ou ceux de la station Météo-France saisis à la main |
@@ -576,6 +582,7 @@ En lecture, la fiche Élément désactive les champs de conception, et le menu c
 
 - **Zones permacoles numérotées (5.3)** : dégradé **mono-teinte**, vert très pâle (zone 1) à vert profond (zone 5) — variation de clarté uniquement, jamais de changement de teinte. Le numéro de zone est **toujours** affiché en texte sur la zone, jamais porté par la seule couleur.
 - **Zones fonctionnelles libres** : famille de teinte distincte des verts (ex. bleu-gris désaturé), pour ne jamais se confondre visuellement avec le zonage permacole.
+- **Zones de sol** : teintes de terre selon la texture, écrite en étiquette, et contour en points.
 - **Badges de signalement (12.6)** : forme distincte (icône, pas une simple pastille de couleur), teinte bleu ou orange plutôt que rouge/vert.
 - **Distinction esquisse / vérifié terrain (12.5)** : encodée par le style de trait (pointillé/plein), pas par la couleur, cohérent avec ce qui était déjà pressenti.
 - **Neutres et fond** : blanc cassé, beige naturel, gris chaud — pas de blanc pur ni de noir pur.

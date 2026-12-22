@@ -13,6 +13,7 @@ const types = new Map<string, TypeCatalogue>(
   [
     { slug: 'fosse', categories_menu: ['topologie', 'eau'], icone: { couleur: '#8a6a4c', couleur_contour: '#5f4832', forme: 'trait' } },
     { slug: 'mare', categories_menu: ['eau'], icone: { couleur: '#6e94a8', couleur_contour: '#4a6b7d', forme: 'goutte' } },
+    { slug: 'zone_sol', est_zone: 'sol', categories_menu: ['zone'], icone: { couleur: '#a5795a' } },
     { slug: 'zone_permacole', est_zone: 'permacole', categories_menu: ['zone'], icone: { couleur: '#5d8a54' } },
   ].map((t) => [t.slug, t as unknown as TypeCatalogue]),
 )
@@ -38,6 +39,14 @@ describe('construireRendus', () => {
     const courant = rendus.find((r) => r.genre === 'courant') as RenduCourant
     expect(courant.demiLargeurM).toBeCloseTo(0.4)
     expect(courant.trace.map((p) => p.x)).toEqual([0, 4])
+  })
+
+  it('zone de sol : teinte et libellé de sa texture', () => {
+    const carre = { type: 'polygone', points: [[0, 0], [5, 0], [5, 5], [0, 5]] }
+    const zone = element(1, 'zone_sol', carre, { attributs: { texture: 'argileuse' } })
+    const { rendus, libelles } = construireRendus([zone], types, null, RS, false)
+    expect(rendus[0]).toMatchObject({ couleur: 0x7d4038, pointille: true })
+    expect(libelles.map((l) => l.texte)).toEqual(['argileuse'])
   })
 
   it('surfaces : zone permacole libellée, éléments masqués ignorés, points en pastille', () => {

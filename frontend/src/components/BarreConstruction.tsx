@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { Catalogue, PrimitiveGeometrique, TypeCatalogue } from '../api/client'
 import { editableDeLoin } from '../canvas/lod'
 import { useUIStore } from '../state/uiStore'
+import { RAISON_SOL, ZONE_SOL } from '../utils/sols'
 import { IconeCategorie } from './IconeCategorie'
 import { VignetteType } from './VignetteType'
 
@@ -66,12 +67,15 @@ export function BarreConstruction({
   catalogue,
   peutEditer,
   zonesSeulement,
+  solsModifiables,
   raisonLectureSeule,
 }: {
   catalogue: Catalogue
   peutEditer: boolean
   // De loin : les zones restent disponibles.
   zonesSeulement: boolean
+  // Propriétaire du terrain : lui seul en dessine les zones de sol.
+  solsModifiables: boolean
   raisonLectureSeule?: string
 }) {
   const outilArme = useUIStore((s) => s.outilArme)
@@ -95,7 +99,8 @@ export function BarreConstruction({
     return () => window.removeEventListener('keydown', fermer)
   }, [choixPrimitive])
   const posable = (slug: string) =>
-    peutEditer || (zonesSeulement && editableDeLoin(catalogue.types.find((t) => t.slug === slug)))
+    (slug !== ZONE_SOL || solsModifiables) &&
+    (peutEditer || (zonesSeulement && editableDeLoin(catalogue.types.find((t) => t.slug === slug))))
   const construisible = (slug: string) => posable(slug) || Boolean(VARIANTES[slug]?.some((v) => posable(v.type)))
   const sousChoix = choixPrimitive && construisible(choixPrimitive.slug) ? choixPrimitive : null
 
@@ -141,7 +146,7 @@ export function BarreConstruction({
           className={`tuile-construction${actif ? ' actif' : ''}${libre ? ' libre' : ''}`}
           disabled={!construisible(type.slug)}
           onClick={(e) => cliquerType(type, e.currentTarget)}
-          title={construisible(type.slug) ? `Construire : ${type.libelle}` : (raisonLectureSeule ?? type.libelle)}
+          title={construisible(type.slug) ? `Construire : ${type.libelle}` : ((type.slug === ZONE_SOL && !solsModifiables ? RAISON_SOL : raisonLectureSeule) ?? type.libelle)}
         >
           <VignetteType type={type} />
           <span className="tuile-libelle">{type.libelle}</span>

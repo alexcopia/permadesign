@@ -4,6 +4,8 @@
 // le remodeler sur le plan, à la souris, demande en plus la vue esquisse et un
 // zoom suffisant (grille visible).
 
+import { RAISON_SOL } from './sols'
+
 export interface ContextePlan {
   vueTerrain: boolean
   // Zoom trop éloigné pour éditer sur le plan (canvas 2D seulement).
@@ -19,6 +21,8 @@ export interface ContexteEdition extends ContextePlan {
   // A le droit de demander le stylo.
   peutDemander: boolean
   estProprietaire: boolean
+  // Zone de sol, sur le terrain de quelqu'un d'autre.
+  solProtege?: boolean
   // Nom de l'utilisateur qui tient le stylo, s'il y en a un autre.
   editeurActif: string | null
 }
@@ -53,6 +57,7 @@ export function refusDeplacement(c: ContextePlan & { enDesign: boolean }): strin
 export function messageEditionElement(c: ContexteEdition): string | null {
   const lecture = raisonLecture(c)
   if (lecture) return c.versionConsultee ? lecture : `${lecture} Vous pouvez le commenter.`
+  if (c.solProtege) return RAISON_SOL
   const deplacementSeul = c.zone && !c.vueTerrain
   const plan = raisonPlan(c, deplacementSeul ? 'déplacer la zone sur le plan' : 'déplacer ou remodeler l’élément sur le plan')
   return plan && `Champs modifiables. ${plan}`

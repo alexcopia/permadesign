@@ -24,6 +24,7 @@ import { useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BAISSIERE, nomAffiche, REGLAGES_TRACE, ZONE_BAISSIERES } from '../utils/baissieres'
+import { ZONE_SOL } from '../utils/sols'
 import { Aide } from './Aide'
 import { BoutonCommentairesElement, CommentairesElement } from './Commentaires'
 import { FicheBaissiere, FicheZoneBaissieres } from './FicheBaissiere'
@@ -274,6 +275,7 @@ function DetailElement({
   const estPreexistant = element.terrain_id != null
   // Zone : repère, toujours GNR. Sa catégorie ERP n'apprend rien, on la tait.
   const estZone = type?.est_zone != null
+  const estSol = element.type_catalogue === ZONE_SOL
 
   const [nom, setNom] = useState(element.nom ?? '')
   const [description, setDescription] = useState(element.description ?? '')
@@ -286,10 +288,12 @@ function DetailElement({
   const demandeTexture = useUIStore((s) => s.demandeTexture)
   const setDemandeTexture = useUIStore((s) => s.setDemandeTexture)
   const [texModal, setTexModal] = useState<null | 'primaire' | 'secondaire'>(null)
+  // La couleur d'une zone de sol dit sa texture.
   const estSurface =
-    element.geometrie.type === 'polygone' ||
-    element.geometrie.type === 'cercle' ||
-    element.geometrie.type === 'ellipse'
+    !estSol &&
+    (element.geometrie.type === 'polygone' ||
+      element.geometrie.type === 'cercle' ||
+      element.geometrie.type === 'ellipse')
   const couleurType = `#${iconeDuType(type).couleur.toString(16).padStart(6, '0')}`
   const couleurEffective = element.couleur ?? couleurType
   useEffect(() => {
@@ -465,7 +469,11 @@ function DetailElement({
               </span>
             )}
             <span>{element.primitive_geometrique}</span>
-            {estPreexistant && <span title="Préexistant (Terrain)">préexistant</span>}
+            {estSol ? (
+              <span title="Donnée du terrain, commune à tous ses scénarios">terrain</span>
+            ) : (
+              estPreexistant && <span title="Préexistant (Terrain)">préexistant</span>
+            )}
           </span>
         </div>
       </div>
@@ -483,11 +491,13 @@ function DetailElement({
       <FicheBaissiere scenario={scenario} element={element} />
       {/* Le tracé en place, pas celui qui se calcule. */}
       {estZoneBaissieres && <FicheZoneBaissieres scenario={scenario} zone={elementServeur} peutEditer={peutEditer} />}
-      <p className="hint">
-        Zone permacole : {zoneNumero != null ? `Z${zoneNumero.toLocaleString('fr-FR')}` : '—'}
-        {element.zones_fonctionnelles_ids.length > 0 &&
-          ` · ${element.zones_fonctionnelles_ids.length} zone(s) fonctionnelle(s)`}
-      </p>
+      {!estSol && (
+        <p className="hint">
+          Zone permacole : {zoneNumero != null ? `Z${zoneNumero.toLocaleString('fr-FR')}` : '—'}
+          {element.zones_fonctionnelles_ids.length > 0 &&
+            ` · ${element.zones_fonctionnelles_ids.length} zone(s) fonctionnelle(s)`}
+        </p>
+      )}
       {element.source_externe && (
         <p className="hint" title="Objet lié dans le système source : un réimport de cette source met à jour cet élément">
           Lié à « {element.source_externe} » :{' '}
@@ -582,7 +592,7 @@ function DetailElement({
                 .filter(
                   (t) =>
                     t.slug === 'element_libre' ||
-                    (!t.masque_toolbar && t.primitives.includes(element.primitive_geometrique)),
+                    (!t.masque_toolbar && t.slug !== ZONE_SOL && t.primitives.includes(element.primitive_geometrique)),
                 )
                 .map((t) => (
                   <option key={t.slug} value={t.slug}>
@@ -624,7 +634,7 @@ function DetailElement({
           </>
         )}
 
-        {element.geometrie.type === 'polygone' && (
+        {!estSol && element.geometrie.type === 'polygone' && (
           <ArrondiAngles scenario={scenario} element={element} />
         )}
         {element.geometrie.type === 'ligne' && (
@@ -760,30 +770,34 @@ function DetailElement({
 
       <RessourcesLiees scenario={scenario} element={element} />
 
-      <h3>Capture terrain</h3>
-      {element.derniere_capture ? (
-        <div className="hint">
-          <p>
-            Dernière capture : {new Date(element.derniere_capture.timestamp).toLocaleDateString('fr-FR')}{' '}
-            ({element.derniere_capture.source})
-          </p>
-          {ecart && (
-            <p>
-              Écart : déplacement{' '}
-              {ecart.deplacement_m != null ? `${ecart.deplacement_m.toFixed(2)} m` : '—'}
-              {ecart.taux_recouvrement != null &&
-                ` · recouvrement ${(ecart.taux_recouvrement * 100).toFixed(0)} %`}
-              {ecart.variation_aire != null &&
-                ` · Δaire ${(ecart.variation_aire * tailleCellule ** 2).toFixed(2)} m²`}
-            </p>
+      {!estSol && (
+        <>
+          <h3>Capture terrain</h3>
+          {element.derniere_capture ? (
+            <div className="hint">
+              <p>
+                Dernière capture : {new Date(element.derniere_capture.timestamp).toLocaleDateString('fr-FR')}{' '}
+                ({element.derniere_capture.source})
+              </p>
+              {ecart && (
+                <p>
+                  Écart : déplacement{' '}
+                  {ecart.deplacement_m != null ? `${ecart.deplacement_m.toFixed(2)} m` : '—'}
+                  {ecart.taux_recouvrement != null &&
+                    ` · recouvrement ${(ecart.taux_recouvrement * 100).toFixed(0)} %`}
+                  {ecart.variation_aire != null &&
+                    ` · Δaire ${(ecart.variation_aire * tailleCellule ** 2).toFixed(2)} m²`}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="hint">Aucune capture (positionnement d'esquisse seul).</p>
           )}
-        </div>
-      ) : (
-        <p className="hint">Aucune capture (positionnement d'esquisse seul).</p>
+          <button type="button" onClick={simulerCapture}>
+            Simuler une capture terrain (mock PermaGuild)
+          </button>
+        </>
       )}
-      <button type="button" onClick={simulerCapture}>
-        Simuler une capture terrain (mock PermaGuild)
-      </button>
 
       {peutEditer && (
         <>

@@ -16,6 +16,7 @@ import {
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
 import { BasculeAlertes } from '../canvas/BasculeAlertes'
 import { BasculeRessources } from '../canvas/BasculeRessources'
+import { BasculeSols } from '../canvas/BasculeSols'
 import { EchelleBarre } from '../canvas/EchelleBarre'
 import { ancrageBulle } from '../canvas/bulle'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
@@ -197,7 +198,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
               relief={relief ?? null}
               rs={rs}
               selection={interactions.selectionPrincipale}
-              peutEditer={interactions.peutEditer}
+              peutEditer={interactions.remodelable}
               outilArme={interactions.outilArme}
               typeOutil={
                 interactions.outilArme ? interactions.typesParSlug.get(interactions.outilArme.type) : undefined
@@ -218,6 +219,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         <BasculeRessources />
         <BasculeCommentaires />
         <BasculeAlertes />
+        <BasculeSols />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
         </button>

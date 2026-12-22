@@ -51,6 +51,8 @@ def construire_payload(session: Session, scenario: Scenario) -> dict:
 
     elements = elements_du_scenario(session, scenario)
     types = {e.type_catalogue: obtenir_type(session, e.type_catalogue) for e in elements}
+    # Les zones de sol décrivent le terrain : ni élément, ni zonage du design.
+    elements = [e for e in elements if types[e.type_catalogue].est_zone != elements_service.ZONE_DE_SOL]
 
     # Regroupements détaillés (spec 8) : un élément qui a des enfants est évalué
     # par l'agrégation de ses enfants ; ses propres estimations (surface,

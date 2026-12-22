@@ -16,6 +16,7 @@ from .models import (
 )
 from .schemas.element import CaptureTerrainCreate
 from .schemas.geometrie import GeometrieCercle
+from .schemas.pedologie import TEXTURES
 from .services import elements as elements_service
 from .services import hydrologie, securite
 from .services import zones as zones_service
@@ -309,6 +310,43 @@ TYPES_CATALOGUE: list[dict] = [
             {"cle": "fonction", "libelle": "Fonction", "type": "texte"},
         ],
         "icone": {"couleur": "#7c8fa0", "couleur_contour": "#55677a", "forme": "losange"},
+        "categories_menu": ["zone"],
+    },
+    {
+        # Donnée du terrain, commune à ses scénarios (services/elements.creer_zone_sol).
+        "slug": "zone_sol",
+        "libelle": "Zone de sol",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "GNR",
+        "est_zone": "sol",
+        "schema_attributs": [
+            {
+                "cle": "texture",
+                "libelle": "Texture",
+                "type": "liste",
+                "choix": list(TEXTURES),
+                "aide": "Vide : celle de la zone de sol qui l'entoure, sinon de la fiche du terrain",
+            },
+            {
+                "cle": "profondeur_cm",
+                "libelle": "Profondeur exploitable",
+                "type": "nombre",
+                "unite": "cm",
+                "decimales": 0,
+                "min": 0,
+                "max": 500,
+            },
+            {
+                "cle": "infiltration_mm_h",
+                "libelle": "Vitesse d'infiltration",
+                "type": "nombre",
+                "unite": "mm/h",
+                "decimales": 1,
+                "min": 0,
+                "aide": "Mesurée sur place (essai d'infiltration) ; vide : estimée d'après la texture",
+            },
+        ],
+        "icone": {"couleur": "#a5795a", "couleur_contour": "#6b4a33", "forme": "losange"},
         "categories_menu": ["zone"],
     },
     # --- Topologie (relief et gestion de l'eau) ----------------------------

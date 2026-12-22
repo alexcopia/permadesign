@@ -6,12 +6,14 @@ import { useUIStore } from '../state/uiStore'
 import { BAISSIERE, nomAffiche } from '../utils/baissieres'
 import {
   aideCouvertures,
+  aideSols,
   bilanZone,
   formaterDebit,
   formaterVolume,
   LIBELLES_PLUIE,
   partRetenue,
   texteCouvertures,
+  texteSols,
   texteSurface,
   valeurRetenue,
   verdict,
@@ -72,6 +74,11 @@ export function HydrauliqueDeBaissiere({
           <Aide texte={aideCouvertures(b)} />
         </dt>
         <dd>{texteCouvertures(b)}</dd>
+        <dt title={aideSols(b)}>
+          Type de sol
+          <Aide texte={aideSols(b)} />
+        </dt>
+        <dd>{texteSols(b)}</dd>
         <dt>Volume retenu, pleine</dt>
         <dd>{formaterVolume(b.capacite_m3)}</dd>
         <dt>Infiltrée en</dt>
