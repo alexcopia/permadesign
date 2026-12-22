@@ -17,7 +17,7 @@ from .models import (
 from .schemas.element import CaptureTerrainCreate
 from .schemas.geometrie import GeometrieCercle
 from .services import elements as elements_service
-from .services import securite
+from .services import hydrologie, securite
 from .services import zones as zones_service
 
 
@@ -48,6 +48,102 @@ CATEGORIES_MENU = [
     ("energie", "Énergie", 7),
     ("zone", "Zone", 8),
     ("topologie", "Topologie", 9),
+]
+
+# Hypothèses du dimensionnement hydraulique (spec 6.7), sur une baissière ou sur
+# toute sa zone. Vides, elles sont estimées d'après le terrain.
+HYPOTHESES_HYDRAULIQUES = [
+    {"cle": "occupation", "libelle": "Occupation du sol en amont", "type": "liste", "choix": list(hydrologie.OCCUPATIONS)},
+    {"cle": "type_sol", "libelle": "Type de sol", "type": "liste", "choix": list(hydrologie.SOLS)},
+    {
+        "cle": "infiltration_mm_h",
+        "libelle": "Vitesse d'infiltration",
+        "type": "nombre",
+        "unite": "mm/h",
+        "decimales": 1,
+        "min": 0,
+        "aide": "Mesurée sur place de préférence (essai d'infiltration)",
+    },
+    {"cle": "formule_tc", "libelle": "Temps de concentration", "type": "liste", "choix": list(hydrologie.FORMULES)},
+    {
+        "cle": "duree_pluie_min",
+        "libelle": "Durée de l'averse (volumes)",
+        "type": "nombre",
+        "unite": "min",
+        "decimales": 0,
+        "min": 6,
+        "max": 1440,
+    },
+    {
+        "cle": "region_pluie",
+        "libelle": "Région de pluviométrie",
+        "type": "liste",
+        "choix": list(hydrologie.REGIONS),
+        "aide": "I : moitié nord et Bretagne ; II : sud-ouest et est ; III : Méditerranée",
+    },
+    {"cle": "montana_a10", "libelle": "Montana a, 10 ans", "type": "nombre", "unite": "mm/min", "decimales": 3, "min": 0},
+    {"cle": "montana_b10", "libelle": "Montana b, 10 ans", "type": "nombre", "decimales": 3, "min": 0, "max": 0.99},
+    {"cle": "montana_a100", "libelle": "Montana a, 100 ans", "type": "nombre", "unite": "mm/min", "decimales": 3, "min": 0},
+    {
+        "cle": "montana_b100",
+        "libelle": "Montana b, 100 ans",
+        "type": "nombre",
+        "decimales": 3,
+        "min": 0,
+        "max": 0.99,
+        "aide": "Coefficients de la station Météo-France la plus proche, si vous les avez",
+    },
+]
+HYPOTHESES_HYDRAULIQUES = [{**c, "groupe": "hydraulique"} for c in HYPOTHESES_HYDRAULIQUES]
+SURFACE_ALIMENTATION = {
+    "cle": "surface_alimentation_m2",
+    "libelle": "Surface d'alimentation",
+    "type": "nombre",
+    "unite": "m²",
+    "decimales": 0,
+    "min": 1,
+    "aide": "À préciser si l'eau vient de plus loin que le relief importé",
+    "groupe": "hydraulique",
+}
+
+# Communes à la baissière et à la zone, qui les transmet aux siennes.
+DIMENSIONS_BAISSIERE = [
+    {
+        "cle": "largeur_m",
+        "libelle": "Largeur",
+        "type": "nombre",
+        "unite": "m",
+        "decimales": 2,
+        "min": 0.2,
+        "aide": "Habituellement 0,6 à 1,5 m",
+    },
+    {
+        "cle": "profondeur_m",
+        "libelle": "Profondeur",
+        "type": "nombre",
+        "unite": "m",
+        "decimales": 2,
+        "min": 0.05,
+        "aide": "Habituellement 0,3 à 0,5 m",
+    },
+    {
+        "cle": "hauteur_bourrelet_m",
+        "libelle": "Hauteur du bourrelet (tertre)",
+        "type": "nombre",
+        "unite": "m",
+        "decimales": 2,
+        "min": 0.05,
+        "aide": "Fait de la terre extraite : plus il est haut, plus il est étroit",
+    },
+    {
+        "cle": "largeur_trop_plein_m",
+        "libelle": "Largeur du trop-plein",
+        "type": "nombre",
+        "unite": "m",
+        "decimales": 2,
+        "min": 0.1,
+        "aide": "Vide : 1 m",
+    },
 ]
 
 TYPES_CATALOGUE: list[dict] = [
@@ -222,11 +318,66 @@ TYPES_CATALOGUE: list[dict] = [
         "primitives": ["ligne"],
         "categorie_erp_defaut": "WRK",
         "schema_attributs": [
-            {"cle": "profondeur_m", "libelle": "Profondeur", "type": "nombre", "unite": "m"},
-            {"cle": "largeur_m", "libelle": "Largeur", "type": "nombre", "unite": "m"},
-            {"cle": "sur_courbe_niveau", "libelle": "Sur courbe de niveau", "type": "booleen"},
+            {"cle": "numero", "libelle": "Numéro (BS)", "type": "nombre", "decimales": 0, "min": 1, "masque": True},
+            *DIMENSIONS_BAISSIERE,
+            {
+                "cle": "trop_plein",
+                "libelle": "Trop-plein à l'extrémité",
+                "type": "liste",
+                "choix": ["A", "B"],
+                "aide": "Point de sortie de l'eau en excès, où le bourrelet s'interrompt",
+            },
+            SURFACE_ALIMENTATION,
+            *HYPOTHESES_HYDRAULIQUES,
+            # Empreinte du tracé automatique : dit si la baissière a été retouchée.
+            {"cle": "signature", "libelle": "Tracé automatique", "type": "texte", "masque": True},
         ],
         "icone": {"couleur": "#5f8aa0", "couleur_contour": "#3f6070", "forme": "trait"},
+        "categories_menu": ["topologie", "eau"],
+    },
+    {
+        # Zone dont le logiciel trace les baissières (spec 6.6). Repère, comme
+        # toute zone ; choisie depuis la tuile « Baissière ».
+        "slug": "zone_baissieres",
+        "libelle": "Zone de baissières",
+        "primitives": ["polygone"],
+        "categorie_erp_defaut": "GNR",
+        "est_zone": "fonctionnelle",
+        "masque_toolbar": True,
+        "schema_attributs": [
+            {
+                "cle": "denivele_m",
+                "libelle": "Dénivelé moyen entre deux baissières",
+                "type": "nombre",
+                "unite": "m",
+                "decimales": 2,
+                "min": 0.05,
+                "aide": "Règle leur espacement ; vide : selon la pente (20 m en pente faible, 5 m dès 15 %)",
+            },
+            {
+                "cle": "espacement_m",
+                "libelle": "Espacement (sans relief)",
+                "type": "nombre",
+                "unite": "m",
+                "decimales": 1,
+                "min": 3,
+                "aide": "Seulement si le relief n'est pas importé, ou s'il est plat",
+            },
+            {
+                "cle": "pente_pct",
+                "libelle": "Pente vers le trop-plein",
+                "type": "nombre",
+                "unite": "%",
+                "decimales": 2,
+                "min": 0,
+                "max": 3,
+                "aide": "Vide ou 0 : de niveau, l'eau s'infiltre sur toute la longueur",
+            },
+            *DIMENSIONS_BAISSIERE,
+            *HYPOTHESES_HYDRAULIQUES,
+            {"cle": "pente_terrain_pct", "libelle": "Pente moyenne", "type": "nombre", "unite": "%", "masque": True},
+        ],
+        "icone": {"couleur": "#5f8aa0", "couleur_contour": "#3f6070", "forme": "losange"},
         "categories_menu": ["topologie", "eau"],
     },
     {
@@ -599,7 +750,13 @@ def seed_si_vide(session: Session) -> None:
         categorie_erp="WRK",
         primitive_geometrique="ligne",
         geometrie={"type": "ligne", "points": [[15.5, 3], [19.5, 4], [23.5, 6]], "mode": "courbe"},
-        attributs={"profondeur_m": 0.4, "largeur_m": 0.6, "sur_courbe_niveau": True},
+        attributs={
+            "numero": 1,
+            "largeur_m": 0.6,
+            "profondeur_m": 0.4,
+            "hauteur_bourrelet_m": 0.4,
+            "trop_plein": "B",
+        },
         nom="Baissière du versant",
     )
     ajouter(

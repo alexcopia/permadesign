@@ -1,6 +1,7 @@
 // Actions d'édition du canvas qui modifient le scénario côté serveur, chacune
 // enregistrée dans l'historique annuler/rétablir (state/historique.ts).
 
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
 import {
@@ -22,9 +23,12 @@ import {
   useSupprimerAnnotation,
   useSupprimerFlux,
 } from '../api/hooks'
+import { genererBaissieres } from '../state/avancementCalcul'
+import { signalerEchec, signalerTrace } from '../state/generationBaissieres'
 import { commandeCreation, commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
 import { restaurerElements, supprimerElements, useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
+import { ZONE_BAISSIERES } from '../utils/baissieres'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { cleAnnotation } from '../utils/visibiliteLocale'
 import { arrondir, pointReference } from './geometrieUtils'
@@ -45,12 +49,12 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const supprimerAnnotation = useSupprimerAnnotation(scenario.id)
   const supprimerFlux = useSupprimerFlux(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
+  const queryClient = useQueryClient()
 
   // Historise un lot d'éléments créés (annuler = suppression, refaire =
   // restauration avec les mêmes ids).
   const historiserCreations = useCallback(
-    (label: string, crees: ElementScenario[]) => {
-      const ids = crees.map((e) => e.id)
+    (label: string, ids: number[]) => {
       enregistrer(
         commandeCreation(
           label,
@@ -62,14 +66,35 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
     [enregistrer],
   )
 
+  // Crée un élément ; une zone de baissières est tracée dans la foulée. Rend les
+  // ids créés dans l'ordre où les supprimer (les baissières, puis leur zone).
+  const creerAvecSuite = useCallback(
+    async (data: ElementCreate): Promise<{ cree: ElementScenario; ids: number[] }> => {
+      const cree = await creerElement.mutateAsync(data)
+      if (cree.type_catalogue !== ZONE_BAISSIERES) return { cree, ids: [cree.id] }
+      try {
+        const resultat = await genererBaissieres(cree.id, false)
+        signalerTrace(cree, resultat)
+        return { cree, ids: [...resultat.creees, cree.id] }
+      } catch (e) {
+        // La zone reste : ses réglages permettent de réessayer.
+        signalerEchec(cree, e)
+        return { cree, ids: [cree.id] }
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
+      }
+    },
+    [creerElement, queryClient, scenario.id],
+  )
+
   // Crée un élément (valeurs par défaut topo injectées) et l'historise.
   const creer = useCallback(
     async (data: ElementCreate, label = 'Création'): Promise<ElementScenario> => {
-      const cree = await creerElement.mutateAsync(appliquerDefautsTopo(data))
-      historiserCreations(label, [cree])
+      const { cree, ids } = await creerAvecSuite(appliquerDefautsTopo(data))
+      historiserCreations(label, ids)
       return cree
     },
-    [creerElement, historiserCreations],
+    [creerAvecSuite, historiserCreations],
   )
 
   // Supprime des éléments (annuler = restauration).
@@ -103,6 +128,14 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
     [scenario.flux, scenario.id, supprimerFlux, enregistrer],
   )
 
+  // Une zone de baissières redessinée ne déplace pas les siennes : on le dit.
+  const rappelerRetrace = (id: number, geometrie: Geometrie) => {
+    if (scenario.elements.find((e) => e.id === id)?.type_catalogue !== ZONE_BAISSIERES) return
+    useUIStore
+      .getState()
+      .afficherBulle('Zone modifiée : clic droit › « Régénérer les baissières »', pointReference(geometrie))
+  }
+
   // Modifie la géométrie d'un élément sans attendre le serveur (ajout ou
   // suppression de sommet).
   const modifierGeometrie = (id: number, avant: Geometrie, apres: Geometrie, label: string) => {
@@ -110,6 +143,7 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
     enregistrer(
       commandeModif(label, (g: Geometrie) => api.modifierElement(id, { geometrie: g }), avant, apres),
     )
+    rappelerRetrace(id, apres)
   }
 
   // Valide une géométrie modifiée par glissement (déplacement, poignée) : attend
@@ -126,6 +160,7 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
           await api.modifierElement(id, { geometrie: apres })
         },
       })
+      rappelerRetrace(id, apres)
     }
   }
 
@@ -141,11 +176,16 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
     async (dx: number, dy: number) => {
       const presse = useUIStore.getState().pressePapier
       const crees: ElementScenario[] = []
-      for (const src of presse) crees.push(await creerElement.mutateAsync(proprietesCopie(src, dx, dy)))
+      const ids: number[] = []
+      for (const src of presse) {
+        const { cree, ids: suite } = await creerAvecSuite(proprietesCopie(src, dx, dy))
+        crees.push(cree)
+        ids.push(...suite)
+      }
       useUIStore.getState().setSelection(crees.map((e) => e.id))
-      historiserCreations('Collage', crees)
+      historiserCreations('Collage', ids)
     },
-    [creerElement, historiserCreations],
+    [creerAvecSuite, historiserCreations],
   )
 
   // Ctrl+V : une copie indépendante par élément, décalée progressivement à

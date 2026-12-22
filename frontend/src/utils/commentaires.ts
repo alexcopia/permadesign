@@ -1,4 +1,5 @@
 import type { Commentaire, ElementScenario } from '../api/client'
+import { reperesBaissiere } from './baissieres'
 
 // Commentaires des lecteurs à l'intention des designers (pas de la conception,
 // à la différence des annotations). Les designers (rôle éditeur ou
@@ -23,8 +24,9 @@ export function signatureCommentaire(commentaire: Pick<Commentaire, 'auteur_nom'
 }
 
 // Nom lisible d'un élément (nom propre, sinon son type).
-export function libelleElement(element: Pick<ElementScenario, 'nom' | 'type_catalogue'>): string {
-  if (element.nom) return element.nom
+export function libelleElement(element: Pick<ElementScenario, 'nom' | 'type_catalogue'> & Partial<Pick<ElementScenario, 'attributs'>>): string {
+  const nom = element.nom || reperesBaissiere(element)?.bs
+  if (nom) return nom
   const t = element.type_catalogue.replace(/_/g, ' ')
   return t.charAt(0).toUpperCase() + t.slice(1)
 }

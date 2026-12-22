@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Element, Signalement, TypeCatalogue
 from ..schemas.geometrie import Geometrie
+from .baissieres import ZONE_BAISSIERES
 from .geometrie import forme_shapely, point_reference
 
 _adapter = TypeAdapter(Geometrie)
@@ -34,7 +35,10 @@ def zones_du_scenario(session: Session, scenario_id: int) -> tuple[list[Element]
         )
     ).all()
     permacoles = [e for e in elements if slugs[e.type_catalogue] == "permacole"]
-    fonctionnelles = [e for e in elements if slugs[e.type_catalogue] == "fonctionnelle"]
+    # Une zone de baissières ne dit pas l'usage du sol : on n'y « appartient » pas.
+    fonctionnelles = [
+        e for e in elements if slugs[e.type_catalogue] == "fonctionnelle" and e.type_catalogue != ZONE_BAISSIERES
+    ]
     return permacoles, fonctionnelles
 
 

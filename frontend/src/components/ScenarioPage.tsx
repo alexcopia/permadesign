@@ -12,12 +12,14 @@ import {
   useTypesFlux,
 } from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
-import { vueTropLoin } from '../canvas/lod'
+import { editableDeLoin, vueTropLoin } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
+import { useBaissieres } from '../canvas/useBaissieres'
 import { useVerrouEdition } from '../state/useVerrouEdition'
 import { type ContexteEdition, messageEditionElement, raisonLecture } from '../utils/messageEdition'
 import { appliquerVisibiliteLocale } from '../utils/visibiliteLocale'
+import { AvancementCalcul } from './AvancementCalcul'
 import { BarreConstruction } from './BarreConstruction'
 import { BarreRessources } from './BarreRessources'
 import { DashboardPanel } from './DashboardPanel'
@@ -94,6 +96,8 @@ export function ScenarioPage() {
     [scenarioServeur, edition.enDesign, visibiliteLocale],
   )
 
+  const { signalements: baissieresSignalees } = useBaissieres(scenario, terrain)
+
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
 
@@ -120,7 +124,13 @@ export function ScenarioPage() {
     }
   }, [selectionFluxId, selectionIds, panneauEpingle, setPanneau])
 
-  if (isLoading || !catalogue) return <p className="page-message">Chargement…</p>
+  if (isLoading || !catalogue)
+    return (
+      <div className="page-message">
+        <p>Chargement…</p>
+        <AvancementCalcul scenarioId={id} />
+      </div>
+    )
   if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
@@ -128,6 +138,8 @@ export function ScenarioPage() {
   // Une version ne montre que son instantané : pas d'indicateurs, signalements
   // ni notation (calculés sur l'état actuel).
   const onglets = version ? ONGLETS.filter((o) => o.cle === 'element' || o.cle === 'calques') : ONGLETS
+  const signalementsBaissieres = version ? [] : baissieresSignalees
+  const nbSignalements = scenario.nb_signalements_en_attente + signalementsBaissieres.length
   const signalementsAffiches = version ? [] : (signalements ?? [])
   const panneauAffiche = onglets.some((o) => o.cle === panneau) ? panneau : 'element'
   // Édition sur le plan possible uniquement en mode design (droits + verrou), à
@@ -136,6 +148,7 @@ export function ScenarioPage() {
   const vueTerrain = vueGeometrie !== 'esquisse'
   const tropLoin = vueTropLoin({ moteur3D, camera })
   const peutEditer = edition.enDesign && !tropLoin && !vueTerrain
+  const typeSelection = scenario.elements.find((e) => e.id === selectionIds[0])?.type_catalogue
   const contexteEdition: ContexteEdition = {
     versionConsultee: version !== null,
     enDesign: edition.enDesign,
@@ -144,13 +157,14 @@ export function ScenarioPage() {
     editeurActif: edition.editeurActif?.nom ?? null,
     vueTerrain,
     tropLoin,
+    zone: selectionIds.length === 1 && editableDeLoin(catalogue.types.find((t) => t.slug === typeSelection)),
   }
   // Pourquoi la construction est momentanément impossible (barre de construction).
   const raisonLectureSeule =
     vueTerrain
       ? 'Repassez en vue « esquisse » pour construire.'
       : tropLoin
-        ? 'Zoomez pour construire (grille visible).'
+        ? 'De loin, seules les zones se dessinent : zoomez pour construire le reste.'
         : undefined
 
   return (
@@ -158,7 +172,7 @@ export function ScenarioPage() {
       <ScenarioHeader
         scenario={scenario}
         catalogue={catalogue}
-        nbSignalements={scenario.nb_signalements_en_attente}
+        nbSignalements={nbSignalements}
         edition={edition}
         onOuvrirParametres={() => setParametresOuverts(true)}
       />
@@ -186,7 +200,7 @@ export function ScenarioPage() {
             barre de construction en bas. Mode viewer épuré : pas de catalogue
             hors mode design ; panneaux masquables (hamburger). */}
         <div className="scene-centrale">
-        {!panneauxMasques && !version && <BarreRessources scenario={scenario} />}
+        {!panneauxMasques && !version && <BarreRessources scenario={scenario} nbSignalements={nbSignalements} />}
         {moteur3D ? (
           <Suspense fallback={<div className="canvas-wrapper" />}>
             <Carte3D
@@ -211,6 +225,7 @@ export function ScenarioPage() {
           <BarreConstruction
             catalogue={catalogue}
             peutEditer={peutEditer}
+            zonesSeulement={tropLoin && !vueTerrain}
             raisonLectureSeule={raisonLectureSeule}
           />
         )}
@@ -228,8 +243,8 @@ export function ScenarioPage() {
               >
                 <IconeOnglet cle={o.cle} />
                 <span>{o.libelle}</span>
-                {o.cle === 'signalements' && scenario.nb_signalements_en_attente > 0 && (
-                  <span className="pastille">{scenario.nb_signalements_en_attente}</span>
+                {o.cle === 'signalements' && nbSignalements > 0 && (
+                  <span className="pastille">{nbSignalements}</span>
                 )}
               </button>
             ))}
@@ -268,7 +283,11 @@ export function ScenarioPage() {
               />
             )}
             {panneauAffiche === 'signalements' && (
-              <SignalementsPanel scenario={scenario} signalements={signalements ?? []} />
+              <SignalementsPanel
+                scenario={scenario}
+                signalements={signalements ?? []}
+                baissieres={signalementsBaissieres}
+              />
             )}
             {panneauAffiche === 'tableau_bord' && <DashboardPanel scenario={scenario} />}
             {panneauAffiche === 'notation' && <NotationPanel scenario={scenario} />}

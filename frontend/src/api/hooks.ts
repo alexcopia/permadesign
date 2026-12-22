@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
 import {
@@ -14,6 +14,7 @@ import {
   type LivraisonCreate,
   type MotDePasseUpdate,
   type PedologieSaisie,
+  type PrecipitationsSaisie,
   type ProfilUpdate,
   type RegisterRequest,
   type ScenarioCreate,
@@ -23,6 +24,7 @@ import {
   type TerrainUpdate,
   type VersionCreate,
 } from './client'
+import { attendreRelecture, elementEnCache, retenirSaisie } from '../state/saisiesEnCours'
 import { useUIStore } from '../state/uiStore'
 import { type EtatCommentairesElement, etatsCommentairesParElement } from '../utils/commentaires'
 import { getToken, setToken } from './token'
@@ -193,7 +195,34 @@ export function useSaisirClimat(terrainId: number) {
   return useMutation({
     mutationFn: (data: ClimatSaisie | null) =>
       data ? api.saisirClimat(terrainId, data) : api.reestimerClimat(terrainId),
-    onSuccess: (c) => qc.setQueryData(['terrains', terrainId, 'climat'], c),
+    onSuccess: (c) => {
+      qc.setQueryData(['terrains', terrainId, 'climat'], c)
+      // Estimées, les pluies mensuelles en découlent.
+      return qc.invalidateQueries({ queryKey: ['terrains', terrainId, 'precipitations'] })
+    },
+  })
+}
+
+// Cumuls mensuels de pluie du terrain, estimés ou saisis.
+export function usePrecipitations(terrainId: number) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'precipitations'],
+    queryFn: () => api.obtenirPrecipitations(terrainId),
+    enabled: terrainId > 0,
+    staleTime: Infinity,
+  })
+}
+
+export function useSaisirPrecipitations(terrainId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: PrecipitationsSaisie | null) =>
+      data ? api.saisirPrecipitations(terrainId, data) : api.reestimerPrecipitations(terrainId),
+    onSuccess: (p) => {
+      qc.setQueryData(['terrains', terrainId, 'precipitations'], p)
+      // Saisies, elles donnent la pluie annuelle du climat.
+      return qc.invalidateQueries({ queryKey: ['terrains', terrainId, 'climat'] })
+    },
   })
 }
 
@@ -223,6 +252,17 @@ export function useModeleTerrain(scenarioId: number, actif = true) {
     queryKey: ['scenarios', scenarioId, 'modele-terrain'],
     queryFn: () => api.obtenirModeleTerrain(scenarioId),
     enabled: actif && scenarioId > 0,
+  })
+}
+
+// Dimensionnement des baissières. Sous la clé du scénario, comme le modelé ; relu à
+// chaque ouverture de fiche (la pluie et le sol du terrain ont pu changer).
+export function useHydraulique(scenario: ScenarioDetail) {
+  return useQuery({
+    queryKey: ['scenarios', scenario.id, 'hydraulique'],
+    queryFn: () => api.obtenirHydraulique(scenario.id),
+    enabled: scenario.version_consultee == null,
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -469,6 +509,13 @@ export function useModifierElement(scenarioId: number) {
   return useMutation({
     mutationFn: ({ elementId, data }: { elementId: number; data: ElementUpdate }) =>
       api.modifierElement(elementId, data),
+    // La fiche montre la valeur saisie jusqu'à la fin du recalcul qu'elle entraîne.
+    onMutate: ({ elementId, data }) => ({
+      oublier: retenirSaisie(elementEnCache(queryClient, scenarioId, elementId), elementId, data),
+    }),
+    onSettled: (_resultat, _erreur, _variables, contexte) => {
+      if (contexte) void attendreRelecture(queryClient, scenarioId).finally(contexte.oublier)
+    },
     onSuccess: (elementMisAJour) => {
       // Réinjecte l'élément retourné avant l'invalidation pour éviter tout
       // retour visuel à l'ancienne position au relâchement d'un drag.

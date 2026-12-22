@@ -8,6 +8,8 @@ export interface ContextePlan {
   vueTerrain: boolean
   // Zoom trop éloigné pour éditer sur le plan (canvas 2D seulement).
   tropLoin: boolean
+  // Une zone se remodèle à toute distance, mais ne se déplace que de près.
+  zone?: boolean
 }
 
 export interface ContexteEdition extends ContextePlan {
@@ -51,6 +53,7 @@ export function refusDeplacement(c: ContextePlan & { enDesign: boolean }): strin
 export function messageEditionElement(c: ContexteEdition): string | null {
   const lecture = raisonLecture(c)
   if (lecture) return c.versionConsultee ? lecture : `${lecture} Vous pouvez le commenter.`
-  const plan = raisonPlan(c, 'déplacer ou remodeler l’élément sur le plan')
+  const deplacementSeul = c.zone && !c.vueTerrain
+  const plan = raisonPlan(c, deplacementSeul ? 'déplacer la zone sur le plan' : 'déplacer ou remodeler l’élément sur le plan')
   return plan && `Champs modifiables. ${plan}`
 }

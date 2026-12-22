@@ -2,6 +2,7 @@ import type { ScenarioDetail } from '../api/client'
 import { useUIStore } from '../state/uiStore'
 import { MenuElement } from './MenuElement'
 import type { Point2D } from './projection'
+import { useActionBaissieres } from './useActionBaissieres'
 import { useActionRelief } from './useActionRelief'
 import type { ActionsCanvas } from './useActionsCanvas'
 
@@ -38,7 +39,9 @@ export function MenuContextuelCanvas({
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
   const { elementId, fluxId } = menu
   const element = elementId != null ? scenario.elements.find((e) => e.id === elementId) : undefined
-  const actionRelief = useActionRelief(element, scenario, actions, raisonLecture)
+  const actionEcoulement = useActionRelief(element, scenario, actions, raisonLecture)
+  const actionBaissieres = useActionBaissieres(element, scenario, raisonLecture)
+  const actionRelief = actionEcoulement ?? actionBaissieres
   // Annotations de l'élément visé (bascule affichage).
   const annotations =
     elementId != null ? scenario.annotations.filter((a) => a.element_id === elementId) : []

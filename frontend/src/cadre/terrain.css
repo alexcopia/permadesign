@@ -87,6 +87,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.85fr);
   grid-template-areas:
     'plan situation climat'
+    'pluie pluie pluie'
     'sol sol sol';
   gap: 1rem;
   margin-top: 1.2rem;
@@ -134,6 +135,7 @@
     grid-template-areas:
       'plan situation'
       'climat sol'
+      'pluie pluie'
       'infos infos';
   }
 }
@@ -632,4 +634,216 @@
   display: block;
   font-size: var(--pc-taille-s);
   color: var(--pc-vert-700);
+}
+
+/* Pluies mensuelles : graphique à gauche, tableau à droite. */
+.fiche-carte.pluie {
+  grid-area: pluie;
+  --pluie-moyennes: #7fa6cc;
+  --pluie-decennales: var(--pc-ciel-500);
+  --pluie-centennales: #1d3a58;
+}
+
+/* Hauteur de la carte chargée : la suite de la page ne saute pas à l'arrivée. */
+.pluie-attente {
+  min-height: 380px;
+}
+
+.pluie-corps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.6rem 1.6rem;
+}
+
+.pluie-gauche {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pluie-corps p {
+  margin: 0;
+}
+
+.pluie-graphique {
+  margin: 0;
+}
+
+.pluie-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pc-taille-s);
+  color: var(--pc-terre-700);
+}
+
+.pluie-legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pluie-cle {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.pluie-trait {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.pluie-cle.moyennes,
+.pluie-trait.moyennes {
+  background: var(--pluie-moyennes);
+}
+.pluie-cle.decennales,
+.pluie-trait.decennales {
+  background: var(--pluie-decennales);
+}
+.pluie-cle.centennales,
+.pluie-trait.centennales {
+  background: var(--pluie-centennales);
+}
+
+.pluie-cadre {
+  position: relative;
+}
+
+.pluie-cadre svg {
+  display: block;
+}
+
+.pluie-cadre text {
+  font-size: 11.5px;
+  fill: var(--pc-terre-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.pluie-grille line {
+  stroke: var(--pc-ligne);
+}
+
+.pluie-axe line {
+  stroke: var(--pc-ligne-forte);
+}
+
+.pluie-mois {
+  fill: transparent;
+  outline: none;
+}
+
+.pluie-mois.survol {
+  fill: var(--pc-ciel-100);
+}
+
+.pluie-mois:focus-visible {
+  stroke: var(--pc-ciel-500);
+}
+
+.pluie-barre {
+  pointer-events: none;
+}
+.pluie-barre.moyennes {
+  fill: var(--pluie-moyennes);
+}
+.pluie-barre.decennales {
+  fill: var(--pluie-decennales);
+}
+.pluie-barre.centennales {
+  fill: var(--pluie-centennales);
+}
+
+.pluie-infobulle {
+  position: absolute;
+  bottom: calc(100% - 8px);
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.4rem 0.6rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--pc-ligne-forte);
+  border-radius: var(--pc-rayon-m);
+  background: var(--pc-papier-clair);
+  box-shadow: var(--pc-ombre-2);
+  color: var(--pc-terre-500);
+  font-size: var(--pc-taille-s);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pluie-infobulle-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pluie-infobulle strong {
+  color: var(--pc-terre-900);
+}
+
+.pluie-tableau {
+  border-collapse: collapse;
+  font-size: var(--pc-taille-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.pluie-tableau th,
+.pluie-tableau td {
+  padding: 0.14rem 0.5rem;
+  text-align: right;
+}
+
+.pluie-tableau th {
+  font-weight: 600;
+  color: var(--pc-terre-500);
+}
+
+.pluie-tableau th[scope='row'] {
+  text-align: left;
+}
+
+.pluie-tableau tbody tr,
+.pluie-tableau tfoot tr {
+  border-top: 1px solid var(--pc-ligne);
+}
+
+.pluie-tableau tfoot td {
+  font-weight: 700;
+}
+
+.pluie-tableau input {
+  width: 5.2rem;
+  padding: 0.12rem 0.35rem;
+  text-align: right;
+}
+
+.pluie-reference {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: var(--pc-taille-s);
+}
+
+.pluie-source {
+  font-size: var(--pc-taille-s);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pluie-alerte {
+  color: var(--pc-brique-700);
+  font-size: var(--pc-taille-s);
+}
+
+@media (max-width: 760px) {
+  .pluie-corps {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

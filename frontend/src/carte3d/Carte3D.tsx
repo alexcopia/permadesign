@@ -14,6 +14,7 @@ import {
   useTerrain,
 } from '../api/hooks'
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
+import { BasculeAlertes } from '../canvas/BasculeAlertes'
 import { BasculeRessources } from '../canvas/BasculeRessources'
 import { EchelleBarre } from '../canvas/EchelleBarre'
 import { ancrageBulle } from '../canvas/bulle'
@@ -25,6 +26,7 @@ import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
 import { MenuContextuelCanvas } from '../canvas/MenuContextuelCanvas'
 import { MenuVue } from '../canvas/MenuVue'
 import type { Point2D } from '../canvas/projection'
+import { useBaissieres } from '../canvas/useBaissieres'
 import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps } from '../utils/geo'
@@ -69,6 +71,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
   // relief initial seul.
   const idsRessources = useElementsAvecRessources(scenario)
   const etatsCommentaires = useEtatCommentairesElements(scenario)
+  const baissieres = useBaissieres(scenario, terrain)
   const { data: modeleActuel } = useModeleTerrain(scenario.id, !scenario.version_consultee)
   const modele = scenario.version_consultee ? undefined : modeleActuel
   const [vueInitiale, setVueInitiale] = useState(false)
@@ -187,6 +190,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
               texture={texture}
               idsRessources={idsRessources}
               etatsCommentaires={etatsCommentaires}
+              baissieres={baissieres}
             />
             <SurcouchesEdition3D
               scenario={scenario}
@@ -213,6 +217,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         <BasculeMoteur />
         <BasculeRessources />
         <BasculeCommentaires />
+        <BasculeAlertes />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
         </button>
@@ -252,6 +257,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         </div>
       )}
       <BandeauxCanvas
+        scenarioId={scenario.id}
         peutEditer={interactions.peutEditer}
         editable={editable}
         vueTerrain={vueTerrain}
@@ -282,6 +288,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
           elements={scenario.elements}
           tailleCelluleM={interactions.tailleCelluleM}
           unites={unites}
+          baissiere={baissieres.descriptions.get(survol.element.id)}
         />
       )}
       {pointClique && (

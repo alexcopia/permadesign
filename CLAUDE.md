@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 189 tests
+npx vitest run        # 229 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 320 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 398 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -132,7 +132,8 @@ cd frontend && npm run generate:types                       # → src/types/api.
     sont traités, lignes sinon ; masquable, `BasculeCommentaires`).
   - En lecture (sans le stylo) : fiche Élément en `fieldset` désactivé — ses
     champs restent modifiables de loin ou en vue terrain, qui ne bloquent que
-    l'édition à la souris (message : `utils/messageEdition.ts`) —, menu contextuel grisé
+    l'édition à la souris (de loin, les zones restent dessinables :
+    `lod.editableDeLoin` ; message : `utils/messageEdition.ts`) —, menu contextuel grisé
     (sauf copier / commenter / afficher-masquer ; de loin, seul coller l'est), bandeau « Lecture seule »
     éphémère en bas de la carte.
 - **Climat et pédologie du terrain en cache** (spec 11.4 ;
@@ -142,6 +143,11 @@ cd frontend && npm run generate:types                       # → src/types/api.
   (`PUT /terrains/{id}/climat|pedologie`) prioritaire, `…/reestimer` pour y
   renoncer. Fournis à l'estimation de rendement (tracés). Front : cartes
   Climat et Sol de la fiche du terrain.
+  - **Pluies mensuelles** (`…/precipitations` ; moyenne, décennale, centennale,
+    `reference` libre) : saisies, nature `precipitations` du même cache, et leur
+    somme devient la pluie annuelle du climat ; sinon estimées d'après le climat
+    (`services/precipitations.py`, pur), sans être enregistrées. Front :
+    `components/Precipitations.tsx`, `utils/precipitations.ts`.
 - **Regroupements ELT et évaluation** (spec 8 ; `services/evaluation.py`) :
   un élément qui a des enfants est évalué par eux — ses propres surface,
   compteurs et rendement sortent de la synthèse (pas de double comptage) ;
@@ -184,6 +190,36 @@ cd frontend && npm run generate:types                       # → src/types/api.
   2D : `CourantEau.tsx` (ticker Pixi, sens d'après `useAltitudeDesign`) ; 3D :
   `CourantDrape.tsx` (`useFrame`). Animation hors de React : aucun état par image.
   Préférence `uiStore.animations` (paramètres et `canvas/MenuVue.tsx`).
+- **Baissières** (spec 6.6 ; migration 0020) : à la main, ou par zone
+  (`zone_baissieres`, choisie depuis la tuile « Baissière », `VARIANTES`).
+  - Backend : `services/trace_baissieres.py` (pur : lignes de niveau, cascade
+    alternée), `generation_baissieres.py` (remplacement ; 409 si des retouches
+    seraient perdues, `ecraser_retouches`), `baissieres.py` (numéros, dimensions
+    par défaut, `signature` : dit si une baissière générée a été retouchée).
+    `numero`, `signature` et `pente_terrain_pct` sont des attributs `masque`,
+    tenus par le serveur.
+  - Front : `utils/baissieres.ts` (pur : repères BS / KP / KL, pentes inversées,
+    cascades), `canvas/useBaissieres.ts` (résultat partagé plan / 3D / fiche),
+    `state/generationBaissieres.ts` (retracer, en une étape d'historique).
+    Sol **identique des deux côtés** (sigma 2 m, nœuds entiers de 1 m, jamais au pas
+    du MNT : `ReliefLisse` ↔ `creerSolLisse`), sinon une baissière
+    générée serait signalée en pente inversée.
+- **Avancement des calculs longs** (`services/avancement.py`, en mémoire du
+  processus ; `GET /scenarios/{id}/avancement`, null si rien ne tourne) : publié par
+  le tracé des baissières et `modele_terrain.recalculer`, affichage seulement. Front :
+  `state/avancementCalcul.ts` n'interroge que si une réponse tarde (> 0,5 s) ;
+  bandeau `components/AvancementCalcul.tsx`.
+- **Saisies en attente du serveur** (`state/saisiesEnCours.ts`) : retenues par
+  `useModifierElement` et `useRetracerBaissieres` jusqu'à la relecture du scénario.
+  La fiche Élément les montre à la place des valeurs du serveur, même rouverte, et
+  grise le champ (au-delà de 0,3 s) ou toute la fiche (retracé d'une zone).
+- **Dimensionnement hydraulique** (spec 6.7 ; `GET /scenarios/{id}/hydraulique`) :
+  `services/hydrologie.py` (formules, sourcées en tête de fichier),
+  `services/bassins.py` (surface d'alimentation sur le relief),
+  `services/hydraulique.py` (assemblage, cascade). Rien n'est enregistré. Les
+  hypothèses sont des attributs `groupe: "hydraulique"` de la baissière ou de sa
+  zone ; vides, elles sont estimées. Calcul hors de la boucle asyncio
+  (`run_in_threadpool`). Front : `HydrauliqueBaissieres.tsx`.
 - **Bulle du plan** (`uiStore.afficherBulle(texte, monde)`, `BulleCanvas`, 2D et
   3D) : issue d'un geste, à son endroit. De loin (`vueTropLoin`), le déplacement
   est refusé ; la suppression ne demande que le stylo et le signale.
@@ -221,7 +257,7 @@ cd frontend && npm run generate:types                       # → src/types/api.
   préexistant, jamais modifié par un scénario.
 - Modelé (`services/modele_terrain.py`, table `modeles_terrain`) : patch Δz +
   déblai/remblai (m³ en place) par ouvrage (mare, fossé, noue, canal,
-  baissière, terrassement). Recalcul paresseux par empreinte
+  baissière, terrassement), compressés (`lire_deltas`). Recalcul paresseux par empreinte
   (`Scenario.empreinte_modele`) dans `GET /scenarios/{id}` et
   `GET /scenarios/{id}/modele-terrain`.
 
@@ -245,7 +281,8 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `cadrer()` cadre une liste de points ; `tournerAutourPoint()` pivote autour
   d'un point écran.
 - **LOD au zoom** (`lod.ts`) : 4 paliers. **Édition possible tant que la grille
-  est visible (paliers 1-3)** ; lecture seule au palier 4. Les lignes/courbes
+  est visible (paliers 1-3)** ; au palier 4, seules les zones (`est_zone`) se
+  dessinent et se remodèlent. Les lignes/courbes
   (géométrie `ligne`) ne sont **pas** réduites en points tant qu'elles sont
   visibles ; les autres éléments non-zone le sont au palier ≥ 3.
 - `IsoCanvas.tsx` : préparation des données, rendu Pixi (couches) et

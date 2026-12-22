@@ -358,9 +358,10 @@
 
 /* Raison de l'indisponibilité : posée sur les tuiles grisées. */
 .barre-construction-raison {
+  /* Au-dessus de la barre : des tuiles restent utilisables. */
   position: absolute;
   left: 50%;
-  bottom: 2.6rem;
+  bottom: calc(100% + 0.5rem);
   transform: translateX(-50%);
   margin: 0;
   padding: 0.3rem 0.9rem;
@@ -728,4 +729,191 @@
 
 .ressources-hors-ligne {
   color: var(--pc-brique-700);
+}
+
+/* Façon de poser (baissière : à la main ou par zone) : libellé visible. */
+.barre-construction .variante-pose {
+  width: auto;
+  gap: 0.35rem;
+  padding: 0 0.6rem;
+  white-space: nowrap;
+}
+
+/* Repères et constats d'une baissière, résumé d'une zone de baissières. */
+.fiche-baissiere {
+  margin: 0.5rem 0;
+}
+.fiche-baissiere dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+}
+.fiche-baissiere dl > div {
+  padding: 0.25rem 0.3rem;
+  border: 1px solid var(--bordure);
+  border-radius: var(--pc-rayon-m);
+  text-align: center;
+}
+.fiche-baissiere dt {
+  font-size: 0.68rem;
+  color: var(--encre-douce);
+}
+.fiche-baissiere dd {
+  margin: 0;
+  font-weight: 700;
+}
+.fiche-baissiere p {
+  margin: 0.25rem 0;
+}
+.alerte-pente,
+.survol-alerte {
+  color: #7a4d00;
+  font-weight: 600;
+}
+
+/* Dimensionnement des baissières (fiche Élément). */
+.hydraulique .verdict {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-left: 3px solid var(--vert);
+  border-radius: var(--pc-rayon-m);
+  font-weight: 600;
+}
+.hydraulique .verdict.insuffisante {
+  border-left-color: #c98a1b;
+  color: #7a4d00;
+}
+.hydraulique .mesures {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.6rem;
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+}
+.hydraulique .mesures dt {
+  color: var(--encre-douce);
+}
+.hydraulique .mesures dd {
+  margin: 0;
+  text-align: right;
+}
+.hydraulique table {
+  width: 100%;
+  margin: 0.6rem 0;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.hydraulique caption {
+  padding-bottom: 0.2rem;
+  color: var(--encre-douce);
+  text-align: left;
+}
+.hydraulique th {
+  font-weight: 500;
+  text-align: right;
+}
+.hydraulique th:first-child {
+  text-align: left;
+}
+.hydraulique td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hydraulique tr > * {
+  padding: 0.2rem 0.15rem;
+  border-bottom: 1px solid var(--bordure);
+}
+.hydraulique tr.retenue > * {
+  font-weight: 700;
+}
+.hydraulique summary {
+  margin: 0.4rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Marque d'une explication donnée en infobulle. */
+.aide-infobulle {
+  margin-left: 0.3rem;
+  color: var(--encre-douce);
+  font-weight: 400;
+  opacity: 0.65;
+  cursor: help;
+}
+.aide-infobulle:hover,
+label:hover > .aide-infobulle {
+  color: var(--vert);
+  opacity: 1;
+}
+
+/* Calcul en cours sur le serveur. */
+.canvas-bandeau.avancement {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 1rem;
+  border-color: var(--pc-bois-300);
+  background: var(--pc-papier-clair);
+  box-shadow: var(--pc-ombre-2);
+  color: var(--pc-terre-900);
+  font-variant-numeric: tabular-nums;
+}
+.page-message .canvas-bandeau {
+  position: static;
+  transform: none;
+}
+.avancement-roue {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pc-ligne-forte);
+  border-top-color: var(--vert);
+  border-radius: 50%;
+  animation: avancement-tourne 0.9s linear infinite;
+}
+.avancement progress {
+  width: 110px;
+  height: 6px;
+  accent-color: var(--vert);
+}
+@keyframes avancement-tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avancement-roue {
+    animation-duration: 4s;
+  }
+}
+
+/* Champ dont la nouvelle valeur est en cours de prise en compte. */
+.champ-calcul {
+  position: relative;
+  display: block;
+}
+.champ-calcul > input,
+.champ-calcul > select {
+  width: 100%;
+}
+.champ-calcul.actif > input,
+.champ-calcul.actif > select,
+.fieldset-edition.en-calcul :is(input, select, textarea) {
+  background: var(--pc-lin);
+  color: var(--pc-terre-500);
+  cursor: progress;
+  opacity: 1;
+}
+.mention-calcul {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  transform: translateY(-50%);
+  color: var(--encre-douce);
+  font-size: 0.75rem;
+  font-style: italic;
+  font-weight: 400;
+  pointer-events: none;
 }

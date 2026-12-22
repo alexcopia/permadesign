@@ -40,6 +40,11 @@ describe('traceVersAval', () => {
     expect(traceVersAval(ligne, 'baissiere', null)).toBeNull()
     expect(traceVersAval(ligne, 'baissiere', (p) => 10 + p.x / 200)).toEqual([...ligne].reverse())
   })
+
+  it('une baissière coule vers son trop-plein, même de niveau', () => {
+    expect(traceVersAval(ligne, 'baissiere', () => 10, 'B')).toEqual(ligne)
+    expect(traceVersAval(ligne, 'baissiere', null, 'A')).toEqual([...ligne].reverse())
+  })
 })
 
 describe('phaseCourant', () => {

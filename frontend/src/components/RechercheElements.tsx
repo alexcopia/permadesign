@@ -3,10 +3,11 @@ import { useState } from 'react'
 import type { Catalogue, ScenarioDetail } from '../api/client'
 import { RechercheBarre } from '../cadre/BarreApplication'
 import { useUIStore } from '../state/uiStore'
+import { nomAffiche } from '../utils/baissieres'
 
 const MAX_RESULTATS = 12
 
-// Recherche d'éléments du scénario (nom, type) depuis la barre d'application :
+// Recherche d'éléments du scénario (nom, repère d'une baissière, type) depuis la barre d'application :
 // le choix sélectionne l'élément et recentre la carte dessus.
 export function RechercheElements({
   scenario,
@@ -29,7 +30,7 @@ export function RechercheElements({
     ? scenario.elements
         .filter((e) => {
           const type = libelles.get(e.type_catalogue) ?? e.type_catalogue
-          return (e.nom ?? '').toLowerCase().includes(requete) || type.toLowerCase().includes(requete)
+          return nomAffiche(e, '').toLowerCase().includes(requete) || type.toLowerCase().includes(requete)
         })
         .slice(0, MAX_RESULTATS)
     : []
@@ -63,7 +64,7 @@ export function RechercheElements({
                 onClick={() => choisir(e.id)}
               >
                 <span className="swatch" style={{ backgroundColor: couleurs.get(e.type_catalogue) }} />
-                {e.nom || libelles.get(e.type_catalogue) || e.type_catalogue}
+                {nomAffiche(e, libelles.get(e.type_catalogue))}
                 <small>{libelles.get(e.type_catalogue) ?? e.type_catalogue}</small>
               </button>
             </li>

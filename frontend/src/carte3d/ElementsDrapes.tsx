@@ -1,11 +1,15 @@
 import { Line } from '@react-three/drei'
-import { useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, PerspectiveCamera } from 'three'
+import { useFrame, useThree } from '@react-three/fiber'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
+import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, type Group, PerspectiveCamera, Vector3 } from 'three'
 
 import type { Catalogue, ReliefTerrain, ScenarioDetail } from '../api/client'
 import { pointReference } from '../canvas/geometrieUtils'
 import {
+  BAISSIERE_LISIBLE_PX,
+  COULEUR_ALERTE,
+  COULEUR_ALERTE_TRAIT,
+  COULEUR_BAISSIERE,
   COULEUR_COMMENTAIRE_LU,
   COULEUR_COMMENTAIRE_NON_LU,
   COULEUR_COMMENTAIRE_TRAIT,
@@ -13,12 +17,14 @@ import {
   COULEUR_RESSOURCES,
   COULEUR_SELECTION,
 } from '../canvas/iconRegistry'
+import type { Point2D } from '../canvas/projection'
+import type { Baissieres } from '../canvas/useBaissieres'
 import { useUIStore } from '../state/uiStore'
 import type { EtatCommentairesElement } from '../utils/commentaires'
 import { CourantDrape } from './CourantDrape'
-import { grilleVersScene, type RepereScene } from './relief'
+import { draperPolyligne, grilleVersScene, type RepereScene } from './relief'
 import type { GeometrieTemporaire } from './useInteractions3D'
-import { construireRendus, type Libelle, type RenduPoint, type RenduSurface } from './rendusElements'
+import { construireRendus, type Libelle, pointe, type RenduPoint, type RenduSurface } from './rendusElements'
 
 // Éléments du scénario drapés sur le relief (projeté) : surfaces et zones
 // colorées, lignes en ruban à largeur réelle ou en trait, points en pastille
@@ -34,6 +40,7 @@ export function ElementsDrapes({
   texture,
   idsRessources,
   etatsCommentaires,
+  baissieres,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
@@ -46,6 +53,8 @@ export function ElementsDrapes({
   idsRessources?: Set<number>
   // Commentaires des lecteurs par élément (icône bulle ; orangée si non lus).
   etatsCommentaires?: Map<number, EtatCommentairesElement>
+  // Repères, trop-pleins et pentes inversées des baissières.
+  baissieres?: Baissieres
 }) {
   const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
   const selection = useUIStore((s) => s.selectionIds)
@@ -92,6 +101,7 @@ export function ElementsDrapes({
       {libelles.map((l) => (
         <Etiquette key={`t${l.id}`} libelle={l} />
       ))}
+      {baissieres && <BaissieresDrapees baissieres={baissieres} masquee={remplacement?.id} relief={relief} rs={rs} />}
       <PastillesRessources elements={scenario.elements} ids={idsRessources} relief={relief} rs={rs} />
       <PastillesCommentaires elements={scenario.elements} etats={etatsCommentaires} relief={relief} rs={rs} />
     </>
@@ -176,10 +186,144 @@ function Pastille({
 }
 
 
+// Baissières : repères (les siens au complet si elle est sélectionnée), chemin
+// de l'eau en excès et alertes de pente inversée, comme en 2D.
+function BaissieresDrapees({
+  baissieres,
+  masquee,
+  relief,
+  rs,
+}: {
+  baissieres: Baissieres
+  // En cours de glisser : ses repères sont ceux d'avant.
+  masquee?: number
+  relief: ReliefTerrain | null
+  rs: RepereScene
+}) {
+  const selection = useUIStore((s) => s.selectionIds)
+  const alertes = useUIStore((s) => s.afficherAlertes)
+  const texture = useMemo(creerTextureAlerte, [])
+  useEffect(() => () => texture.dispose(), [texture])
+  const { rendus, positions } = useMemo(() => {
+    const visibles = [...baissieres.descriptions.values()].filter((b) => b.id !== masquee)
+    const place = (p: Point2D, elevation: number): [number, number, number] => {
+      const s = grilleVersScene(p, relief, rs, elevation)
+      return [s.x, s.y, s.z]
+    }
+    const libelle = (id: number, texte: string, p: Point2D, elevation: number): Libelle => ({
+      id,
+      cle: texte,
+      texte,
+      position: place(p, elevation),
+      zone: false,
+    })
+    return {
+      rendus: visibles.map((b) => {
+        const selectionnee = selection.includes(b.id)
+        const chemin = baissieres.cascades.get(b.id)?.chemin ?? []
+        const points = draperPolyligne(chemin, relief, rs, false, 0.5, 0.1).map((p): [number, number, number] => [p.x, p.y, p.z])
+        const libelles = b.reperes ? [libelle(b.id, b.reperes.bs, b.pointCle, ELEVATION_REPERE_M)] : []
+        if (b.reperes && selectionnee) {
+          libelles.push(
+            libelle(b.id, b.reperes.kp, b.pointCle, 0),
+            libelle(b.id, b.reperes.klA, b.a, ELEVATION_REPERE_M / 2),
+            libelle(b.id, b.reperes.klB, b.b, ELEVATION_REPERE_M / 2),
+          )
+        }
+        return {
+          id: b.id,
+          // Sélectionnée : visible de partout.
+          longueurM: selectionnee ? Infinity : b.longueurM,
+          centre: place(b.pointCle, 0),
+          libelles,
+          points,
+          fleche: pointe(points),
+        }
+      }),
+      positions: visibles.flatMap((b) => b.pentesInversees.map((p) => place(p.milieu, ELEVATION_REPERE_M))),
+    }
+  }, [baissieres, masquee, relief, rs, selection])
+  const echelle = useEchelleSprite(HAUTEUR_PASTILLE_PX)
+  return (
+    <>
+      {rendus.map((r) => (
+        <DePres key={r.id} centre={r.centre} longueurM={r.longueurM}>
+          {r.libelles.map((l) => (
+            <Etiquette key={l.cle} libelle={l} />
+          ))}
+          {[...(r.points.length > 1 ? [r.points] : []), ...r.fleche].map((segment, i) => (
+            <Line key={i} points={segment} color={COULEUR_BAISSIERE} lineWidth={2} />
+          ))}
+        </DePres>
+      ))}
+      {alertes &&
+        positions.map((position, i) => (
+          <sprite key={i} position={position} scale={[echelle, echelle, 1]} renderOrder={13}>
+            <spriteMaterial map={texture} sizeAttenuation={false} transparent depthTest={false} />
+          </sprite>
+        ))}
+    </>
+  )
+}
+
+// Contenu affiché tant que ce qu'il décrit se distingue à l'écran (comme en 2D).
+function DePres({
+  centre,
+  longueurM,
+  children,
+}: {
+  centre: [number, number, number]
+  longueurM: number
+  children: ReactNode
+}) {
+  const ref = useRef<Group>(null)
+  const position = useMemo(() => new Vector3(...centre), [centre])
+  useFrame(({ camera, size }) => {
+    if (!ref.current || !(camera instanceof PerspectiveCamera)) return
+    const pxParM = size.height / (2 * camera.position.distanceTo(position) * Math.tan((camera.fov * Math.PI) / 360))
+    ref.current.visible = longueurM * pxParM >= BAISSIERE_LISIBLE_PX
+  })
+  return <group ref={ref}>{children}</group>
+}
+
+// Échelle d'un sprite de taille fixe à l'écran (sizeAttenuation=false : elle
+// s'exprime à distance 1 de la caméra).
+function useEchelleSprite(hauteurPx: number): number {
+  const camera = useThree((s) => s.camera)
+  const hauteurEcran = useThree((s) => s.size.height)
+  const fov = camera instanceof PerspectiveCamera ? camera.fov : 40
+  return (hauteurPx * 2 * Math.tan((fov * Math.PI) / 360)) / Math.max(1, hauteurEcran)
+}
+
+// Même dessin que l'alerte 2D (dessinerAlerte).
+function creerTextureAlerte(): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`
+  ctx.beginPath()
+  ctx.moveTo(32, 6)
+  ctx.lineTo(60, 56)
+  ctx.lineTo(4, 56)
+  ctx.closePath()
+  ctx.fillStyle = hex(COULEUR_ALERTE)
+  ctx.fill()
+  ctx.lineWidth = 4
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = ctx.fillStyle = hex(COULEUR_ALERTE_TRAIT)
+  ctx.stroke()
+  ctx.fillRect(29, 22, 6, 17)
+  ctx.beginPath()
+  ctx.arc(32, 47, 3.8, 0, Math.PI * 2)
+  ctx.fill()
+  return new CanvasTexture(canvas)
+}
+
 // Pastilles « ressources liées » : sprite à taille fixe à l'écran, au-dessus du
 // point de référence de l'élément (même repère que le badge 2D).
 const HAUTEUR_PASTILLE_PX = 20
 const ELEVATION_PASTILLE_M = 1.4
+const ELEVATION_REPERE_M = 0.9
 
 function PastillesRessources({
   elements,

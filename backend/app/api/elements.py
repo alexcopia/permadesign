@@ -20,6 +20,7 @@ from ..schemas.element import (
     ElementCreate,
     ElementOut,
     ElementUpdate,
+    GenerationBaissieresOut,
     GeometrieSnapshotOut,
     RegrouperRequest,
     RendementEstimation,
@@ -27,6 +28,7 @@ from ..schemas.element import (
     RendementSnapshotOut,
 )
 from ..services import elements as service
+from ..services import generation_baissieres
 from ..services import rendement as rendement_service
 
 router = APIRouter(tags=["elements"])
@@ -81,6 +83,18 @@ def supprimer_element(element_id: int, session: Session = SESSION):
 def restaurer_element(element_id: int, session: Session = SESSION):
     """Annule la suppression d'un élément : il revient tel qu'il était."""
     return service.serialiser(service.restaurer_element(session, element_id))
+
+
+@router.post(
+    "/elements/{element_id}/baissieres",
+    response_model=GenerationBaissieresOut,
+    status_code=201,
+    dependencies=[Depends(exiger_editeur_via_element)],
+)
+def generer_baissieres(element_id: int, ecraser_retouches: bool = False, session: Session = SESSION):
+    """Trace (ou retrace) les baissières d'une zone sur le relief du design. 409 si
+    des baissières retouchées à la main seraient remplacées, sauf confirmation."""
+    return generation_baissieres.generer(session, element_id, ecraser_retouches)
 
 
 @router.post(

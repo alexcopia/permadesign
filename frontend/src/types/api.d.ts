@@ -234,6 +234,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/{terrain_id}/precipitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Precipitations Terrain
+         * @description Cumuls mensuels de pluie : moyens, décennaux et centennaux. Estimés d'après le
+         *     climat du terrain tant qu'ils ne sont pas saisis.
+         */
+        get: operations["precipitations_terrain_terrains__terrain_id__precipitations_get"];
+        /** Saisir Precipitations */
+        put: operations["saisir_precipitations_terrains__terrain_id__precipitations_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/precipitations/reestimer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reestimer Precipitations */
+        post: operations["reestimer_precipitations_terrains__terrain_id__precipitations_reestimer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}/pedologie": {
         parameters: {
             query?: never;
@@ -309,6 +348,48 @@ export interface paths {
          * @description Nom et description du scénario.
          */
         put: operations["modifier_scenario_scenarios__scenario_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/hydraulique": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtenir Hydraulique
+         * @description Dimensionnement des baissières : surface d'alimentation, débits de pointe,
+         *     volumes ruisselés et retenus. Estimations, recalculées à chaque demande.
+         */
+        get: operations["obtenir_hydraulique_scenarios__scenario_id__hydraulique_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/avancement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtenir Avancement
+         * @description Avancement du calcul en cours sur le scénario (tracé des baissières,
+         *     terrassement) ; null s'il n'y en a pas.
+         */
+        get: operations["obtenir_avancement_scenarios__scenario_id__avancement_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -640,6 +721,27 @@ export interface paths {
          * @description Annule la suppression d'un élément : il revient tel qu'il était.
          */
         post: operations["restaurer_element_elements__element_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elements/{element_id}/baissieres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generer Baissieres
+         * @description Trace (ou retrace) les baissières d'une zone sur le relief du design. 409 si
+         *     des baissières retouchées à la main seraient remplacées, sauf confirmation.
+         */
+        post: operations["generer_baissieres_elements__element_id__baissieres_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1391,6 +1493,23 @@ export interface components {
             visible?: boolean | null;
         };
         /**
+         * AvancementOut
+         * @description Où en est un calcul long du scénario.
+         */
+        AvancementOut: {
+            /**
+             * Etape
+             * @enum {string}
+             */
+            etape: "trace" | "terrassement";
+            /** Fait */
+            fait: number;
+            /** Total */
+            total: number | null;
+            /** Surface M2 */
+            surface_m2: number | null;
+        };
+        /**
          * BilanModeleOut
          * @description Totaux du scénario, m³ en place. Solde > 0 : terre excédentaire.
          */
@@ -1566,6 +1685,20 @@ export interface components {
         CommentaireUpdate: {
             /** Traite */
             traite: boolean;
+        };
+        /** DebitOut */
+        DebitOut: {
+            /**
+             * Pluie
+             * @enum {string}
+             */
+            pluie: "seche" | "humide" | "decennale" | "centennale";
+            /** Intensite Mm H */
+            intensite_mm_h: number;
+            /** Coefficient */
+            coefficient: number;
+            /** Debit L S */
+            debit_l_s: number;
         };
         /**
          * DetailRessourceOut
@@ -1870,6 +2003,29 @@ export interface components {
             /** Visible */
             visible?: boolean | null;
         };
+        /** FormuleOut */
+        FormuleOut: {
+            /** Nom */
+            nom: string;
+            /** Minutes */
+            minutes: number;
+        };
+        /**
+         * GenerationBaissieresOut
+         * @description Baissières d'une zone retracées : de quoi annuler, et réglages retenus.
+         */
+        GenerationBaissieresOut: {
+            /** Creees */
+            creees: number[];
+            /** Supprimees */
+            supprimees: number[];
+            /** Attributs */
+            attributs: {
+                [key: string]: unknown;
+            };
+            /** Suit Le Relief */
+            suit_le_relief: boolean;
+        };
         /** GeometrieCercle */
         GeometrieCercle: {
             /**
@@ -1998,6 +2154,93 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HydrauliqueBaissiereOut */
+        HydrauliqueBaissiereOut: {
+            /** Element Id */
+            element_id: number;
+            /** Surface Alimentation M2 */
+            surface_alimentation_m2: number;
+            /**
+             * Origine Surface
+             * @enum {string}
+             */
+            origine_surface: "relief" | "saisie" | "espacement";
+            /** Bassin Tronque */
+            bassin_tronque: boolean;
+            /** Hors Domaine */
+            hors_domaine: boolean;
+            /** Pente Pct */
+            pente_pct: number;
+            /** Chemin M */
+            chemin_m: number;
+            /** Temps Concentration Min */
+            temps_concentration_min: number;
+            /** Raison Formule */
+            raison_formule: string | null;
+            /** Formules */
+            formules: components["schemas"]["FormuleOut"][];
+            hypotheses: components["schemas"]["HypothesesOut"];
+            /** Debits */
+            debits: components["schemas"]["DebitOut"][];
+            /** Volumes */
+            volumes: components["schemas"]["VolumeOut"][];
+            /** Capacite M3 */
+            capacite_m3: number;
+            /** Vidange H */
+            vidange_h: number | null;
+            /** Profondeur Decennale M */
+            profondeur_decennale_m: number | null;
+            /** Vers Id */
+            vers_id: number | null;
+            /** Debit Trop Plein L S */
+            debit_trop_plein_l_s: number;
+            /** Largeur Trop Plein Conseillee M */
+            largeur_trop_plein_conseillee_m: number;
+            /** Largeur Trop Plein M */
+            largeur_trop_plein_m: number;
+        };
+        /**
+         * HydrauliqueOut
+         * @description Dimensionnement des baissières d'un scénario (estimations).
+         */
+        HydrauliqueOut: {
+            /** Relief */
+            relief: boolean;
+            /** Precipitations Mm */
+            precipitations_mm: number;
+            saison_seche: components["schemas"]["SaisonOut"];
+            saison_humide: components["schemas"]["SaisonOut"];
+            /** Baissieres */
+            baissieres: components["schemas"]["HydrauliqueBaissiereOut"][];
+        };
+        /**
+         * HypothesesOut
+         * @description Valeurs retenues ; `estimees` : celles que personne n'a saisies.
+         */
+        HypothesesOut: {
+            /** Occupation */
+            occupation: string;
+            /** Type Sol */
+            type_sol: string;
+            /** Infiltration Mm H */
+            infiltration_mm_h: number;
+            /** Region Pluie */
+            region_pluie: string;
+            /** Montana A10 */
+            montana_a10: number;
+            /** Montana B10 */
+            montana_b10: number;
+            /** Montana A100 */
+            montana_a100: number;
+            /** Montana B100 */
+            montana_b100: number;
+            /** Duree Pluie Min */
+            duree_pluie_min: number;
+            /** Formule Tc */
+            formule_tc: string;
+            /** Estimees */
+            estimees: string[];
         };
         /**
          * ImportElementIn
@@ -2462,6 +2705,47 @@ export interface components {
             /** Use */
             use: string;
         };
+        /** PrecipitationsOut */
+        PrecipitationsOut: {
+            /** Source */
+            source: string;
+            /**
+             * Origine
+             * @default estimation
+             */
+            origine: string;
+            /** Maj Le */
+            maj_le?: string | null;
+            /** Moyennes */
+            moyennes: number[];
+            /** Decennales */
+            decennales: number[];
+            /** Centennales */
+            centennales: number[];
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+        };
+        /**
+         * PrecipitationsSaisie
+         * @description Cumuls mensuels de pluie d'un terrain ; aussi le corps de la saisie manuelle,
+         *     qui prime sur l'estimation.
+         */
+        PrecipitationsSaisie: {
+            /** Moyennes */
+            moyennes: number[];
+            /** Decennales */
+            decennales: number[];
+            /** Centennales */
+            centennales: number[];
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+        };
         /** ProfilUpdate */
         ProfilUpdate: {
             /** Nom */
@@ -2650,6 +2934,13 @@ export interface components {
             lat: number;
             /** Lon */
             lon: number;
+        };
+        /** SaisonOut */
+        SaisonOut: {
+            /** Mm Par Mois */
+            mm_par_mois: number;
+            /** Mois */
+            mois: string;
         };
         /** ScenarioCreate */
         ScenarioCreate: {
@@ -3004,6 +3295,24 @@ export interface components {
         VisibiliteUpdate: {
             /** Visibilite */
             visibilite: string;
+        };
+        /**
+         * VolumeOut
+         * @description Bilan d'une averse, en m³.
+         */
+        VolumeOut: {
+            /** Retour Ans */
+            retour_ans: number;
+            /** Pluie Mm */
+            pluie_mm: number;
+            /** Ruissele M3 */
+            ruissele_m3: number;
+            /** Recu M3 */
+            recu_m3: number;
+            /** Infiltre M3 */
+            infiltre_m3: number;
+            /** Excedent M3 */
+            excedent_m3: number;
         };
     };
     responses: never;
@@ -3572,6 +3881,103 @@ export interface operations {
             };
         };
     };
+    precipitations_terrain_terrains__terrain_id__precipitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecipitationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saisir_precipitations_terrains__terrain_id__precipitations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecipitationsSaisie"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecipitationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reestimer_precipitations_terrains__terrain_id__precipitations_reestimer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecipitationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pedologie_terrain_terrains__terrain_id__pedologie_get: {
         parameters: {
             query?: never;
@@ -3788,6 +4194,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_hydraulique_scenarios__scenario_id__hydraulique_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HydrauliqueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenir_avancement_scenarios__scenario_id__avancement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvancementOut"] | null;
                 };
             };
             /** @description Validation Error */
@@ -4464,6 +4932,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ElementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generer_baissieres_elements__element_id__baissieres_post: {
+        parameters: {
+            query?: {
+                ecraser_retouches?: boolean;
+            };
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationBaissieresOut"];
                 };
             };
             /** @description Validation Error */

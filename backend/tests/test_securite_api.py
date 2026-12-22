@@ -86,6 +86,9 @@ CORPS = {
         "zone": "Océanique", "code_koppen": "Cfb", "rusticite_usda": "8b",
         "temperature_moyenne_c": 12, "precipitations_mm": 700, "jours_de_gel": 30,
     },
+    ("PUT", "/terrains/{terrain_id}/precipitations"): {
+        "moyennes": [60] * 12, "decennales": [100] * 12, "centennales": [160] * 12,
+    },
     ("PUT", "/terrains/{terrain_id}/pedologie"): {
         "unite_typologique": "Luvisol", "texture": "limon", "ph": 7, "profondeur_cm": 80,
         "reserve_utile_mm": 120, "drainage": "bon", "matiere_organique_pct": 2,

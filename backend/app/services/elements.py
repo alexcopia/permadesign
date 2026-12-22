@@ -19,6 +19,7 @@ from ..schemas.element import (
     RegrouperRequest,
 )
 from ..schemas.geometrie import Geometrie
+from . import baissieres
 from . import catalogue as catalogue_service
 from . import zones as zones_service
 from .erreurs import IntrouvableError, ValidationMetierError
@@ -112,6 +113,7 @@ def construire_element(session: Session, scenario_id: int, data: ElementCreate):
         parent_id=data.parent_id,
     )
     session.add(element)
+    baissieres.completer(session, element)
     session.flush()
     return element, type_catalogue
 
@@ -152,6 +154,8 @@ def restaurer_element(session: Session, element_id: int) -> Element:
     if element.parent_id is not None and session.get(Element, element.parent_id) is None:
         element.parent_id = None  # groupe supprimé depuis
     session.add(element)
+    if element.type_catalogue == baissieres.BAISSIERE and element.scenario_id is not None:
+        baissieres.numeroter(session, element)  # numéro peut-être repris depuis
     # Enfants rendus au groupe, sauf ceux déplacés ailleurs entre-temps.
     for enfant in session.scalars(select(Element).where(Element.id.in_(contenu["enfants_ids"]))):
         if enfant.parent_id == element.parent_id:
@@ -210,7 +214,10 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
             )
         element.geometrie = data.geometrie.model_dump()
     if "attributs" in champs and data.attributs is not None:
+        avant = element.attributs or {}
         element.attributs = catalogue_service.valider_attributs(type_catalogue, data.attributs)
+        if element.type_catalogue == baissieres.ZONE_BAISSIERES:
+            baissieres.propager_dimensions(session, element, avant)
     for champ in (
         "nom",
         "description",

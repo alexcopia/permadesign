@@ -28,6 +28,7 @@ import {
 import { analysePerspectives } from '../state/perspectives'
 import { useUIStore } from '../state/uiStore'
 import { cleAnnotation, cleElement, cleFlux } from '../utils/visibiliteLocale'
+import { nomAffiche } from '../utils/baissieres'
 
 // Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
 // calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
@@ -108,7 +109,7 @@ export function LayersPanel({
   const typesParSlug = new Map(catalogue.types.map((t) => [t.slug, t]))
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
   const libelleType = (e: ElementScenario) =>
-    e.nom || typesParSlug.get(e.type_catalogue)?.libelle || e.type_catalogue
+    nomAffiche(e, typesParSlug.get(e.type_catalogue)?.libelle)
   const libelleFlux = (f: FluxScenario) =>
     f.type_flux_libre ||
     typesFlux?.find((t) => t.slug === f.type_flux_id)?.libelle ||
@@ -116,7 +117,7 @@ export function LayersPanel({
     'flux'
   const nomElement = (id: number) => {
     const e = elementsParId.get(id)
-    return e?.nom || typesParSlug.get(e?.type_catalogue ?? '')?.libelle || `#${id}`
+    return e ? libelleType(e) : `#${id}`
   }
 
   // Répartition dans les perspectives par défaut (logique partagée avec le rapport).

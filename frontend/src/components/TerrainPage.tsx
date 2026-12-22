@@ -10,6 +10,7 @@ import {
   useDefinirScenarioReference,
   useMe,
   usePedologie,
+  usePrecipitations,
   useRelief,
   useSaisirClimat,
   useSaisirPedologie,
@@ -35,8 +36,10 @@ import { trait, urlVue, useEntreesMenuTerrains } from './menuTerrains'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
 import { LibelleTerrain } from './LibelleTerrain'
 import { NouveauScenarioModal } from './NouveauScenarioModal'
+import { OrigineCaracterisation } from './OrigineCaracterisation'
 import { PartageModal } from './PartageModal'
 import { PaysageTerrain } from './PaysageTerrain'
+import { Precipitations } from './Precipitations'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
 
 // Fiche d'un terrain : vue intermédiaire entre l'accueil (cartes des terrains)
@@ -313,52 +316,6 @@ function FicheInformations({ terrain }: { terrain: Terrain }) {
   )
 }
 
-// Origine d'une caractérisation en cache (estimation du fournisseur ou saisie),
-// avec les actions du propriétaire : modifier à la main, revenir à l'estimation.
-function OrigineCaracterisation({
-  valeur,
-  estimation,
-  modifiable,
-  enCours,
-  onModifier,
-  onReestimer,
-}: {
-  valeur: { origine?: string; maj_le?: string | null }
-  estimation: string
-  modifiable: boolean
-  enCours: boolean
-  onModifier: () => void
-  onReestimer: () => void
-}) {
-  const date = valeur.maj_le ? new Date(valeur.maj_le).toLocaleDateString('fr-FR') : null
-  const manuel = valeur.origine === 'manuel'
-  return (
-    <div className="caracterisation-pied">
-      <p className="hint climat-source">
-        {manuel ? `Saisi à la main${date ? ` le ${date}` : ''}.` : `${estimation}${date ? ` (le ${date})` : ''}.`}
-      </p>
-      {modifiable && (
-        <span className="caracterisation-actions">
-          <button type="button" className="lien-reset" onClick={onModifier}>
-            Modifier
-          </button>
-          {manuel && (
-            <button
-              type="button"
-              className="lien-reset"
-              disabled={enCours}
-              onClick={onReestimer}
-              title="Abandonner la saisie et revenir aux valeurs estimées"
-            >
-              Réestimer
-            </button>
-          )}
-        </span>
-      )}
-    </div>
-  )
-}
-
 type Champ<T> = {
   cle: keyof T & string
   libelle: string
@@ -469,17 +426,22 @@ function FicheClimat({ terrainId, modifiable }: { terrainId: number; modifiable:
   const { data: climat, isLoading, isError } = useClimat(terrainId)
   const saisir = useSaisirClimat(terrainId)
   const [edition, setEdition] = useState(false)
+  const { data: pluies } = usePrecipitations(terrainId)
   if (isLoading) return <p className="placeholder">Chargement…</p>
   if (isError || !climat) return <p className="placeholder">Climat indisponible.</p>
+  // Pluies mensuelles saisies : la pluie annuelle est leur somme.
+  const pluieDesMois = pluies?.origine === 'manuel'
   if (edition)
     return (
       <FormulaireCaracterisation
         initial={climat}
-        champs={CHAMPS_CLIMAT}
+        champs={CHAMPS_CLIMAT.filter((c) => !(pluieDesMois && c.cle === 'precipitations_mm'))}
         enCours={saisir.isPending}
         erreur={messageErreur(saisir.error)}
         onAnnuler={() => setEdition(false)}
-        onEnregistrer={(v) => saisir.mutate(v, { onSuccess: () => setEdition(false) })}
+        onEnregistrer={(v) =>
+          saisir.mutate({ ...v, precipitations_mm: v.precipitations_mm ?? climat.precipitations_mm }, { onSuccess: () => setEdition(false) })
+        }
       />
     )
   return (
@@ -498,7 +460,7 @@ function FicheClimat({ terrainId, modifiable }: { terrainId: number; modifiable:
           valeur={`${nombre(climat.temperature_moyenne_c, 1)} °C`}
           detail="Moyenne annuelle"
         />
-        <Info libelle="Précipitations" valeur={`${nombre(climat.precipitations_mm)} mm`} detail="Par an" />
+        <Info libelle="Précipitations" valeur={`${nombre(climat.precipitations_mm)} mm`} detail={pluieDesMois ? 'Par an, d’après les mois' : 'Par an'} />
         <Info libelle="Gel" valeur={`${climat.jours_de_gel} j`} detail="Jours par an" />
       </dl>
       <OrigineCaracterisation
@@ -786,6 +748,9 @@ export function TerrainPage() {
             <section className="fiche-carte climat">
               <h2>Climat</h2>
               <FicheClimat terrainId={terrain.id} modifiable={monTerrain} />
+            </section>
+            <section className="fiche-carte pluie">
+              <Precipitations terrainId={terrain.id} modifiable={monTerrain} />
             </section>
             <section className="fiche-carte sol">
               <h2>Sol</h2>

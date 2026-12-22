@@ -22,6 +22,7 @@ export type VersionCreate = components['schemas']['VersionCreate']
 export type PropositionVersion = components['schemas']['PropositionVersionOut']
 export type ElementScenario = components['schemas']['ElementOut']
 export type ElementCreate = components['schemas']['ElementCreate']
+export type GenerationBaissieres = components['schemas']['GenerationBaissieresOut']
 export type ElementUpdate = components['schemas']['ElementUpdate']
 export type ImportRequest = components['schemas']['ImportRequest']
 export type ImportElementIn = components['schemas']['ImportElementIn']
@@ -39,6 +40,7 @@ export type FluxScenario = components['schemas']['FluxOut']
 export type FluxCreate = components['schemas']['FluxCreate']
 export type FluxUpdate = components['schemas']['FluxUpdate']
 export type TypeFlux = components['schemas']['TypeFluxOut']
+export type Avancement = components['schemas']['AvancementOut']
 export type SignalementScenario = components['schemas']['SignalementOut']
 export type Indicateurs = components['schemas']['IndicateursOut']
 export type Notation = components['schemas']['NotationOut']
@@ -56,8 +58,12 @@ export type ResultatGeocodage = components['schemas']['ResultatGeocodage']
 export type Mnt = components['schemas']['MntOut']
 export type Climat = components['schemas']['ClimatOut']
 export type ClimatSaisie = components['schemas']['ClimatSaisie']
+export type Precipitations = components['schemas']['PrecipitationsOut']
+export type PrecipitationsSaisie = components['schemas']['PrecipitationsSaisie']
 export type Pedologie = components['schemas']['PedologieOut']
 export type PedologieSaisie = components['schemas']['PedologieSaisie']
+export type Hydraulique = components['schemas']['HydrauliqueOut']
+export type HydrauliqueBaissiere = components['schemas']['HydrauliqueBaissiereOut']
 export type LimitesUpdate = components['schemas']['LimitesUpdate']
 export type JetonIntegration = components['schemas']['JetonIntegrationOut']
 export type JetonIntegrationCree = components['schemas']['JetonIntegrationCree']
@@ -222,6 +228,11 @@ export const api = {
   saisirClimat: (terrainId: number, data: ClimatSaisie) =>
     request<Climat>(`/terrains/${terrainId}/climat`, put(data)),
   reestimerClimat: (terrainId: number) => request<Climat>(`/terrains/${terrainId}/climat/reestimer`, post({})),
+  obtenirPrecipitations: (terrainId: number) => request<Precipitations>(`/terrains/${terrainId}/precipitations`),
+  saisirPrecipitations: (terrainId: number, data: PrecipitationsSaisie) =>
+    request<Precipitations>(`/terrains/${terrainId}/precipitations`, put(data)),
+  reestimerPrecipitations: (terrainId: number) =>
+    request<Precipitations>(`/terrains/${terrainId}/precipitations/reestimer`, post({})),
   obtenirPedologie: (terrainId: number) => request<Pedologie>(`/terrains/${terrainId}/pedologie`),
   saisirPedologie: (terrainId: number, data: PedologieSaisie) =>
     request<Pedologie>(`/terrains/${terrainId}/pedologie`, put(data)),
@@ -229,6 +240,8 @@ export const api = {
     request<Pedologie>(`/terrains/${terrainId}/pedologie/reestimer`, post({})),
   obtenirRelief,
   obtenirModeleTerrain,
+  obtenirAvancement: (scenarioId: number) => request<Avancement | null>(`/scenarios/${scenarioId}/avancement`),
+  obtenirHydraulique: (scenarioId: number) => request<Hydraulique>(`/scenarios/${scenarioId}/hydraulique`),
   modifierLimites: (terrainId: number, data: LimitesUpdate) =>
     request<Terrain>(`/terrains/${terrainId}/limites`, put(data)),
   importerRelief: (terrainId: number) => request<Mnt>(`/terrains/${terrainId}/mnt`, { method: 'POST' }),
@@ -286,6 +299,13 @@ export const api = {
   // Annule une suppression : le serveur rend l'élément tel qu'il était (même id).
   restaurerElement: (elementId: number) =>
     request<ElementScenario>(`/elements/${elementId}/restore`, { method: 'POST' }),
+  // (Re)trace les baissières d'une zone. 409 si des retouches à la main seraient
+  // perdues et que `ecraserRetouches` est faux.
+  genererBaissieres: (zoneId: number, ecraserRetouches: boolean) =>
+    request<GenerationBaissieres>(
+      `/elements/${zoneId}/baissieres?ecraser_retouches=${ecraserRetouches}`,
+      post({}),
+    ),
   regrouperElements: (scenarioId: number, elementIds: number[], nom: string) =>
     request<ElementScenario>(
       `/scenarios/${scenarioId}/elements/regrouper`,

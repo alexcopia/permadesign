@@ -14,15 +14,19 @@ import { accrocher } from './snapping'
 
 // Distance (cellules) sous laquelle un clic près du 1er point ferme le polygone.
 const DISTANCE_FERMETURE = 0.5
+// De loin, une demi-cellule ne fait plus que quelques pixels : distance à l'écran.
+const DISTANCE_FERMETURE_PX = 10
 
 interface Options {
   typesParSlug: Map<string, TypeCatalogue>
   contoursZonesPermacoles: [number, number][][]
   altRef: RefObject<boolean>
   creer: (data: ElementCreate) => Promise<ElementScenario>
+  // Monde → écran, dans la vue courante.
+  projeter: (p: Point2D) => Point2D
 }
 
-export function usePose({ typesParSlug, contoursZonesPermacoles, altRef, creer }: Options) {
+export function usePose({ typesParSlug, contoursZonesPermacoles, altRef, creer, projeter }: Options) {
   const outilArme = useUIStore((s) => s.outilArme)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
   const ajouterPointTrace = useUIStore((s) => s.ajouterPointTrace)
@@ -75,11 +79,11 @@ export function usePose({ typesParSlug, contoursZonesPermacoles, altRef, creer }
           }
           return
         }
-        const premier = traceEnCours[0]
+        const [premier] = traceEnCours.map(([x, y]) => ({ x, y }))
         if (
           traceEnCours.length >= 3 &&
-          premier &&
-          distance({ x: premier[0], y: premier[1] }, monde) < DISTANCE_FERMETURE
+          (distance(premier, monde) < DISTANCE_FERMETURE ||
+            distance(projeter(premier), projeter(mondeBrut)) < DISTANCE_FERMETURE_PX)
         ) {
           terminerTrace()
         } else {

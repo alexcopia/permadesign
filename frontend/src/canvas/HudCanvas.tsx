@@ -2,9 +2,11 @@ import { useEffect } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
+import { BasculeAlertes } from './BasculeAlertes'
 import { BasculeRessources } from './BasculeRessources'
 import { MenuVue } from './MenuVue'
 import type { Point2D } from './projection'
+import { AvancementCalcul } from '../components/AvancementCalcul'
 import { useUIStore } from '../state/uiStore'
 
 // Boutons flottants du canvas : à droite la fiche au survol et le menu « Vue »
@@ -102,6 +104,7 @@ export function HudCanvas({
         <BasculeMoteur />
         <BasculeRessources />
         <BasculeCommentaires />
+        <BasculeAlertes />
         <button
           type="button"
           className="canvas-hud-btn"
@@ -130,8 +133,9 @@ export function HudCanvas({
 
 // Bandeaux d'état, en bas de la carte (sans chevaucher les boutons du haut) :
 // lecture seule (avec sa raison), éphémère — affiché quelques secondes à
-// chaque changement de raison —, et guidage du mode flux (tant qu'il dure).
+// chaque changement de raison —, calcul en cours sur le serveur, et guidage du mode flux (tant qu'il dure).
 export function BandeauxCanvas({
+  scenarioId,
   peutEditer,
   editable,
   vueTerrain,
@@ -143,6 +147,7 @@ export function BandeauxCanvas({
   vueTerrain: boolean
   modeFlux: boolean
   fluxSourceId: number | null
+  scenarioId: number
 }) {
   const lecture = peutEditer
     ? null
@@ -150,9 +155,10 @@ export function BandeauxCanvas({
       ? 'Lecture seule — vous n’avez pas la main sur ce scénario'
       : vueTerrain
         ? 'Vue vérifié terrain — repassez en vue « esquisse » pour éditer sur le plan'
-        : 'Niveau de zoom éloigné — zoomez pour éditer sur le plan'
+        : 'Niveau de zoom éloigné — zoomez pour éditer sur le plan (sauf les zones)'
   return (
     <div className="canvas-bandeaux">
+      <AvancementCalcul scenarioId={scenarioId} />
       {modeFlux && (
         <div className="canvas-bandeau flux">
           {fluxSourceId === null

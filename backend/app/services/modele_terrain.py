@@ -16,8 +16,9 @@ Profils (valeurs par défaut quand l'attribut manque) :
 - fossé : trapèze, fond plat sur un tiers de la largeur ;
 - noue : parabole ;
 - canal : trapèze à fond large (60 % de la largeur) ;
-- baissière : parabole creusée + bourrelet aval de même section (la terre
-  extraite est remise en cordon côté aval : déblai ≈ remblai) ;
+- baissière : parabole creusée + bourrelet aval de même section, à la hauteur
+  voulue (la terre extraite est remise en cordon côté aval : déblai ≈ remblai) ;
+  le bourrelet s'interrompt au trop-plein et ferme l'autre extrémité ;
 - mare : berges en pente douce (1V/3H) jusqu'à la profondeur ;
 - terrassement : plateforme à la cote cible, raccordée au terrain naturel par
   des talus (pente H/V) ; sans cote saisie, cote d'équilibre déblai = remblai.
@@ -29,16 +30,20 @@ comparée à celle du dernier calcul (Scenario.empreinte_modele).
 import hashlib
 import json
 import math
+import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 import shapely
+import shapely.ops
 from pydantic import TypeAdapter
 from shapely.geometry.base import BaseGeometry
 from sqlalchemy.orm import Session
 
 from ..models import Element, ModeleTerrainElement, MntTerrain, Scenario, Terrain
 from ..schemas.geometrie import Geometrie
+from . import avancement
 from .geometrie import forme_shapely
 from .mnt import altitudes as altitudes_mnt
 
@@ -46,6 +51,7 @@ _adapter = TypeAdapter(Geometrie)
 
 TERRASSEMENT = "terrassement"
 MARE = "mare"
+ZONE_BAISSIERES = "zone_baissieres"
 # Ouvrages linéaires : (largeur, profondeur) par défaut, en mètres.
 LINEAIRES: dict[str, tuple[float, float]] = {
     "fosse": (0.6, 0.4),
@@ -59,6 +65,7 @@ PROFONDEUR_MARE_M = 1.0
 PENTE_BERGES_MARE = 3.0  # H/V : berges douces
 PENTE_TALUS_DEFAUT = 1.5  # H/V
 MARGE_TALUS_MAX_M = 30.0
+LARGEUR_TROP_PLEIN_M = 1.0
 
 PAS_MIN_M = 0.05
 PAS_SURFACE_M = 0.25  # mares, terrassements
@@ -139,8 +146,19 @@ def surface(mnt: MntTerrain, precedents: list[Patch], est: np.ndarray, nord: np.
     z = echantillonner(
         altitudes_mnt(mnt).astype(np.float64), mnt.origine_est_m, mnt.origine_nord_m, mnt.pas_m, est, nord, True
     )
+    if not precedents:
+        return z
+    est_min, est_max, nord_min, nord_max = est.min(), est.max(), nord.min(), nord.max()
     for p in precedents:
         g = p.grille
+        # Sur un grand terrain, la plupart des ouvrages sont ailleurs.
+        if (
+            g.est0 > est_max
+            or g.nord0 < nord_min
+            or g.est0 + (g.nb_col - 1) * g.pas < est_min
+            or g.nord0 - (g.nb_lig - 1) * g.pas > nord_max
+        ):
+            continue
         z = z + echantillonner(p.deltas, g.est0, g.nord0, g.pas, est, nord, False)
     return z
 
@@ -176,6 +194,29 @@ def _lire(attributs: dict | None, cle: str, defaut: float | None) -> float | Non
     return float(valeur)
 
 
+COTE_BLOC = 16  # nœuds
+
+
+def distance_proche(forme: BaseGeometry, grille: Grille, portee: float) -> np.ndarray:
+    """Distance des nœuds de la grille à la forme ; infinie au-delà de `portee`.
+
+    Une longue baissière n'occupe qu'une bande de sa grille : les blocs de nœuds
+    trop éloignés sont écartés d'après leur centre."""
+    est, nord = grille.coordonnees()
+    lignes = np.arange((grille.nb_lig - 1) // COTE_BLOC + 1)
+    colonnes = np.arange((grille.nb_col - 1) // COTE_BLOC + 1)
+    demi = (COTE_BLOC - 1) / 2 * grille.pas
+    centres_est, centres_nord = np.meshgrid(
+        grille.est0 + colonnes * COTE_BLOC * grille.pas + demi,
+        grille.nord0 - lignes * COTE_BLOC * grille.pas - demi,
+    )
+    proches = shapely.distance(forme, shapely.points(centres_est, centres_nord)) <= portee + demi * 1.5
+    masque = proches.repeat(COTE_BLOC, axis=0).repeat(COTE_BLOC, axis=1)[: grille.nb_lig, : grille.nb_col]
+    d = np.full(est.shape, np.inf)
+    d[masque] = shapely.distance(forme, shapely.points(est[masque], nord[masque]))
+    return d
+
+
 # --- Profils -----------------------------------------------------------------
 
 
@@ -209,6 +250,27 @@ def _cote_aval(mnt: MntTerrain, precedents: list[Patch], ligne: BaseGeometry, de
     return 1 if moyennes[0] < moyennes[1] else -1
 
 
+def _axe_avec_trop_plein(
+    ligne: BaseGeometry, axe: BaseGeometry, cote: int, rayon: float, trop_plein: str, ouverture: float
+) -> BaseGeometry:
+    """Axe du bourrelet : ôté sur `ouverture` au trop-plein, prolongé en arc autour
+    de l'autre extrémité, pour que l'eau ne sorte que d'un côté."""
+    points = shapely.get_coordinates(ligne)
+    # Extrémité fermée et direction sortante de la ligne à cet endroit.
+    bout, voisin = (points[0], points[1]) if trop_plein == "B" else (points[-1], points[-2])
+    dehors = (bout - voisin) / np.hypot(*(bout - voisin))
+    sens = -dehors if trop_plein == "B" else dehors  # direction du tracé
+    aval = cote * np.array([-sens[1], sens[0]])
+    angles = np.radians(np.arange(110, 0, -10))
+    arc = bout + rayon * (np.cos(angles)[:, None] * aval + np.sin(angles)[:, None] * dehors)
+    reste = max(axe.length - ouverture, 0.0)
+    if trop_plein == "B":
+        cordon = shapely.get_coordinates(shapely.ops.substring(axe, 0, reste))
+        return shapely.LineString(np.vstack([arc, cordon]))
+    cordon = shapely.get_coordinates(shapely.ops.substring(axe, axe.length - reste, axe.length))
+    return shapely.LineString(np.vstack([cordon, arc[::-1]]))
+
+
 def calculer_lineaire(
     type_slug: str, ligne: BaseGeometry, attributs: dict, mnt: MntTerrain, precedents: list[Patch]
 ) -> Patch:
@@ -217,18 +279,25 @@ def calculer_lineaire(
     profondeur = _lire(attributs, "profondeur_m", profondeur_def)
     w = largeur / 2
     baissiere = type_slug == "baissiere"
-    # Baissière : bourrelet de même largeur, accolé côté aval (axe à 2w).
-    marge = 3 * w + 0.5 if baissiere else w + 0.5
-    grille = grille_sur(ligne.bounds, marge, min(mnt.pas_m, largeur / 6))
-    est, nord = grille.coordonnees()
-    d = shapely.distance(ligne, shapely.points(est.ravel(), nord.ravel())).reshape(est.shape)
+    # Baissière : bourrelet accolé côté aval, de même section parabolique que le
+    # creusement (2/3·l·p) : plus il est haut, plus il est étroit.
+    hauteur = _lire(attributs, "hauteur_bourrelet_m", profondeur)
+    wb = w * profondeur / hauteur
+    marge = w + 2 * wb + 0.5 if baissiere else w + 0.5
+    grille = grille_sur(ligne.bounds, marge, min(mnt.pas_m, min(largeur, 2 * wb) / 6 if baissiere else largeur / 6))
+    d = distance_proche(ligne, grille, w)
     deltas = profil_lineaire(type_slug, d, largeur, profondeur)
     if baissiere:
-        cote = _cote_aval(mnt, precedents, ligne, 2 * w)
-        axe_bourrelet = _ligne_simple(ligne.offset_curve(cote * 2 * w))
-        db = shapely.distance(axe_bourrelet, shapely.points(est.ravel(), nord.ravel())).reshape(est.shape)
-        # Même section parabolique que le creusement (2/3·l·p) : déblai ≈ remblai.
-        deltas = deltas + np.where(db < w, profondeur * (1 - (db / w) ** 2), 0.0)
+        cote = _cote_aval(mnt, precedents, ligne, w + wb)
+        axe_bourrelet = _ligne_simple(ligne.offset_curve(cote * (w + wb)))
+        trop_plein = attributs.get("trop_plein")
+        if trop_plein in ("A", "B"):
+            ouverture = _lire(attributs, "largeur_trop_plein_m", LARGEUR_TROP_PLEIN_M) + wb
+            axe_bourrelet = _axe_avec_trop_plein(ligne, axe_bourrelet, cote, w + wb, trop_plein, ouverture)
+        db = distance_proche(axe_bourrelet, grille, wb)
+        remblai_bourrelet = np.where(db < wb, hauteur * (1 - (db / wb) ** 2), 0.0)
+        # Le creusement prime au bout fermé, où le bourrelet tourne autour de lui.
+        deltas = np.where(deltas < 0, deltas, remblai_bourrelet)
     deblai, remblai = volumes(deltas, grille.pas)
     return Patch(grille, deltas, deblai, remblai)
 
@@ -332,10 +401,23 @@ def empreinte(scenario: Scenario) -> str:
 
 
 def recalculer(session: Session, scenario: Scenario) -> None:
+    zones = [
+        forme_locale(e.geometrie, scenario.terrain).area
+        for e in scenario.elements
+        if e.type_catalogue == ZONE_BAISSIERES
+    ]
+    with avancement.suivre(
+        scenario.id, avancement.TERRASSEMENT, total=len(ouvrages(scenario)), surface_m2=sum(zones) or None
+    ) as suivi:
+        _recalculer(session, scenario, suivi)
+
+
+def _recalculer(session: Session, scenario: Scenario, suivi: Callable[[int], None]) -> None:
     terrain = scenario.terrain
     mnt = terrain.mnt
     precedents: list[Patch] = []
     for ordre, element in enumerate(ouvrages(scenario)):
+        suivi(ordre)
         patch = calculer_element(element, terrain, mnt, precedents) if mnt is not None else None
         if patch is None:
             element.modele_terrain = None
@@ -350,11 +432,12 @@ def recalculer(session: Session, scenario: Scenario) -> None:
             origine_nord_m=g.nord0,
             nb_colonnes=g.nb_col,
             nb_lignes=g.nb_lig,
-            deltas=patch.deltas.astype("<f4").tobytes(),
+            deltas=zlib.compress(patch.deltas.astype("<f4").tobytes(), 1),
             deblai_m3=round(patch.deblai_m3, 3),
             remblai_m3=round(patch.remblai_m3, 3),
             cote_cible_m=patch.cote_cible_m,
         )
+    suivi(len(ouvrages(scenario)))
     # Ouvrages devenus autre chose (changement de type) : plus de modelé.
     for element in scenario.elements:
         if element.type_catalogue not in TYPES_MODELE and element.modele_terrain is not None:
@@ -379,11 +462,19 @@ def bilan(scenario: Scenario) -> dict:
     return {"deblai_m3": deblai, "remblai_m3": remblai, "solde_m3": round(deblai - remblai, 3)}
 
 
+def lire_deltas(modele: ModeleTerrainElement) -> np.ndarray:
+    """Δz enregistrés, compressés (surtout des zéros) ; les plus anciens ne le sont pas."""
+    brut = modele.deltas
+    if len(brut) != 4 * modele.nb_lignes * modele.nb_colonnes:
+        brut = zlib.decompress(brut)
+    return np.frombuffer(brut, dtype="<f4").reshape(modele.nb_lignes, modele.nb_colonnes)
+
+
 def patch_affichage(modele: ModeleTerrainElement, pas_cible: float) -> dict:
     """Patch pour l'affichage : moyenné par blocs jusqu'à ~pas_cible (le relief
     3D est maillé au pas du MNT, inutile de transférer le pas fin du calcul).
     Les volumes restent ceux du calcul fin."""
-    deltas = np.frombuffer(modele.deltas, dtype="<f4").reshape(modele.nb_lignes, modele.nb_colonnes)
+    deltas = lire_deltas(modele)
     k = int(pas_cible // modele.pas_m)
     est0, nord0, pas = modele.origine_est_m, modele.origine_nord_m, modele.pas_m
     if k >= 2 and modele.nb_lignes >= 2 * k and modele.nb_colonnes >= 2 * k:

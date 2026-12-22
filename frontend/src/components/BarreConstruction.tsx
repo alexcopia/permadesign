@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import type { Catalogue, PrimitiveGeometrique, TypeCatalogue } from '../api/client'
+import { editableDeLoin } from '../canvas/lod'
 import { useUIStore } from '../state/uiStore'
 import { IconeCategorie } from './IconeCategorie'
 import { VignetteType } from './VignetteType'
@@ -35,6 +36,26 @@ function IconePrimitive({ primitive, couleur }: { primitive: PrimitiveGeometriqu
   )
 }
 
+// Façons de poser un type autres que ses primitives : une baissière se dessine,
+// ou se trace automatiquement dans une zone (autre type du catalogue).
+interface Variante {
+  type: string
+  primitive: PrimitiveGeometrique
+  libelle: string
+  description: string
+}
+const VARIANTES: Record<string, Variante[]> = {
+  baissiere: [
+    { type: 'baissiere', primitive: 'ligne', libelle: 'À la main', description: 'Dessiner une baissière point par point' },
+    {
+      type: 'zone_baissieres',
+      primitive: 'polygone',
+      libelle: 'Zone',
+      description: 'Dessiner une zone : les baissières y sont tracées en suivant les lignes de niveau',
+    },
+  ],
+}
+
 const TOUTES = '__toutes__'
 
 // Barre de construction (catalogue, spec 12.10), façon jeu de construction :
@@ -44,10 +65,13 @@ const TOUTES = '__toutes__'
 export function BarreConstruction({
   catalogue,
   peutEditer,
+  zonesSeulement,
   raisonLectureSeule,
 }: {
   catalogue: Catalogue
   peutEditer: boolean
+  // De loin : les zones restent disponibles.
+  zonesSeulement: boolean
   raisonLectureSeule?: string
 }) {
   const outilArme = useUIStore((s) => s.outilArme)
@@ -70,7 +94,10 @@ export function BarreConstruction({
     window.addEventListener('keydown', fermer)
     return () => window.removeEventListener('keydown', fermer)
   }, [choixPrimitive])
-  const sousChoix = peutEditer ? choixPrimitive : null
+  const posable = (slug: string) =>
+    peutEditer || (zonesSeulement && editableDeLoin(catalogue.types.find((t) => t.slug === slug)))
+  const construisible = (slug: string) => posable(slug) || Boolean(VARIANTES[slug]?.some((v) => posable(v.type)))
+  const sousChoix = choixPrimitive && construisible(choixPrimitive.slug) ? choixPrimitive : null
 
   const rechercheActive = recherche.trim().length > 0
   const typesVisibles = catalogue.types.filter((type) => {
@@ -87,41 +114,61 @@ export function BarreConstruction({
   const categoriesNonVides = catalogue.categories.filter((c) => compte(c.slug) > 0)
 
   const cliquerType = (type: TypeCatalogue, ancre: HTMLElement) => {
-    if (!peutEditer) return
-    if (type.primitives.length === 1) {
+    if (!construisible(type.slug)) return
+    if (type.primitives.length === 1 && !VARIANTES[type.slug]) {
       armerOutil({ type: type.slug, primitive: type.primitives[0] as PrimitiveGeometrique })
       setChoixPrimitive(null)
     } else {
       // Sous-choix contextuel de primitive (spec 12.10).
       const r = ancre.getBoundingClientRect()
       setChoixPrimitive(
-        choixPrimitive?.slug === type.slug ? null : { slug: type.slug, x: r.left + r.width / 2, y: r.top },
+        choixPrimitive?.slug === type.slug
+          ? null
+          : // Libellés des variantes : plus larges que la tuile, à garder dans la fenêtre.
+            { slug: type.slug, x: Math.max(r.left + r.width / 2, VARIANTES[type.slug] ? 110 : 0), y: r.top },
       )
     }
   }
 
   const rendreTuile = (type: TypeCatalogue, libre = false) => {
-    const actif = outilArme?.type === type.slug
+    const variantes = VARIANTES[type.slug]
+    const actif = outilArme != null && (outilArme.type === type.slug || variantes?.some((v) => v.type === outilArme.type))
+    const nbChoix = variantes?.length ?? type.primitives.length
     return (
       <div key={type.slug} className="tuile-construction-boite">
         <button
           type="button"
           className={`tuile-construction${actif ? ' actif' : ''}${libre ? ' libre' : ''}`}
-          disabled={!peutEditer}
+          disabled={!construisible(type.slug)}
           onClick={(e) => cliquerType(type, e.currentTarget)}
-          title={peutEditer ? `Construire : ${type.libelle}` : (raisonLectureSeule ?? type.libelle)}
+          title={construisible(type.slug) ? `Construire : ${type.libelle}` : (raisonLectureSeule ?? type.libelle)}
         >
           <VignetteType type={type} />
           <span className="tuile-libelle">{type.libelle}</span>
-          {type.primitives.length > 1 && (
+          {nbChoix > 1 && (
             <span className="tuile-variantes" aria-hidden="true">
-              {type.primitives.length}
+              {nbChoix}
             </span>
           )}
         </button>
         {sousChoix?.slug === type.slug && (
           <div className="popover-primitives" style={{ left: sousChoix.x, top: sousChoix.y }}>
-            {type.primitives.map((primitive) => {
+            {variantes?.map((v) => (
+              <button
+                key={v.type}
+                type="button"
+                className="primitive-icone variante-pose"
+                disabled={!posable(v.type)}
+                title={posable(v.type) ? v.description : raisonLectureSeule}
+                onClick={() => {
+                  armerOutil({ type: v.type, primitive: v.primitive })
+                  setChoixPrimitive(null)
+                }}
+              >
+                <IconePrimitive primitive={v.primitive} couleur={couleurCss(type)} /> {v.libelle}
+              </button>
+            ))}
+            {!variantes && type.primitives.map((primitive) => {
               const libelle = LIBELLES_PRIMITIVES[primitive as PrimitiveGeometrique]
               return (
                 <button
@@ -176,6 +223,9 @@ export function BarreConstruction({
                 point et ferme).
               </p>
             ))}
+          {outilArme.type === 'zone_baissieres' && (
+            <p>Les baissières y seront tracées en suivant les lignes de niveau, reliées par leurs trop-pleins.</p>
+          )}
           {outilArme.primitive === 'ligne' && (
             <p>
               Cliquez chaque point ({traceEnCours.length} posé{traceEnCours.length > 1 ? 's' : ''}). Entrée,

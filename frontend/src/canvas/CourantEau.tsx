@@ -37,9 +37,10 @@ export function CourantEau({
 }) {
   const ref = useRef<Graphics>(null)
   const animations = useUIStore((s) => s.animations)
+  const tropPlein = element.attributs?.trop_plein
   const versAval = useMemo(
-    () => traceVersAval(contourMonde(geometrie), element.type_catalogue, altitude),
-    [geometrie, element.type_catalogue, altitude],
+    () => traceVersAval(contourMonde(geometrie), element.type_catalogue, altitude, tropPlein),
+    [geometrie, element.type_catalogue, altitude, tropPlein],
   )
   const trace = useMemo(() => versAval?.map((p) => mondeVersEcran(p, camera)), [versAval, camera])
   const taille = useMemo(() => {

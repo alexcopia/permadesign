@@ -202,9 +202,51 @@ Une estimation manuelle est explicitement marquée comme telle dans `methode`, j
   - noue : parabole ;
   - canal : trapèze à fond large ;
   - mare : berges 1V/3H jusqu'à la profondeur ;
-  - **baissière** : creusement parabolique, plus un **bourrelet aval** fait de la terre extraite (déblai ≈ remblai) ;
+  - **baissière** : creusement parabolique, plus un **bourrelet aval** (tertre) fait de la terre extraite (déblai ≈ remblai), à la hauteur voulue ; il s'interrompt au trop-plein et ferme l'autre bout ;
   - **terrassement** : plateforme à `altitude_cible_m`, raccordée par des talus de pente `pente_talus` (H/V, 1,5 par défaut). **Sans cote saisie, la cote est calculée pour équilibrer déblai et remblai.**
 - Le modelé est une donnée dérivée, persistée et recalculée quand les ouvrages ou le relief initial changent. Les volumes accompagnent l'élément (sortie API, livraison à l'ERP).
+
+### 6.6 Baissières
+
+**Deux façons de les poser**, au choix depuis la tuile « Baissière » : **à la main**, ou en dessinant une **zone** dont le logiciel trace les baissières.
+
+- **Tracé automatique** : lignes courbes qui suivent les lignes de niveau du sol (relief initial lissé + terrassements), sans traverser les ouvrages, mares et bâtiments. L'espacement découle de la pente médiane de la zone — 20 m en pente faible (2 % et moins), 5 m à partir de 15 %, proportionnel entre les deux — et se règle par le **dénivelé moyen entre deux baissières**. Une baissière mesure au moins 4 à 20 m, selon la taille de la zone. Sans relief : parallèles, tous les 12 m (modifiable). Pente vers le trop-plein facultative ; de niveau par défaut. En pente, une baissière ne descend pas de plus de la moitié du dénivelé : plus longue, elle est coupée en tronçons.
+- **Aucune pente inversée au tracé** : il lit exactement le sol sur lequel portent les alertes (nœuds de 1 m, quel que soit le pas du relief importé), se contrôle avec la même règle, et ôte les passages où l'eau ne pourrait pas couler. La fidélité au terrain réel reste celle du relief importé, dont le pas grandit avec le terrain (8 m vers 3 000 ha).
+- **Grands terrains** : la zone se dessine à tous les zooms (12.7). Éprouvé sur 80 ha (443 baissières) ; au plus 600 baissières par zone et 300 niveaux, au-delà il faut augmenter le dénivelé ; zone d'environ 12 km² au plus (rectangle qui l'entoure).
+- Changer le dénivelé, l'espacement ou la pente **retrace** les baissières ; changer les dimensions de la zone les met à jour sans les retracer (sauf celles qui en ont reçu d'autres à la main).
+- Chaque baissière reste modifiable à la main. **Régénérer** (fiche ou clic droit sur la zone ou une de ses baissières) les remplace toutes, après confirmation si certaines ont été retouchées ; Ctrl+Z rend les précédentes. Déplacer ou remodeler la zone ne retrace rien : régénérer.
+- Supprimer la zone supprime ses baissières (annulable d'un seul Ctrl+Z).
+- **Calcul en cours** : dès qu'il dépasse une demi-seconde, un bandeau en bas de la carte (2D et 3D) dit ce qui se calcule, sur quelle surface, et compte en direct les baissières tracées, puis les ouvrages dont le terrassement est calculé (barre de progression). Dans la fiche, le champ modifié garde la nouvelle valeur, grisé avec la mention « en cours de calcul… », jusqu'à la fin du recalcul ; pendant un retracé, tous les champs de la zone et de ses baissières le sont.
+
+**Dimensions** : largeur (0,6 à 1,5 m), profondeur (0,3 à 0,5 m) — par défaut selon la taille du terrain, de 1 000 m² à 1 ha —, hauteur du bourrelet (par défaut la profondeur), largeur du trop-plein (1 m).
+
+**Trop-plein** : point de sortie, à l'extrémité A ou B. Les baissières automatiques l'alternent d'un niveau à l'autre (**cascade alternée**), et s'arrêtent si possible au-dessus de la suivante. Le plan montre le chemin de l'eau jusqu'à elle.
+
+**Repères de piquetage** : `BSn` (baissière), `KPn` (point clé : là où elle rentre le plus vers l'amont), `KL(2n−1)` et `KL(2n)` (extrémités A et B). Numéro unique dans le scénario. Le plan n'affiche un repère que si la baissière est assez grande à l'écran ; au palier le plus éloigné, seulement `BSn`.
+
+**Alertes** : un triangle signale chaque portion où le sol remonte de plus de 5 cm dans le sens de l'eau. Masquables par le bouton « Alertes » des vues 2D et 3D. Sans relief importé, aucune alerte. Elles remontent aussi dans les signalements, regroupées par zone (12.6). La fiche constate la pente (« De niveau », « Pente de x % ») ; l'ancienne case « Sur courbe de niveau », sans effet, est supprimée.
+
+### 6.7 Dimensionnement hydraulique des baissières
+
+`GET /scenarios/{id}/hydraulique` ; section « Eau de pluie » de la fiche (baissière et zone). **Estimations de pré-dimensionnement**, recalculées à chaque lecture, jamais enregistrées. Chaque hypothèse est estimée, et modifiable sur la baissière ou, à défaut, pour toute sa zone.
+
+| Grandeur | Calcul |
+| --- | --- |
+| Surface d'alimentation | Écoulement au plus pentu sur le relief : ce qui arrive à la baissière avant toute autre baissière ou ouvrage ; signalée si elle dépasse le relief étudié (sur un terrain de plus de 9 km², les environs des baissières, 500 m au moins, pour garder des mailles de 3 m). Sans relief : longueur × espacement. |
+| Type de sol | D'après la pédologie du terrain : sableux, crayeux, limono-argileux, argileux compact |
+| Coefficient de ruissellement décennal | Tableau du guide « Assainissement routier » (Sétra, 2006) : occupation (boisé, pâturé, cultivé) × pente × sol. Crayeux, absent du tableau : moyenne du sable et du limon. |
+| Coefficient centennal | `C = 0,8 (1 − P0 / P100)`, `P0 = (1 − C10 / 0,8) P10` (Sétra) |
+| Temps de concentration | Cemagref, Giandotti, Kirpich, Mockus, Passini, Turazza ou Ventura. D'office : Kirpich jusqu'à 1 km² dès 3 % de pente, sinon Cemagref ; Giandotti, Ventura puis Passini au-delà. 6 min au moins. |
+| Pluie décennale | Montana `i = a·t^(−b)`, coefficients régionaux de l'instruction technique de 1977 (I, II, III), ou ceux de la station Météo-France saisis à la main |
+| Pluie centennale | 1,5 × la décennale, ou coefficients saisis |
+| Périodes sèche et humide | Trois mois de suite les moins, les plus arrosés, d'après les pluies mensuelles moyennes du terrain (11.4). Averse courante (0,6 × la décennale), pondérée par la pluie de la saison ; ruissellement réduit de moitié en période sèche (**convention de l'outil**). |
+| Débit de pointe | Méthode rationnelle, pluie tombée dans la baissière comprise. Au-delà de 1 km² d'alimentation, la fiche prévient que le débit est surestimé (hors du domaine de la formule). |
+| Volumes ruisselés (10 et 100 ans) | Pour une averse de 2 h par défaut |
+| Volume retenu | Section parabolique sous le seuil du trop-plein, en suivant le terrain |
+| Débordement | Ruisselé + reçu d'amont − infiltré pendant l'averse − retenu ; passe à la baissière suivante de la cascade |
+| Trop-plein conseillé | Seuil épais, débit centennal de la cascade, 15 cm d'eau au plus (ou la moitié du bourrelet) |
+
+Sur de petites surfaces, toutes les formules donnent moins de 6 min : le choix de la formule ne change alors rien au débit.
 
 ## 7. Flux entre éléments
 
@@ -333,6 +375,12 @@ Distincte du moteur d'évaluation/notation et du référentiel de guildes : port
   - **Saisie manuelle** par le propriétaire du terrain (station locale, analyse de sol) : elle prime, n'est jamais réestimée d'office, et « Réestimer » y renonce.
   - L'estimation de rendement les reçoit comme paramètres fournis, et le snapshot trace leur origine (estimation ou saisie).
 
+- **Pluies mensuelles du Terrain** : cumul moyen, **décennal** et **centennal** de chaque mois (dépassé en moyenne une année sur 10, sur 100), en barres groupées et en tableau sur la fiche du terrain.
+  - Chaque valeur est modifiable par le propriétaire (tableau de saisie, collage depuis un tableur), avec un champ libre **Référence** : provenance des données et valeurs modifiées à la main. Laissé vide sur des valeurs estimées retouchées, il devient « Estimation de PermaDesign, modifiée à la main ».
+  - Par défaut, **estimées** d'après le climat du terrain : pluie annuelle répartie selon un régime type par zone climatique ; décennale et centennale par une loi gamma, avec une variabilité type (écart type de 50 à 80 % de la moyenne). Ordres de grandeur, à remplacer par les relevés d'une station.
+  - Saisies, elles donnent la pluie annuelle du climat (leur somme). « Réestimer » y renonce.
+  - Les moyennes servent aux périodes sèche et humide des baissières (6.7). Les cumuls mensuels rares n'y servent pas : ils ne disent rien de l'intensité d'une averse (coefficients de Montana).
+
 ## 12. UX — Modèle d'interaction du canvas
 
 ### 12.1 Paradigme d'outil
@@ -363,6 +411,8 @@ Langage visuel unique, réutilisé pour tous les cas de divergence déjà identi
 
 Aucun signalement ne bloque l'interaction ni l'enregistrement. La proposition de résolution (ex. création d'une zone intermédiaire en cas de chevauchement) reste disponible dans le panneau de signalements tant qu'elle n'est pas traitée.
 
+**Pentes inversées des baissières (6.6)** : un seul signalement par zone de baissières, qui donne le nombre de problèmes et de baissières touchées et cite les plus atteintes ; un autre réunit les baissières hors zone. Déduits du relief à l'affichage, non enregistrés : ni « appliquer » ni « ignorer », ils disparaissent quand le tracé est corrigé.
+
 Ces badges suivent le même régime de visibilité que le reste du détail visuel au dézoom (voir 12.7) : ils disparaissent aux paliers éloignés (3 et 4).
 
 ### 12.7 Zoom et niveaux de détail (LOD)
@@ -372,9 +422,9 @@ Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
 1. **Rapproché** : sprites/icônes complets, édition possible.
 2. **Intermédiaire** : sprites retirés, seules les zones et les formes géométriques des éléments restent visibles, édition toujours possible.
 3. **Éloigné** : les petits éléments sont réduits à leur coordonnée centrale (point) ; les zones, les lignes et les formes encore lisibles à l'écran gardent leur tracé. La grille reste visible (maille élargie), édition toujours possible.
-4. **Très éloigné** : seules les zones, les guildes (les petites réduites en point) et les formes encore lisibles à l'écran restent visibles, tout le reste disparaît ainsi que la grille, **lecture seule**.
+4. **Très éloigné** : seules les zones, les guildes (les petites réduites en point) et les formes encore lisibles à l'écran restent visibles, tout le reste disparaît ainsi que la grille, **lecture seule** hors des zones.
 
-**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants. Cette limite ne vaut que pour l'édition sur le plan (pose, déplacement, remodelage à la souris) : les champs de la fiche Élément restent modifiables à tous les paliers, tant que l'utilisateur tient le stylo. La suppression aussi (touche Suppr, menu, fiche), puisqu'elle est annulable. Une bulle éphémère, à l'endroit du geste, dit ce qui s'est passé : « Déplacement impossible à cette distance » si l'on glisse un élément de trop loin, « Élément supprimé, Ctrl+Z pour annuler » après une suppression au palier 4.
+**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — **sauf pour les zones** (permacoles, fonctionnelles, de baissières), qui peuvent couvrir plusieurs hectares : elles se dessinent et se remodèlent (sommets) à tous les zooms, sans se déplacer d'un bloc de loin. Cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants. Cette limite ne vaut que pour l'édition sur le plan (pose, déplacement, remodelage à la souris) : les champs de la fiche Élément restent modifiables à tous les paliers, tant que l'utilisateur tient le stylo. La suppression aussi (touche Suppr, menu, fiche), puisqu'elle est annulable. Une bulle éphémère, à l'endroit du geste, dit ce qui s'est passé : « Déplacement impossible à cette distance » si l'on glisse un élément de trop loin, « Élément supprimé, Ctrl+Z pour annuler » après une suppression au palier 4.
 
 **Échelle** : une barre d'échelle graphique (longueur ronde, dans le système d'unités de l'utilisateur) reste affichée à tous les paliers, y compris en lecture seule. Elle est exacte en vue plan ; en isométrie, elle vaut pour les longueurs horizontales de l'écran. Le carré de référence de la grille l'accompagne tant que la grille est visible. En 3D, la barre n'apparaît qu'en vue plan (l'échelle d'une perspective varie avec la profondeur).
 
@@ -394,7 +444,7 @@ Cette dégradation progressive résout au passage un risque de performance qu'un
 - Le relief suivi est celui **du design** au moment de l'action : relief initial + modelé des ouvrages du scénario (6.5). L'eau qui rencontre un ouvrage (baissière, fossé, noue, canal, mare) y entre, le remplit et en ressort au débordement le plus bas, en pratique le bout le plus bas d'une baissière : le bourrelet, nivelé à la réalisation, n'est franchi qu'en dernier recours. Un ruisseau recalé franchit toutefois une baissière dont le débouché est trop loin de lui. Un terrassement est un nouveau sol.
 - Le tracé n'est pas recalculé quand les ouvrages changent ensuite : relancer l'action. Les deux actions s'annulent (Ctrl+Z).
 
-**Courant** : les lignes d'eau (types de la catégorie « Eau » tracés en ligne : ruisseau, canal, fossé, noue, baissière) portent de petits triangles sombres qui glissent vers l'aval, en 2D et en 3D, à tous les zooms. Le sens se lit aussi à l'arrêt (forme, pas seulement mouvement) : export PNG, ou animations désactivées, où les triangles restent affichés mais fixes. Les animations sont activées par défaut (sauf système réglé pour les réduire) ; elles se règlent dans les paramètres (du profil et du terrain) et dans le menu « Vue » de la carte : une seule préférence, propre au navigateur. L'aval est l'extrémité la plus basse sur le relief du design ; à plat (moins de 5 cm d'écart) ou sans relief importé, c'est le sens du dessin. Une baissière de niveau n'a pas de courant : elle retient l'eau et l'infiltre.
+**Courant** : les lignes d'eau (types de la catégorie « Eau » tracés en ligne : ruisseau, canal, fossé, noue, baissière) portent de petits triangles sombres qui glissent vers l'aval, en 2D et en 3D, à tous les zooms. Le sens se lit aussi à l'arrêt (forme, pas seulement mouvement) : export PNG, ou animations désactivées, où les triangles restent affichés mais fixes. Les animations sont activées par défaut (sauf système réglé pour les réduire) ; elles se règlent dans les paramètres (du profil et du terrain) et dans le menu « Vue » de la carte : une seule préférence, propre au navigateur. L'aval est l'extrémité la plus basse sur le relief du design ; à plat (moins de 5 cm d'écart) ou sans relief importé, c'est le sens du dessin. Dans une baissière, l'eau va vers le trop-plein (6.6) ; sans trop-plein choisi, une baissière de niveau n'a pas de courant : elle retient l'eau et l'infiltre.
 
 ### 12.9 Système d'unités
 

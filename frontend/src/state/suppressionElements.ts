@@ -6,6 +6,7 @@ import { api, type ScenarioDetail } from '../api/client'
 import { texteSuppression } from '../canvas/bulle'
 import { pointReference } from '../canvas/geometrieUtils'
 import { vueTropLoin } from '../canvas/lod'
+import { ZONE_BAISSIERES } from '../utils/baissieres'
 import { commandeSuppression, useHistoriqueStore } from './historique'
 import { useUIStore } from './uiStore'
 
@@ -51,10 +52,21 @@ export function signalerSuppression(scenario: ScenarioDetail, ids: number[]) {
   ui.afficherBulle(texteSuppression(ids.length), element ? pointReference(element.geometrie) : null)
 }
 
+// Une zone de baissières part avec les siennes, supprimées avant elle : à la
+// restauration, elles la retrouvent.
+export function avecBaissieresDeZone(scenario: ScenarioDetail, ids: number[]): number[] {
+  const zones = new Set(
+    scenario.elements.filter((e) => ids.includes(e.id) && e.type_catalogue === ZONE_BAISSIERES).map((e) => e.id),
+  )
+  if (zones.size === 0) return ids
+  const enfants = scenario.elements.filter((e) => e.parent_id != null && zones.has(e.parent_id)).map((e) => e.id)
+  return [...enfants, ...ids.filter((id) => !enfants.includes(id))]
+}
+
 export function useSupprimerElements(scenario: ScenarioDetail) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: supprimerEtHistoriser,
+    mutationFn: (ids: number[]) => supprimerEtHistoriser(avecBaissieresDeZone(scenario, ids)),
     onSuccess: (_, ids) => signalerSuppression(scenario, ids),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] }),
   })

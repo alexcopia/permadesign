@@ -22,6 +22,13 @@ describe('messageEditionElement', () => {
     expect(message({ tropLoin: true })).toMatch(/^Champs modifiables\. Zoomez/)
   })
 
+  it('une zone, de loin, ne se déplace pas mais se remodèle', () => {
+    expect(message({ tropLoin: true, zone: true })).toBe(
+      'Champs modifiables. Zoomez pour déplacer la zone sur le plan.',
+    )
+    expect(message({ vueTerrain: true, tropLoin: true, zone: true })).toMatch(/remodeler/)
+  })
+
   it('en édition mais en vue terrain : repasser en esquisse, même de loin', () => {
     expect(message({ vueTerrain: true, tropLoin: true })).toMatch(/^Champs modifiables\. Repassez en vue « esquisse »/)
   })

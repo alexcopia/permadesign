@@ -167,6 +167,7 @@ export function useInteractions3D({
     contoursZonesPermacoles,
     altRef,
     creer: actions.creer,
+    projeter: (p) => projecteur()(p),
   })
 
   // --- Pointeur ------------------------------------------------------------

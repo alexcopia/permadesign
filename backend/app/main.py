@@ -28,7 +28,7 @@ from .migrations import appliquer_migrations
 from .seed import seed_initial
 from .ports.altimetrie import AltimetrieErreur
 from .ports.ressources_erp import ErpIndisponible
-from .services.erreurs import IntrouvableError, ValidationMetierError
+from .services.erreurs import ConflitError, IntrouvableError, ValidationMetierError
 from .services.limitation import TropDeTentatives
 
 
@@ -73,6 +73,11 @@ async def trop_de_tentatives_handler(request: Request, exc: TropDeTentatives):
         content={"detail": str(exc)},
         headers={"Retry-After": str(exc.attente_s)},
     )
+
+
+@app.exception_handler(ConflitError)
+async def conflit_handler(request: Request, exc: ConflitError):
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.exception_handler(ValidationMetierError)

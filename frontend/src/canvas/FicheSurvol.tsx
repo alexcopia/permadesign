@@ -1,5 +1,6 @@
 import type { ElementScenario, TypeCatalogue } from '../api/client'
 import type { SystemeUnites } from '../state/uiStore'
+import { type Baissiere, nomAffiche, textePente, textePenteInversee } from '../utils/baissieres'
 import { formatterLongueurM, formatterSurfaceM2 } from '../utils/unites'
 import { mesureGeometrie } from './geometrieUtils'
 
@@ -15,6 +16,7 @@ export function FicheSurvol({
   elements,
   tailleCelluleM,
   unites,
+  baissiere,
 }: {
   element: ElementScenario
   x: number
@@ -24,6 +26,7 @@ export function FicheSurvol({
   elements: ElementScenario[]
   tailleCelluleM: number
   unites: SystemeUnites
+  baissiere?: Baissiere
 }) {
   const mesure = mesureGeometrie(e.geometrie)
   const mesureTxt = mesure
@@ -47,17 +50,23 @@ export function FicheSurvol({
         transform: `translate(${flipX ? 'calc(-100% - 6px)' : '6px'}, ${flipY ? '6px' : 'calc(-100% - 6px)'})`,
       }}
     >
-      <div className="survol-titre">{e.nom || type?.libelle || e.type_catalogue}</div>
+      <div className="survol-titre">{nomAffiche(e, type?.libelle)}</div>
       {/* Sous-titre : le type de l'élément nommé (le titre le donne sinon) ;
           pas la forme géométrique, sans portée fonctionnelle. */}
-      {(e.nom || e.terrain_id != null) && (
+      {(nomAffiche(e, undefined) !== e.type_catalogue || e.terrain_id != null) && (
         <div className="survol-sous">
-          {[e.nom && (type?.libelle ?? e.type_catalogue), e.terrain_id != null && 'préexistant']
+          {[nomAffiche(e, undefined) !== e.type_catalogue && (type?.libelle ?? e.type_catalogue), e.terrain_id != null && 'préexistant']
             .filter(Boolean)
             .join(' · ')}
         </div>
       )}
       {mesureTxt && <div className="survol-ligne">{mesureTxt}</div>}
+      {baissiere?.pentePct != null && <div className="survol-ligne">{textePente(baissiere)}</div>}
+      {baissiere?.pentesInversees.map((p, i) => (
+        <div key={i} className="survol-ligne survol-alerte">
+          ⚠ {textePenteInversee(p)}
+        </div>
+      ))}
       <div className="survol-ligne">
         Zone permacole : {numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}
       </div>

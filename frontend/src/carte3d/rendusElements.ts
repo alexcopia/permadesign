@@ -74,6 +74,8 @@ export interface Libelle {
   texte: string
   position: Tuple3
   zone: boolean
+  // Distingue les libellés d'un même élément (repères d'une baissière).
+  cle?: string
 }
 
 // Hauteur (m) de la pastille d'un élément ponctuel au-dessus du sol.
@@ -82,7 +84,7 @@ const LONGUEUR_POINTE_M = 0.6
 
 const tuples = (pts: PointScene[]): Tuple3[] => pts.map((p) => [p.x, p.y, p.z])
 
-function pointe(points: Tuple3[]): Tuple3[][] {
+export function pointe(points: Tuple3[]): Tuple3[][] {
   if (points.length < 2) return []
   const [x1, y1, z1] = points[points.length - 1]
   const [x0, , z0] = points[points.length - 2]
@@ -156,6 +158,7 @@ export function construireRendus(
             contour,
             element.type_catalogue,
             relief && ((p) => altitudeLocale(relief, grilleVersLocalScene(p, rs))),
+            element.attributs?.trop_plein,
           )
         : null
       if (versAval) {

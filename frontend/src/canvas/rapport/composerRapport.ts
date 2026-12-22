@@ -18,6 +18,7 @@ import { analysePerspectives } from '../../state/perspectives'
 import { annotationsParElement, calculerDiff, type DiffScenario, type StatutDiff } from './diff'
 import { rendreFleurNotation } from './fleurNotation'
 import { pointsCadrageScenario, rendreContourTerrain, rendreVue } from './renduHorsEcran'
+import { nomAffiche, reperesBaissiere } from '../../utils/baissieres'
 
 export interface BlocRapport {
   type: 'titre' | 'paragraphe' | 'liste' | 'image' | 'saut_page' | 'sommaire'
@@ -58,6 +59,7 @@ interface ChampAttribut {
   cle: string
   libelle?: string
   unite?: string
+  masque?: boolean
 }
 
 const titre = (niveau: number, texte: string, saut = false): BlocRapport => ({
@@ -119,13 +121,16 @@ function sectionsScenario(scenario: ScenarioDetail, catalogue: Catalogue): Secti
 
 function libelleElement(e: ElementScenario, catalogue: Catalogue): string {
   const type = catalogue.types.find((t) => t.slug === e.type_catalogue)
-  return e.nom || type?.libelle || e.type_catalogue
+  return nomAffiche(e, type?.libelle)
 }
 
 function proprietesElement(e: ElementScenario, type: TypeCatalogue | undefined): string[] {
   const lignes = [`Type : ${type?.libelle ?? e.type_catalogue}`]
+  const reperes = reperesBaissiere(e)
+  if (reperes) lignes.push(`Repères : ${reperes.bs}, point clé ${reperes.kp}, extrémités ${reperes.klA} (A) et ${reperes.klB} (B)`)
   const champs = (type?.schema_attributs ?? []) as unknown as ChampAttribut[]
   for (const champ of champs) {
+    if (champ.masque) continue
     const valeur = e.attributs?.[champ.cle]
     if (valeur === undefined || valeur === null || valeur === '') continue
     const affiche = typeof valeur === 'boolean' ? (valeur ? 'oui' : 'non') : String(valeur)

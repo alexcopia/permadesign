@@ -16,6 +16,7 @@ from ..ports.climat import ClimatPort
 from ..ports.pedologie import PedologiePort
 from ..schemas.climat import ClimatOut, ClimatSaisie
 from ..schemas.pedologie import PedologieOut, PedologieSaisie
+from ..schemas.precipitations import PrecipitationsOut, PrecipitationsSaisie
 from ..schemas.terrain import (
     CodeProposeOut,
     LimitesUpdate,
@@ -225,6 +226,41 @@ async def reestimer_climat(
 ):
     terrain = _terrain_editable(session, terrain_id, user)
     return await caracterisations.reestimer(session, terrain, "climat", climat)
+
+
+@router.get("/{terrain_id}/precipitations", response_model=PrecipitationsOut)
+async def precipitations_terrain(
+    terrain_id: int,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+    climat: ClimatPort = Depends(get_climat_port),
+):
+    """Cumuls mensuels de pluie : moyens, décennaux et centennaux. Estimés d'après le
+    climat du terrain tant qu'ils ne sont pas saisis."""
+    terrain = _terrain_visible(session, terrain_id, user)
+    return await caracterisations.obtenir_precipitations(session, terrain, climat)
+
+
+@router.put("/{terrain_id}/precipitations", response_model=PrecipitationsOut)
+def saisir_precipitations(
+    terrain_id: int,
+    data: PrecipitationsSaisie,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return caracterisations.saisir_precipitations(session, terrain, data)
+
+
+@router.post("/{terrain_id}/precipitations/reestimer", response_model=PrecipitationsOut)
+async def reestimer_precipitations(
+    terrain_id: int,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+    climat: ClimatPort = Depends(get_climat_port),
+):
+    terrain = _terrain_editable(session, terrain_id, user)
+    return await caracterisations.reestimer_precipitations(session, terrain, climat)
 
 
 @router.get("/{terrain_id}/pedologie", response_model=PedologieOut)

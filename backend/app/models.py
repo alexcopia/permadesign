@@ -96,7 +96,7 @@ class CaracterisationTerrain(Base):
     terrain_id: Mapped[int] = mapped_column(
         ForeignKey("terrains.id", ondelete="CASCADE"), primary_key=True
     )
-    nature: Mapped[str] = mapped_column(String, primary_key=True)  # climat | pedologie
+    nature: Mapped[str] = mapped_column(String, primary_key=True)  # climat | pedologie | precipitations
     valeurs: Mapped[dict] = mapped_column(JSON)
     origine: Mapped[str] = mapped_column(String, default="estimation")  # estimation | manuel
     source: Mapped[str] = mapped_column(String)
@@ -503,7 +503,7 @@ class ModeleTerrainElement(Base):
     origine_nord_m: Mapped[float] = mapped_column(Float)
     nb_colonnes: Mapped[int] = mapped_column(Integer)
     nb_lignes: Mapped[int] = mapped_column(Integer)
-    deltas: Mapped[bytes] = mapped_column(LargeBinary)  # float32 LE, Δz en m
+    deltas: Mapped[bytes] = mapped_column(LargeBinary)  # float32 LE, Δz en m, compressés (zlib)
     deblai_m3: Mapped[float] = mapped_column(Float)
     remblai_m3: Mapped[float] = mapped_column(Float)
     # Cote de plateforme retenue (terrassement : saisie ou d'équilibre).

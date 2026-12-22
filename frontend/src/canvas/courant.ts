@@ -48,14 +48,18 @@ export function sonder(points: Point2D[], nb: number): Point2D[] {
 
 // Tracé orienté de l'amont vers l'aval, ou null si l'eau n'y court pas. L'aval
 // est le bout le plus bas (moyenne du cinquième du tracé, le relief est bruité) ;
-// à plat ou sans relief, c'est le sens du dessin, sauf pour une baissière : de
-// niveau, elle retient l'eau et l'infiltre.
+// à plat ou sans relief, c'est le sens du dessin. Une baissière va vers son
+// trop-plein (« A » = premier point) ; sans trop-plein et de niveau, elle retient
+// l'eau et l'infiltre.
 export function traceVersAval(
   points: Point2D[],
   slug: string,
   altitude: ((p: Point2D) => number) | null,
+  tropPlein?: unknown,
 ): Point2D[] | null {
   if (points.length < 2) return null
+  if (slug === 'baissiere' && tropPlein === 'A') return [...points].reverse()
+  if (slug === 'baissiere' && tropPlein === 'B') return points
   let chute = 0
   if (altitude) {
     const altitudes = sonder(points, NB_SONDES).map(altitude)

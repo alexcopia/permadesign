@@ -26,6 +26,12 @@ export function vueTropLoin({ moteur3D, camera }: { moteur3D: boolean; camera: {
   return !moteur3D && !editionPossible(palierPourZoom(camera.zoom))
 }
 
+// Une zone peut couvrir plusieurs hectares : elle se dessine et se remodèle à
+// toute distance.
+export function editableDeLoin(type: { est_zone?: string | null } | undefined): boolean {
+  return type?.est_zone != null
+}
+
 // Taille à l'écran (px) à partir de laquelle un élément garde sa forme aux
 // paliers éloignés : la réduction ne concerne que les petits éléments (une
 // mare de 30 m reste une mare, un récupérateur d'eau devient un point).

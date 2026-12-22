@@ -39,6 +39,13 @@ export const COULEUR_FOND = 0xf6f3ec
 export const COULEUR_SOL = 0xece5d3
 export const COULEUR_GRILLE = 0xd9d2c0
 export const COULEUR_FLUX = 0x55677a
+// Alerte de conception (pente inversée) : ambre cerné de brun.
+export const COULEUR_ALERTE = 0xf2b632
+export const COULEUR_ALERTE_TRAIT = 0x5c4410
+// Baissières : repères et chemin de l'eau en excès.
+export const COULEUR_BAISSIERE = 0x2f5266
+// Longueur à l'écran (px) à partir de laquelle elle porte son repère.
+export const BAISSIERE_LISIBLE_PX = 90
 export const COULEUR_BADGE = 0x3d6b99 // bleu, jamais rouge/vert (spec 13.4)
 // Pastille « ressources liées par l'ERP » : rond (≠ triangle du signalement),
 // teinte bois, jamais rouge/vert (spec 13.4).

@@ -56,6 +56,8 @@ const RUBRIQUES: Rubrique[] = [
       { geste: 'Suppr / Retour arrière', effet: 'Supprimer la sélection (ou le flux sélectionné), à tous les zooms' },
       { geste: 'Clic droit sur un ruisseau', effet: '« Adapter au relief » : recaler le tracé là où le terrain est le plus bas' },
       { geste: 'Clic droit sur une source', effet: '« Créer l’écoulement » : tracer le ruisseau qui en descend' },
+      { geste: 'Tuile « Baissière » › Zone', effet: 'Dessiner une zone, même de loin : les baissières s’y tracent en suivant les lignes de niveau' },
+      { geste: 'Clic droit sur une zone de baissières', effet: '« Régénérer les baissières » : tout retracer sur le relief actuel' },
     ],
   },
   {
@@ -74,6 +76,7 @@ const RUBRIQUES: Rubrique[] = [
       { geste: '📌', effet: 'Épingler le panneau actif (ne rebascule plus sur « Élément »)' },
       { geste: 'Fiche au survol', effet: 'Afficher la fiche d’un élément en le survolant' },
       { geste: 'Vue ▾ › Animations', effet: 'Animer ou figer le courant de l’eau (aussi dans les paramètres)' },
+      { geste: '⚠ Alertes', effet: 'Afficher ou masquer les triangles des pentes inversées sur les baissières' },
       { geste: '⤓ Image', effet: 'Télécharger le plan courant en PNG' },
       { geste: '⚠', effet: 'Ouvrir les signalements en attente' },
       { geste: '⋯', effet: 'Nouveau scénario, versions, livraison à l’ERP, import, rapport' },

@@ -99,6 +99,9 @@ interface UIState {
   // Icônes « commentaires » sur le plan (2D et 3D), idem.
   afficherCommentaires: boolean
   basculerCommentaires: () => void
+  // Alertes de conception (pentes inversées des baissières), idem.
+  afficherAlertes: boolean
+  basculerAlertes: () => void
 
   // Animations de la carte (courant de l'eau), activées par défaut sauf si le
   // système demande de les réduire ; préférence mémorisée, qui prime alors.
@@ -227,6 +230,12 @@ export const useUIStore = create<UIState>((set) => ({
     set((s) => {
       localStorage.setItem('permadesign.commentaires', s.afficherCommentaires ? '0' : '1')
       return { afficherCommentaires: !s.afficherCommentaires }
+    }),
+  afficherAlertes: typeof localStorage === 'undefined' || localStorage.getItem('permadesign.alertes') !== '0',
+  basculerAlertes: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.alertes', s.afficherAlertes ? '0' : '1')
+      return { afficherAlertes: !s.afficherAlertes }
     }),
   animations: animationsInitiales(),
   setAnimations: (actives) => {

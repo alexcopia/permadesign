@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 import pytest
+import shapely
 
 from app.models import MntTerrain, Scenario, Terrain
 from app.schemas.element import ElementCreate, ElementUpdate
@@ -75,7 +76,7 @@ def _altitude_projetee(scenario: Scenario, est: float, nord: float) -> float:
         m = el.modele_terrain
         if m is None:
             continue
-        d = np.frombuffer(m.deltas, dtype="<f4").reshape(m.nb_lignes, m.nb_colonnes).astype(np.float64)
+        d = service.lire_deltas(m).astype(np.float64)
         z += echantillonner(d, m.origine_est_m, m.origine_nord_m, m.pas_m, e, n, False)[0]
     return float(z)
 
@@ -172,6 +173,27 @@ def test_recalcul_seulement_si_les_entrees_changent(session):
     session.refresh(scenario)
     assert service.a_jour(session, scenario) is True
     assert service.bilan(scenario)["deblai_m3"] == 0
+
+
+def test_distance_limitee_a_la_bande_utile():
+    ligne = shapely.LineString([(0, 0), (40, 25), (70, 20)])
+    grille = service.grille_sur(ligne.bounds, 3.0, 0.3)
+    est, nord = grille.coordonnees()
+    exacte = shapely.distance(ligne, shapely.points(est, nord))
+    d = service.distance_proche(ligne, grille, 1.5)
+    assert np.array_equal(d[exacte <= 1.5], exacte[exacte <= 1.5])
+    assert (d[exacte > 1.5] > 1.5).all() and np.isinf(d).mean() > 0.5
+
+
+def test_relit_un_modele_enregistre_sans_compression(session):
+    scenario = _terrain(session)
+    e = _poser(session, scenario, "mare", _carre(0, 0, 8), "polygone")
+    service.a_jour(session, scenario)
+    m = e.modele_terrain
+    deltas = service.lire_deltas(m)
+    assert deltas.min() < 0 and len(m.deltas) < deltas.nbytes
+    m.deltas = deltas.tobytes()
+    assert np.array_equal(service.lire_deltas(m), deltas)
 
 
 def test_sans_mnt_pas_de_modele(session):

@@ -21,6 +21,7 @@ import { useElementsAvecRessources, useEtatCommentairesElements, useTerrain } fr
 import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
+import { decrireBaissiere } from '../utils/baissieres'
 import { formatterGps, grilleVersGps } from '../utils/geo'
 import { raisonPlan, refusDeplacement } from '../utils/messageEdition'
 import { AnnotationsCouche } from './AnnotationsCouche'
@@ -39,11 +40,15 @@ import {
 } from './couchesDessin'
 import { trierParProfondeur } from './depthSort'
 import {
+  dessinerAlerte,
   dessinerBadge,
+  dessinerExtremite,
   dessinerFleche,
   dessinerFlecheSolide,
   dessinerPastilleCommentaires,
   dessinerPastilleRessources,
+  dessinerPointCle,
+  dessinerTropPlein,
   dessinerZone,
 } from './dessin'
 import { EchelleBarre } from './EchelleBarre'
@@ -71,8 +76,8 @@ import {
   poigneeSousCurseur,
 } from './hitTest'
 import { BandeauxCanvas, BulleCanvas, HudCanvas } from './HudCanvas'
-import { COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, iconeDuType } from './iconRegistry'
-import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
+import { BAISSIERE_LISIBLE_PX, COULEUR_BAISSIERE, COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, iconeDuType } from './iconRegistry'
+import { editableDeLoin, editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import { type CibleMenu, MenuContextuelCanvas } from './MenuContextuelCanvas'
 import { geometrieEnCoursDePose } from './poseGeometrie'
 import {
@@ -88,6 +93,7 @@ import { accrocher } from './snapping'
 import { surTexturesPretes } from './textures/registreTextures'
 import { type ContourNiveau, lireNombre, vecteursPente } from './topo'
 import { useAltitudeDesign } from './useAltitudeDesign'
+import { useBaissieres } from './useBaissieres'
 import { useActionsCanvas } from './useActionsCanvas'
 import { useCameraCanvas } from './useCameraCanvas'
 import { usePose } from './usePose'
@@ -121,6 +127,18 @@ const STYLE_ALTITUDE = {
   fill: 0x7a6440,
   stroke: { color: 0xf6f3ec, width: 3 },
 }
+
+// Repères des baissières (BS, KP, KL).
+const STYLE_BAISSIERE = {
+  fontFamily: 'system-ui, sans-serif',
+  fontSize: 12,
+  fontWeight: '700',
+  fill: COULEUR_BAISSIERE,
+  stroke: { color: 0xf6f3ec, width: 3 },
+}
+const STYLE_REPERE_BAISSIERE = { ...STYLE_BAISSIERE, fontSize: 10.5, fontWeight: '600' }
+
+const BAISSIERE_DETAILLEE_PX = 420
 
 const COULEUR_VECTEUR_PENTE = 0x4a6b7d
 
@@ -215,6 +233,8 @@ export function IsoCanvas({
 
   const typesParSlug = new Map<string, TypeCatalogue>(catalogue.types.map((t) => [t.slug, t]))
   const altitudeDesign = useAltitudeDesign(scenario, terrain, typesParSlug)
+  const baissieres = useBaissieres(scenario, terrain)
+  const afficherAlertes = useUIStore((s) => s.afficherAlertes)
   const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone != null
   const estGuilde = (e: ElementScenario) => Boolean(typesParSlug.get(e.type_catalogue)?.cultivable)
 
@@ -240,15 +260,16 @@ export function IsoCanvas({
   })
   const { camera, setCamera } = vueCamera
 
+  // Projection monde → écran de la caméra courante (tests de clic en pixels).
+  const projeter = (p: Point2D) => mondeVersEcran(p, camera)
+
   const { outilArme, traceEnCours, poserClic, terminerTrace } = usePose({
     typesParSlug,
     contoursZonesPermacoles,
     altRef,
     creer: actions.creer,
+    projeter,
   })
-
-  // Projection monde → écran de la caméra courante (tests de clic en pixels).
-  const projeter = (p: Point2D) => mondeVersEcran(p, camera)
   const palier = palierPourZoom(camera.zoom)
   // Pas de la grille visible, en cellules par rectangle dessiné (0 = pas de
   // grille au palier le plus éloigné). Partagé par le rendu et l'échelle.
@@ -258,6 +279,9 @@ export function IsoCanvas({
   // l'esquisse) ; le mode viewer / sans verrou aussi (`editable`).
   const tropLoin = !editionPossible(palier)
   const peutEditer = !tropLoin && !vueTerrain && editable
+  // De loin, seules les zones se dessinent et se remodèlent.
+  const peutTracer = (slug: string) =>
+    peutEditer || (editable && !vueTerrain && editableDeLoin(typesParSlug.get(slug)))
   // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
   const survolActif = ficheSurvol || panneauxMasques
 
@@ -300,7 +324,10 @@ export function IsoCanvas({
   const idsAvecRessources = useElementsAvecRessources(scenario)
   const etatsCommentaires = useEtatCommentairesElements(scenario)
   const idsAvecSignalement = new Set(
-    signalements.filter((s) => s.statut === 'en_attente' && s.element_id != null).map((s) => s.element_id),
+    [
+      ...signalements.filter((s) => s.statut === 'en_attente').map((s) => s.element_id),
+      ...(scenario.version_consultee ? [] : baissieres.signalements.map((s) => s.zoneId)),
+    ].filter((id) => id != null),
   )
 
   // Tracés des flux : le long du chemin rattaché, sinon entre points de référence.
@@ -325,8 +352,27 @@ export function IsoCanvas({
           })
       : []
 
+  // Baissières telles qu'affichées : redécrites quand leur géométrie l'est
+  // autrement (en cours de glisser, capture terrain) ; leur cascade attend.
+  const baissieresAffichees = [...baissieres.descriptions.values()].flatMap((d) => {
+    const element = elementsParId.get(d.id)!
+    const { geometrie } = geometrieAffichee(element)
+    if (geometrie === element.geometrie) return [{ ...d, chemin: baissieres.cascades.get(d.id)?.chemin }]
+    const autre = decrireBaissiere(element, geometrie, baissieres.sol, tailleCelluleM)
+    return autre ? [{ ...autre, chemin: undefined }] : []
+  })
+  // Lisibles selon la taille à l'écran, comme les formes : BS dès que la baissière
+  // se distingue, point clé et extrémités de près (de loin, ceux d'un grand terrain se
+  // chevaucheraient). Tous si elle est sélectionnée.
+  const longueurPx = (b: { longueurM: number }) => (b.longueurM / tailleCelluleM) * pxParCellule
+  const repereVisible = (b: { id: number; longueurM: number }) =>
+    selectionIds.includes(b.id) || longueurPx(b) >= BAISSIERE_LISIBLE_PX
+  const reperesDetailles = (b: { id: number; longueurM: number }) =>
+    selectionIds.includes(b.id) || (!tropLoin && longueurPx(b) >= BAISSIERE_DETAILLEE_PX)
+
   const selectionPrincipale =
     selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
+  const selectionRemodelable = selectionPrincipale !== null && peutTracer(selectionPrincipale.type_catalogue)
 
   // Élément (hors zones d'abord, puis zones) sous le pointeur.
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D) =>
@@ -442,7 +488,7 @@ export function IsoCanvas({
       return
     }
 
-    if (outilArme && peutEditer) {
+    if (outilArme && peutTracer(outilArme.type)) {
       // Ctrl/Cmd+clic sur un polygone/trait : pose le dernier point et termine.
       poserClic(monde, e.ctrlKey || e.metaKey)
       return
@@ -452,7 +498,7 @@ export function IsoCanvas({
     const ctrl = e.ctrlKey || e.metaKey
 
     // 1. Poignées d'édition de la sélection courante (Alt+clic = suppression de sommet).
-    if (selectionPrincipale && peutEditer) {
+    if (selectionPrincipale && selectionRemodelable) {
       const geometrie = geometrieAffichee(selectionPrincipale).geometrie
       const poignee = poigneeSousCurseur(geometrie, ecran, projeter)
       if (poignee) {
@@ -619,7 +665,7 @@ export function IsoCanvas({
     if (e.button !== 0 || e.detail !== 2) return
     const ecran = { x: e.global.x, y: e.global.y }
     const monde = ecranVersMonde(ecran, camera)
-    if (selectionPrincipale && peutEditer) {
+    if (selectionPrincipale && selectionRemodelable) {
       const geometrie = selectionPrincipale.geometrie
       const arete = areteSousCurseur(geometrie, ecran, projeter)
       if (arete !== null) {
@@ -782,18 +828,46 @@ export function IsoCanvas({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [signalements, idsAvecRessources, etatsCommentaires, scenario.elements, camera, palier, vueGeometrie],
+    [signalements, baissieres, idsAvecRessources, etatsCommentaires, scenario.elements, camera, palier, vueGeometrie],
+  )
+
+  const drawBaissieres = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      for (const b of baissieresAffichees) {
+        if (repereVisible(b) && b.chemin && b.chemin.length > 1) dessinerTropPlein(g, b.chemin.map(projeter))
+      }
+      for (const b of baissieresAffichees) {
+        if (!b.reperes || !reperesDetailles(b)) continue
+        dessinerExtremite(g, projeter(b.a))
+        dessinerExtremite(g, projeter(b.b))
+        dessinerPointCle(g, projeter(b.pointCle))
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baissieres, geoTemporaire, vueGeometrie, scenario.elements, camera, selectionIds, tailleCelluleM],
+  )
+
+  // Pentes inversées, à l'endroit où l'eau est retenue ; à tous les paliers.
+  const drawAlertes = useCallback(
+    (g: Graphics) => {
+      g.clear()
+      if (!afficherAlertes) return
+      for (const b of baissieresAffichees) for (const p of b.pentesInversees) dessinerAlerte(g, projeter(p.milieu))
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baissieres, afficherAlertes, geoTemporaire, vueGeometrie, scenario.elements, camera],
   )
 
   const drawPoignees = useCallback(
     (g: Graphics) => {
       g.clear()
-      if (!selectionPrincipale || !peutEditer || enCapture) return
+      if (!selectionPrincipale || !selectionRemodelable || enCapture) return
       const geometrie =
         geoTemporaire?.id === selectionPrincipale.id ? geoTemporaire.geometrie : selectionPrincipale.geometrie
       dessinerPoignees(g, geometrie, camera)
     },
-    [selectionPrincipale, geoTemporaire, camera, peutEditer, enCapture],
+    [selectionPrincipale, geoTemporaire, camera, selectionRemodelable, enCapture],
   )
 
   const apercuPose =
@@ -879,6 +953,21 @@ export function IsoCanvas({
       return { id: e.id, texte: Number.isFinite(alt) ? `${alt} m` : '', x: p.x, y: p.y }
     })
     .filter((e) => e.texte)
+
+  // Baissières : BS sur la ligne ; KP et KL à leur point, de près ou sélectionnées.
+  const etiquettesBaissieres = baissieresAffichees.flatMap((b) => {
+    if (!b.reperes || !repereVisible(b)) return []
+    const cle = projeter(b.pointCle)
+    const titre = { id: `${b.id}-bs`, texte: b.reperes.bs, x: cle.x, y: cle.y - 13, detail: false }
+    if (!reperesDetailles(b)) return [titre]
+    const [a, z] = [projeter(b.a), projeter(b.b)]
+    return [
+      titre,
+      { id: `${b.id}-kp`, texte: b.reperes.kp, x: cle.x, y: cle.y + 13, detail: true },
+      { id: `${b.id}-a`, texte: b.reperes.klA, x: a.x, y: a.y - 11, detail: true },
+      { id: `${b.id}-b`, texte: b.reperes.klB, x: z.x, y: z.y - 11, detail: true },
+    ]
+  })
 
   const curseur = curseurRotation
     ? undefined
@@ -979,7 +1068,20 @@ export function IsoCanvas({
               eventMode: 'none',
             }),
           )}
+          <pixiGraphics draw={drawBaissieres} eventMode="none" />
+          {etiquettesBaissieres.map((e) =>
+            createElement('pixiText', {
+              key: `baissiere-${e.id}`,
+              text: e.texte,
+              x: e.x,
+              y: e.y,
+              anchor: 0.5,
+              style: e.detail ? STYLE_REPERE_BAISSIERE : STYLE_BAISSIERE,
+              eventMode: 'none',
+            }),
+          )}
           <pixiGraphics draw={drawBadges} eventMode="none" />
+          <pixiGraphics draw={drawAlertes} eventMode="none" />
           <pixiGraphics draw={drawPoignees} eventMode="none" />
           <pixiGraphics draw={drawApercu} eventMode="none" />
           <pixiGraphics draw={drawRectangle} eventMode="none" />
@@ -1002,6 +1104,7 @@ export function IsoCanvas({
         onBasculerVuePlan={vueCamera.basculerVuePlan}
       />
       <BandeauxCanvas
+        scenarioId={scenario.id}
         peutEditer={peutEditer}
         editable={editable}
         vueTerrain={vueTerrain}
@@ -1023,6 +1126,7 @@ export function IsoCanvas({
           elements={scenario.elements}
           tailleCelluleM={tailleCelluleM}
           unites={unites}
+          baissiere={baissieresAffichees.find((b) => b.id === survol.element.id)}
         />
       )}
       <AnnotationsCouche

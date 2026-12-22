@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import {
   api,
@@ -18,10 +18,16 @@ import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometri
 import { iconeDuType } from '../canvas/iconRegistry'
 import { texture as definitionTexture } from '../canvas/textures/textures'
 import { commandeModif, useHistoriqueStore } from '../state/historique'
+import { useRetracerBaissieres } from '../state/generationBaissieres'
+import { useSaisieEnCours } from '../state/saisiesEnCours'
 import { useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BAISSIERE, nomAffiche, REGLAGES_TRACE, ZONE_BAISSIERES } from '../utils/baissieres'
+import { Aide } from './Aide'
 import { BoutonCommentairesElement, CommentairesElement } from './Commentaires'
+import { FicheBaissiere, FicheZoneBaissieres } from './FicheBaissiere'
+import { HydrauliqueDeBaissiere, HydrauliqueDeZone } from './HydrauliqueBaissieres'
 import { RessourcesLiees } from './RessourcesLiees'
 import { TextureModal } from './TextureModal'
 import { VignetteType } from './VignetteType'
@@ -49,6 +55,12 @@ interface ChampAttribut {
   max?: number
   decimales?: number
   pas_dynamique?: boolean
+  // Précision donnée en infobulle, au survol du champ.
+  aide?: string
+  // Tenu par le serveur : ni affiché, ni saisi.
+  masque?: boolean
+  // Section de la fiche où le champ est rangé, au lieu des attributs.
+  groupe?: 'hydraulique'
 }
 
 // Arrondi à `decimales` puis bornage à [min, max] du schéma — miroir de la
@@ -80,9 +92,13 @@ function ChampNombre({
   champ,
   valeur,
   onCommit,
+  placeholder,
+  desactive,
 }: {
+  desactive: boolean
   champ: ChampAttribut
   valeur: number | null
+  placeholder?: string
   onCommit: (valeur: number | null) => void
 }) {
   // Suit la valeur saisie/steppée uniquement pour recalculer le pas ; l'input
@@ -95,9 +111,12 @@ function ChampNombre({
       // Re-monté quand la valeur stockée change (ex. après bornage serveur).
       key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
       type="number"
+      disabled={desactive}
       step={pasChamp(valeurPas, champ)}
       min={champ.min}
       max={champ.max}
+      placeholder={placeholder}
+      aria-description={champ.aide}
       defaultValue={valeur == null ? '' : String(valeur)}
       onInput={(e) => {
         const v = e.currentTarget.value
@@ -122,6 +141,20 @@ function ChampNombre({
         if (norm !== valeur) onCommit(norm)
       }}
     />
+  )
+}
+
+// Champ grisé pendant que le serveur recalcule d'après sa nouvelle valeur.
+function EnCalcul({ actif, children }: { actif: boolean; children: ReactNode }) {
+  return (
+    <span className={`champ-calcul${actif ? ' actif' : ''}`}>
+      {children}
+      {actif && (
+        <span className="mention-calcul" role="status">
+          en cours de calcul…
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -190,7 +223,7 @@ export function ElementPanel({
 function DetailElement({
   scenario,
   catalogue,
-  element,
+  element: elementServeur,
   peutEditer,
   messageEdition,
   onOuvrirCommentaires,
@@ -205,6 +238,8 @@ function DetailElement({
 }) {
   const setSelection = useUIStore((s) => s.setSelection)
   const unites = useUIStore((s) => s.unites)
+  // Valeurs saisies d'abord, tant que le serveur calcule.
+  const { element, toute: enRetrace, enCalcul } = useSaisieEnCours(elementServeur)
   const modifier = useModifierElement(scenario.id)
   const supprimer = useSupprimerElements(scenario)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
@@ -222,19 +257,28 @@ function DetailElement({
   const queryClient = useQueryClient()
 
   const type = catalogue.types.find((t) => t.slug === element.type_catalogue)
-  const schema = (type?.schema_attributs ?? []) as unknown as ChampAttribut[]
+  const estZoneBaissieres = element.type_catalogue === ZONE_BAISSIERES
+  const champsSaisis = ((type?.schema_attributs ?? []) as unknown as ChampAttribut[]).filter((c) => !c.masque)
+  // Le catalogue ne porte l'aide des coefficients de Montana que sur le dernier : elle vaut pour les quatre.
+  const aideMontana = champsSaisis.find((c) => c.cle === 'montana_b100')?.aide
+  const hypotheses = champsSaisis
+    .filter((c) => c.groupe === 'hydraulique')
+    .map((c) => (c.cle.startsWith('montana_') ? { ...c, aide: aideMontana } : c))
+  const schema = champsSaisis.filter(
+    // L'espacement ne règle que les baissières parallèles, sans relief à suivre.
+    (c) => c.groupe == null && !(c.cle === 'espacement_m' && element.attributs?.denivele_m != null),
+  )
+  const retracer = useRetracerBaissieres(scenario)
   const estPreexistant = element.terrain_id != null
   // Zone : repère, toujours GNR. Sa catégorie ERP n'apprend rien, on la tait.
   const estZone = type?.est_zone != null
 
   const [nom, setNom] = useState(element.nom ?? '')
   const [description, setDescription] = useState(element.description ?? '')
-  const [attributs, setAttributs] = useState<Record<string, unknown>>(element.attributs ?? {})
-  useEffect(() => {
-    setNom(element.nom ?? '')
-    setDescription(element.description ?? '')
-    setAttributs(element.attributs ?? {})
-  }, [element])
+  const attributs: Record<string, unknown> = element.attributs ?? {}
+  // Chacun pour soi : une relecture n'efface pas ce qu'on tape dans l'autre.
+  useEffect(() => setNom(element.nom ?? ''), [element.nom])
+  useEffect(() => setDescription(element.description ?? ''), [element.description])
 
   // --- Apparence (surfaces) : couleur propre + textures vectorielles ---
   const demandeTexture = useUIStore((s) => s.demandeTexture)
@@ -277,9 +321,11 @@ function DetailElement({
   const tailleCellule = terrain?.taille_cellule_m ?? 0.4
 
   const enregistrerAttributs = (nouveaux: Record<string, unknown>) => {
-    const avant = attributs
-    setAttributs(nouveaux)
-    modifierHist({ attributs: avant }, { attributs: nouveaux }, 'Modification d’attribut')
+    if (estZoneBaissieres && peutEditer && REGLAGES_TRACE.some((c) => (nouveaux[c] ?? null) !== (attributs[c] ?? null))) {
+      retracer.mutate({ zone: element, reglages: nouveaux })
+      return
+    }
+    modifierHist({ attributs }, { attributs: nouveaux }, 'Modification d’attribut')
   }
 
   const simulerCapture = async () => {
@@ -290,38 +336,47 @@ function DetailElement({
     queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] })
   }
 
-  const rendreChamp = (champ: ChampAttribut) => {
+  // `vide` : ce qui vaut quand le champ n'est pas rempli.
+  const rendreChamp = (champ: ChampAttribut, vide?: string) => {
     const valeur = attributs[champ.cle]
     const libelle = champ.libelle ?? champ.cle
+    const grise = enCalcul(`attributs.${champ.cle}`)
     if (champ.type === 'booleen') {
       return (
         <label key={champ.cle} className="champ-booleen">
           <input
             type="checkbox"
             checked={Boolean(valeur)}
+            disabled={grise}
             onChange={(e) => enregistrerAttributs({ ...attributs, [champ.cle]: e.target.checked })}
           />{' '}
           {libelle}
+          {grise && <span className="hint"> en cours de calcul…</span>}
         </label>
       )
     }
     if (champ.type === 'liste') {
       return (
-        <label key={champ.cle}>
+        <label key={champ.cle} title={champ.aide}>
           {libelle}
-          <select
-            value={String(valeur ?? '')}
-            onChange={(e) =>
-              enregistrerAttributs({ ...attributs, [champ.cle]: e.target.value || null })
-            }
-          >
-            <option value="">—</option>
-            {(champ.choix ?? []).map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          {champ.aide && <Aide texte={champ.aide} />}
+          <EnCalcul actif={grise}>
+            <select
+              value={String(valeur ?? '')}
+              disabled={grise}
+              aria-description={champ.aide}
+              onChange={(e) =>
+                enregistrerAttributs({ ...attributs, [champ.cle]: e.target.value || null })
+              }
+            >
+              <option value="">{vide ?? '—'}</option>
+              {(champ.choix ?? []).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </EnCalcul>
         </label>
       )
     }
@@ -330,53 +385,64 @@ function DetailElement({
         <label key={champ.cle}>
           {libelle}
           {zoneNumero != null && <span className="hint"> (compatibles zone {zoneNumero})</span>}
-          <select
-            value={String(valeur ?? '')}
-            onChange={(e) =>
-              enregistrerAttributs({
-                ...attributs,
-                [champ.cle]: e.target.value ? Number(e.target.value) : null,
-              })
-            }
-          >
-            <option value="">—</option>
-            {(guildesModeles ?? []).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name} ({g.categorie})
-              </option>
-            ))}
-          </select>
+          <EnCalcul actif={grise}>
+            <select
+              value={String(valeur ?? '')}
+              disabled={grise}
+              onChange={(e) =>
+                enregistrerAttributs({
+                  ...attributs,
+                  [champ.cle]: e.target.value ? Number(e.target.value) : null,
+                })
+              }
+            >
+              <option value="">—</option>
+              {(guildesModeles ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name} ({g.categorie})
+                </option>
+              ))}
+            </select>
+          </EnCalcul>
         </label>
       )
     }
     if (champ.type === 'nombre') {
       return (
-        <label key={champ.cle}>
+        <label key={champ.cle} title={champ.aide}>
           {libelle}
           {champ.unite ? ` (${champ.unite})` : ''}
-          <ChampNombre
-            champ={champ}
-            valeur={typeof valeur === 'number' ? valeur : null}
-            onCommit={(v) => enregistrerAttributs({ ...attributs, [champ.cle]: v })}
-          />
+          {champ.aide && <Aide texte={champ.aide} />}
+          <EnCalcul actif={grise}>
+            <ChampNombre
+              champ={champ}
+              desactive={grise}
+              valeur={typeof valeur === 'number' ? valeur : null}
+              placeholder={vide}
+              onCommit={(v) => enregistrerAttributs({ ...attributs, [champ.cle]: v })}
+            />
+          </EnCalcul>
         </label>
       )
     }
     return (
       <label key={champ.cle}>
         {libelle}
-        <input
-          key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
-          type="text"
-          defaultValue={valeur == null ? '' : String(valeur)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          onBlur={(e) => {
-            const converti = e.target.value || null
-            if (converti !== (valeur ?? null)) {
-              enregistrerAttributs({ ...attributs, [champ.cle]: converti })
-            }
-          }}
-        />
+        <EnCalcul actif={grise}>
+          <input
+            key={`${champ.cle}-${valeur == null ? '' : String(valeur)}`}
+            type="text"
+            disabled={grise}
+            defaultValue={valeur == null ? '' : String(valeur)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onBlur={(e) => {
+              const converti = e.target.value || null
+              if (converti !== (valeur ?? null)) {
+                enregistrerAttributs({ ...attributs, [champ.cle]: converti })
+              }
+            }}
+          />
+        </EnCalcul>
       </label>
     )
   }
@@ -388,7 +454,7 @@ function DetailElement({
         <VignetteType type={type} taille={72} />
         <div className="fiche-identite">
           <span className="fiche-type">{type?.libelle ?? element.type_catalogue}</span>
-          <strong className="fiche-nom">{element.nom || type?.libelle || element.type_catalogue}</strong>
+          <strong className="fiche-nom">{nomAffiche(element, type?.libelle)}</strong>
           <span className="fiche-badges">
             {!estZone && (
               <span className="badge-erp" title={LIBELLES_ERP[element.categorie_erp]}>
@@ -411,6 +477,9 @@ function DetailElement({
           </strong>
         </p>
       )}
+      <FicheBaissiere scenario={scenario} element={element} />
+      {/* Le tracé en place, pas celui qui se calcule. */}
+      {estZoneBaissieres && <FicheZoneBaissieres scenario={scenario} zone={elementServeur} peutEditer={peutEditer} />}
       <p className="hint">
         Zone permacole : {zoneNumero != null ? `Z${zoneNumero.toLocaleString('fr-FR')}` : '—'}
         {element.zones_fonctionnelles_ids.length > 0 &&
@@ -455,7 +524,12 @@ function DetailElement({
 
       {/* En lecture, tous les champs de conception sont désactivés (le serveur
           refuserait de toute façon) ; les annotations restent ouvertes. */}
-      <fieldset className="fieldset-edition" disabled={!peutEditer}>
+      {enRetrace && (
+        <p className="hint" role="status">
+          Baissières en cours de calcul : les champs seront modifiables ensuite.
+        </p>
+      )}
+      <fieldset className={`fieldset-edition${enRetrace ? ' en-calcul' : ''}`} disabled={!peutEditer || enRetrace}>
         <label>
           Nom
           <input
@@ -538,12 +612,12 @@ function DetailElement({
             </select>
           </label>
         )}
-        <EvaluationRegroupement element={element} elements={scenario.elements} />
+        {!estZone && <EvaluationRegroupement element={element} elements={scenario.elements} />}
 
         {schema.length > 0 && (
           <>
             <h3>Attributs</h3>
-            {schema.map(rendreChamp)}
+            {schema.map((c) => rendreChamp(c))}
           </>
         )}
 
@@ -657,6 +731,29 @@ function DetailElement({
 
         {type?.cultivable && <SectionRendement scenario={scenario} element={element} />}
       </fieldset>
+
+      {element.type_catalogue === BAISSIERE && (
+        <HydrauliqueDeBaissiere
+          scenario={scenario}
+          element={element}
+          champs={(retenu) => (
+            <fieldset className={`fieldset-edition${enRetrace ? ' en-calcul' : ''}`} disabled={!peutEditer || enRetrace}>
+              {hypotheses.map((c) => rendreChamp(c, retenu(c.cle)))}
+            </fieldset>
+          )}
+        />
+      )}
+      {estZoneBaissieres && (
+        <HydrauliqueDeZone
+          scenario={scenario}
+          zone={element}
+          champs={
+            <fieldset className={`fieldset-edition${enRetrace ? ' en-calcul' : ''}`} disabled={!peutEditer || enRetrace}>
+              {hypotheses.map((c) => rendreChamp(c, 'Automatique'))}
+            </fieldset>
+          }
+        />
+      )}
 
       <RessourcesLiees scenario={scenario} element={element} />
 

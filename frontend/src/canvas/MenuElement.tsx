@@ -55,7 +55,7 @@ export function MenuElement({
   onBasculerAnnotation: () => void
   onTexture: () => void
   estSurface: boolean
-  // Source ou ruisseau : action guidée par le relief ; null pour les autres.
+  // Source, ruisseau, baissières : action guidée par le relief ; null pour les autres.
   actionRelief: ActionRelief | null
   onAjouter: (perspectiveId: number) => void
   onRetirer: (perspectiveId: number) => void

@@ -1,6 +1,12 @@
+import { Fragment } from 'react'
+
 import type { ScenarioDetail, SignalementScenario } from '../api/client'
 import { useResoudreSignalement } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
+import type { SignalementBaissieres } from '../utils/signalementsBaissieres'
+
+// Baissières citées dans un signalement de zone.
+const CITEES_MAX = 6
 
 // Panneau centralisé des signalements (spec 12.6) : aucun ne bloque, la
 // proposition reste disponible tant qu'elle n'est pas traitée.
@@ -8,9 +14,11 @@ import { useUIStore } from '../state/uiStore'
 export function SignalementsPanel({
   scenario,
   signalements,
+  baissieres,
 }: {
   scenario: ScenarioDetail
   signalements: SignalementScenario[]
+  baissieres: SignalementBaissieres[]
 }) {
   const resoudre = useResoudreSignalement(scenario.id)
   const setSelection = useUIStore((s) => s.setSelection)
@@ -59,8 +67,37 @@ export function SignalementsPanel({
   return (
     <div>
       <h2>Signalements</h2>
-      {enAttente.length === 0 && <p className="placeholder">Aucun signalement en attente.</p>}
-      <ul className="signalements-liste">{enAttente.map(rendre)}</ul>
+      {enAttente.length + baissieres.length === 0 && <p className="placeholder">Aucun signalement en attente.</p>}
+      <ul className="signalements-liste">
+        {baissieres.map((s) => (
+          <li key={`baissieres-${s.zoneId}`} className="signalement en_attente">
+            <p>
+              <span className="badge-icone">⚠</span> {s.message}
+            </p>
+            <p className="hint">
+              {s.baissieres.slice(0, CITEES_MAX).map((b, i) => (
+                <Fragment key={b.id}>
+                  {i > 0 && ', '}
+                  <button type="button" className="lien-reset" onClick={() => setSelection([b.id])}>
+                    {b.nom}
+                  </button>
+                </Fragment>
+              ))}
+              {s.baissieres.length > CITEES_MAX && ` et ${s.baissieres.length - CITEES_MAX} de plus`}
+            </p>
+            {s.zoneId !== null && (
+              <button
+                type="button"
+                title="Sa fiche permet de régénérer les baissières sur le relief actuel"
+                onClick={() => setSelection([s.zoneId!])}
+              >
+                Voir la zone
+              </button>
+            )}
+          </li>
+        ))}
+        {enAttente.map(rendre)}
+      </ul>
       {traites.length > 0 && (
         <>
           <h3>Traités</h3>

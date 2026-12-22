@@ -1,6 +1,7 @@
 import base64
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from ..db import SESSION
@@ -8,9 +9,15 @@ from ..dependencies import (
     exiger_lecture_scenario,
     exiger_proprietaire_scenario,
     exiger_role_editeur_scenario,
+    get_climat_port,
     get_current_user,
+    get_pedologie_port,
 )
 from ..models import Scenario, User, VersionScenario
+from ..ports.climat import ClimatPort
+from ..ports.pedologie import PedologiePort
+from ..schemas.avancement import AvancementOut
+from ..schemas.hydraulique import HydrauliqueOut
 from ..schemas.modele_terrain import ModeleTerrainOut
 from ..schemas.scenario import (
     DupliquerRequest,
@@ -28,7 +35,9 @@ from ..schemas.scenario import (
     VerrouOut,
     VisibiliteUpdate,
 )
+from ..services import avancement, caracterisations
 from ..services import elements as elements_service
+from ..services import hydraulique as hydraulique_service
 from ..services import modele_terrain as modele_service
 from ..services import flux as flux_service
 from ..services import partages as partages_service
@@ -118,6 +127,39 @@ def obtenir_scenario(
         "editeur_actif": etat["editeur_actif"],
         "je_suis_editeur": etat["je_suis_editeur"],
     }
+
+
+@router.get("/scenarios/{scenario_id}/hydraulique", response_model=HydrauliqueOut)
+async def obtenir_hydraulique(
+    scenario_id: int,
+    session: Session = SESSION,
+    scenario: Scenario = Depends(exiger_lecture_scenario),
+    climat: ClimatPort = Depends(get_climat_port),
+    pedologie: PedologiePort = Depends(get_pedologie_port),
+):
+    """Dimensionnement des baissières : surface d'alimentation, débits de pointe,
+    volumes ruisselés et retenus. Estimations, recalculées à chaque demande."""
+    terrain = scenario.terrain
+    donnees = hydraulique_service.rassembler(
+        scenario,
+        await caracterisations.obtenir(session, terrain, "climat", climat),
+        await caracterisations.obtenir_precipitations(session, terrain, climat),
+        await caracterisations.obtenir(session, terrain, "pedologie", pedologie),
+    )
+    # Estimations mises en cache : enregistrées avant un calcul qui peut durer.
+    session.commit()
+    return await run_in_threadpool(hydraulique_service.calculer, donnees)
+
+
+@router.get(
+    "/scenarios/{scenario_id}/avancement",
+    response_model=AvancementOut | None,
+    dependencies=[Depends(exiger_lecture_scenario)],
+)
+def obtenir_avancement(scenario_id: int):
+    """Avancement du calcul en cours sur le scénario (tracé des baissières,
+    terrassement) ; null s'il n'y en a pas."""
+    return avancement.en_cours(scenario_id)
 
 
 @router.get("/scenarios/{scenario_id}/modele-terrain", response_model=ModeleTerrainOut)

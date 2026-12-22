@@ -830,6 +830,156 @@
         }
       }
     },
+    "/terrains/{terrain_id}/precipitations": {
+      "get": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Precipitations Terrain",
+        "description": "Cumuls mensuels de pluie : moyens, décennaux et centennaux. Estimés d'après le\nclimat du terrain tant qu'ils ne sont pas saisis.",
+        "operationId": "precipitations_terrain_terrains__terrain_id__precipitations_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecipitationsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Saisir Precipitations",
+        "operationId": "saisir_precipitations_terrains__terrain_id__precipitations_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrecipitationsSaisie"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecipitationsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/precipitations/reestimer": {
+      "post": {
+        "tags": [
+          "terrains"
+        ],
+        "summary": "Reestimer Precipitations",
+        "operationId": "reestimer_precipitations_terrains__terrain_id__precipitations_reestimer_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecipitationsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/pedologie": {
       "get": {
         "tags": [
@@ -1173,6 +1323,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScenarioOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/hydraulique": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Obtenir Hydraulique",
+        "description": "Dimensionnement des baissières : surface d'alimentation, débits de pointe,\nvolumes ruisselés et retenus. Estimations, recalculées à chaque demande.",
+        "operationId": "obtenir_hydraulique_scenarios__scenario_id__hydraulique_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HydrauliqueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/avancement": {
+      "get": {
+        "tags": [
+          "scenarios"
+        ],
+        "summary": "Obtenir Avancement",
+        "description": "Avancement du calcul en cours sur le scénario (tracé des baissières,\nterrassement) ; null s'il n'y en a pas.",
+        "operationId": "obtenir_avancement_scenarios__scenario_id__avancement_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AvancementOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Obtenir Avancement Scenarios  Scenario Id  Avancement Get"
                 }
               }
             }
@@ -2244,6 +2498,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}/baissieres": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Generer Baissieres",
+        "description": "Trace (ou retrace) les baissières d'une zone sur le relief du design. 409 si\ndes baissières retouchées à la main seraient remplacées, sauf confirmation.",
+        "operationId": "generer_baissieres_elements__element_id__baissieres_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          },
+          {
+            "name": "ecraser_retouches",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Ecraser Retouches"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationBaissieresOut"
                 }
               }
             }
@@ -4809,6 +5121,53 @@
         "type": "object",
         "title": "AnnotationUpdate"
       },
+      "AvancementOut": {
+        "properties": {
+          "etape": {
+            "type": "string",
+            "enum": [
+              "trace",
+              "terrassement"
+            ],
+            "title": "Etape"
+          },
+          "fait": {
+            "type": "integer",
+            "title": "Fait"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "surface_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface M2"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etape",
+          "fait",
+          "total",
+          "surface_m2"
+        ],
+        "title": "AvancementOut",
+        "description": "Où en est un calcul long du scénario."
+      },
       "BilanModeleOut": {
         "properties": {
           "deblai_m3": {
@@ -5277,6 +5636,40 @@
           "traite"
         ],
         "title": "CommentaireUpdate"
+      },
+      "DebitOut": {
+        "properties": {
+          "pluie": {
+            "type": "string",
+            "enum": [
+              "seche",
+              "humide",
+              "decennale",
+              "centennale"
+            ],
+            "title": "Pluie"
+          },
+          "intensite_mm_h": {
+            "type": "number",
+            "title": "Intensite Mm H"
+          },
+          "coefficient": {
+            "type": "number",
+            "title": "Coefficient"
+          },
+          "debit_l_s": {
+            "type": "number",
+            "title": "Debit L S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pluie",
+          "intensite_mm_h",
+          "coefficient",
+          "debit_l_s"
+        ],
+        "title": "DebitOut"
       },
       "DetailRessourceOut": {
         "properties": {
@@ -6690,6 +7083,60 @@
         "type": "object",
         "title": "FluxUpdate"
       },
+      "FormuleOut": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "minutes": {
+            "type": "number",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "minutes"
+        ],
+        "title": "FormuleOut"
+      },
+      "GenerationBaissieresOut": {
+        "properties": {
+          "creees": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Creees"
+          },
+          "supprimees": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Supprimees"
+          },
+          "attributs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributs"
+          },
+          "suit_le_relief": {
+            "type": "boolean",
+            "title": "Suit Le Relief"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creees",
+          "supprimees",
+          "attributs",
+          "suit_le_relief"
+        ],
+        "title": "GenerationBaissieresOut",
+        "description": "Baissières d'une zone retracées : de quoi annuler, et réglages retenus."
+      },
       "GeometrieCercle": {
         "properties": {
           "type": {
@@ -7013,6 +7460,257 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HydrauliqueBaissiereOut": {
+        "properties": {
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          },
+          "surface_alimentation_m2": {
+            "type": "number",
+            "title": "Surface Alimentation M2"
+          },
+          "origine_surface": {
+            "type": "string",
+            "enum": [
+              "relief",
+              "saisie",
+              "espacement"
+            ],
+            "title": "Origine Surface"
+          },
+          "bassin_tronque": {
+            "type": "boolean",
+            "title": "Bassin Tronque"
+          },
+          "hors_domaine": {
+            "type": "boolean",
+            "title": "Hors Domaine"
+          },
+          "pente_pct": {
+            "type": "number",
+            "title": "Pente Pct"
+          },
+          "chemin_m": {
+            "type": "number",
+            "title": "Chemin M"
+          },
+          "temps_concentration_min": {
+            "type": "number",
+            "title": "Temps Concentration Min"
+          },
+          "raison_formule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raison Formule"
+          },
+          "formules": {
+            "items": {
+              "$ref": "#/components/schemas/FormuleOut"
+            },
+            "type": "array",
+            "title": "Formules"
+          },
+          "hypotheses": {
+            "$ref": "#/components/schemas/HypothesesOut"
+          },
+          "debits": {
+            "items": {
+              "$ref": "#/components/schemas/DebitOut"
+            },
+            "type": "array",
+            "title": "Debits"
+          },
+          "volumes": {
+            "items": {
+              "$ref": "#/components/schemas/VolumeOut"
+            },
+            "type": "array",
+            "title": "Volumes"
+          },
+          "capacite_m3": {
+            "type": "number",
+            "title": "Capacite M3"
+          },
+          "vidange_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vidange H"
+          },
+          "profondeur_decennale_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profondeur Decennale M"
+          },
+          "vers_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vers Id"
+          },
+          "debit_trop_plein_l_s": {
+            "type": "number",
+            "title": "Debit Trop Plein L S"
+          },
+          "largeur_trop_plein_conseillee_m": {
+            "type": "number",
+            "title": "Largeur Trop Plein Conseillee M"
+          },
+          "largeur_trop_plein_m": {
+            "type": "number",
+            "title": "Largeur Trop Plein M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_id",
+          "surface_alimentation_m2",
+          "origine_surface",
+          "bassin_tronque",
+          "hors_domaine",
+          "pente_pct",
+          "chemin_m",
+          "temps_concentration_min",
+          "raison_formule",
+          "formules",
+          "hypotheses",
+          "debits",
+          "volumes",
+          "capacite_m3",
+          "vidange_h",
+          "profondeur_decennale_m",
+          "vers_id",
+          "debit_trop_plein_l_s",
+          "largeur_trop_plein_conseillee_m",
+          "largeur_trop_plein_m"
+        ],
+        "title": "HydrauliqueBaissiereOut"
+      },
+      "HydrauliqueOut": {
+        "properties": {
+          "relief": {
+            "type": "boolean",
+            "title": "Relief"
+          },
+          "precipitations_mm": {
+            "type": "number",
+            "title": "Precipitations Mm"
+          },
+          "saison_seche": {
+            "$ref": "#/components/schemas/SaisonOut"
+          },
+          "saison_humide": {
+            "$ref": "#/components/schemas/SaisonOut"
+          },
+          "baissieres": {
+            "items": {
+              "$ref": "#/components/schemas/HydrauliqueBaissiereOut"
+            },
+            "type": "array",
+            "title": "Baissieres"
+          }
+        },
+        "type": "object",
+        "required": [
+          "relief",
+          "precipitations_mm",
+          "saison_seche",
+          "saison_humide",
+          "baissieres"
+        ],
+        "title": "HydrauliqueOut",
+        "description": "Dimensionnement des baissières d'un scénario (estimations)."
+      },
+      "HypothesesOut": {
+        "properties": {
+          "occupation": {
+            "type": "string",
+            "title": "Occupation"
+          },
+          "type_sol": {
+            "type": "string",
+            "title": "Type Sol"
+          },
+          "infiltration_mm_h": {
+            "type": "number",
+            "title": "Infiltration Mm H"
+          },
+          "region_pluie": {
+            "type": "string",
+            "title": "Region Pluie"
+          },
+          "montana_a10": {
+            "type": "number",
+            "title": "Montana A10"
+          },
+          "montana_b10": {
+            "type": "number",
+            "title": "Montana B10"
+          },
+          "montana_a100": {
+            "type": "number",
+            "title": "Montana A100"
+          },
+          "montana_b100": {
+            "type": "number",
+            "title": "Montana B100"
+          },
+          "duree_pluie_min": {
+            "type": "number",
+            "title": "Duree Pluie Min"
+          },
+          "formule_tc": {
+            "type": "string",
+            "title": "Formule Tc"
+          },
+          "estimees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Estimees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "occupation",
+          "type_sol",
+          "infiltration_mm_h",
+          "region_pluie",
+          "montana_a10",
+          "montana_b10",
+          "montana_a100",
+          "montana_b100",
+          "duree_pluie_min",
+          "formule_tc",
+          "estimees"
+        ],
+        "title": "HypothesesOut",
+        "description": "Valeurs retenues ; `estimees` : celles que personne n'a saisies."
       },
       "ImportElementIn": {
         "properties": {
@@ -8192,6 +8890,129 @@
         ],
         "title": "PlantInGuildOut"
       },
+      "PrecipitationsOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine",
+            "default": "estimation"
+          },
+          "maj_le": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maj Le"
+          },
+          "moyennes": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Moyennes"
+          },
+          "decennales": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Decennales"
+          },
+          "centennales": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Centennales"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reference",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "moyennes",
+          "decennales",
+          "centennales"
+        ],
+        "title": "PrecipitationsOut"
+      },
+      "PrecipitationsSaisie": {
+        "properties": {
+          "moyennes": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Moyennes"
+          },
+          "decennales": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Decennales"
+          },
+          "centennales": {
+            "items": {
+              "type": "number",
+              "maximum": 5000.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Centennales"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reference",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "moyennes",
+          "decennales",
+          "centennales"
+        ],
+        "title": "PrecipitationsSaisie",
+        "description": "Cumuls mensuels de pluie d'un terrain ; aussi le corps de la saisie manuelle,\nqui prime sur l'estimation."
+      },
       "ProfilUpdate": {
         "properties": {
           "nom": {
@@ -8648,6 +9469,24 @@
           "lon"
         ],
         "title": "ResultatGeocodage"
+      },
+      "SaisonOut": {
+        "properties": {
+          "mm_par_mois": {
+            "type": "number",
+            "title": "Mm Par Mois"
+          },
+          "mois": {
+            "type": "string",
+            "title": "Mois"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mm_par_mois",
+          "mois"
+        ],
+        "title": "SaisonOut"
       },
       "ScenarioCreate": {
         "properties": {
@@ -9811,6 +10650,45 @@
           "visibilite"
         ],
         "title": "VisibiliteUpdate"
+      },
+      "VolumeOut": {
+        "properties": {
+          "retour_ans": {
+            "type": "integer",
+            "title": "Retour Ans"
+          },
+          "pluie_mm": {
+            "type": "number",
+            "title": "Pluie Mm"
+          },
+          "ruissele_m3": {
+            "type": "number",
+            "title": "Ruissele M3"
+          },
+          "recu_m3": {
+            "type": "number",
+            "title": "Recu M3"
+          },
+          "infiltre_m3": {
+            "type": "number",
+            "title": "Infiltre M3"
+          },
+          "excedent_m3": {
+            "type": "number",
+            "title": "Excedent M3"
+          }
+        },
+        "type": "object",
+        "required": [
+          "retour_ans",
+          "pluie_mm",
+          "ruissele_m3",
+          "recu_m3",
+          "infiltre_m3",
+          "excedent_m3"
+        ],
+        "title": "VolumeOut",
+        "description": "Bilan d'une averse, en m³."
       }
     },
     "securitySchemes": {

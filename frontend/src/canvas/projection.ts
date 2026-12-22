@@ -26,7 +26,8 @@ export const DEMI_HAUTEUR_TUILE = 12
 // tuile isométrique pour que la bascule ne change pas l'échelle horizontale.
 export const ECHELLE_PLAN = 2 * DEMI_LARGEUR_TUILE
 
-export const ZOOM_MIN = 0.05
+// Un terrain de 30 ha tient à l'écran, avec des cellules de 40 cm.
+export const ZOOM_MIN = 0.008
 export const ZOOM_MAX = 6
 
 export function mondeVersEcran(pointMonde: Point2D, camera: Camera): Point2D {

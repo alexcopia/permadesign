@@ -7,7 +7,10 @@ import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
 import {
   assombrir,
+  COULEUR_ALERTE,
+  COULEUR_ALERTE_TRAIT,
   COULEUR_BADGE,
+  COULEUR_BAISSIERE,
   COULEUR_COMMENTAIRE_LU,
   COULEUR_COMMENTAIRE_NON_LU,
   COULEUR_COMMENTAIRE_TRAIT,
@@ -473,6 +476,50 @@ export function dessinerBadge(g: Graphics, p: Point2D) {
   g.fill(0xfdfbf5)
   g.circle(p.x, p.y + t * 0.45, 1.4)
   g.fill(0xfdfbf5)
+}
+
+// Alerte posée à l'endroit concerné (pente inversée) : triangle ambre, distinct
+// du badge bleu des signalements.
+export function dessinerAlerte(g: Graphics, p: Point2D) {
+  const t = 10
+  g.poly([p.x, p.y - t, p.x + t, p.y + t * 0.75, p.x - t, p.y + t * 0.75])
+  g.fill(COULEUR_ALERTE)
+  g.stroke({ width: 1.4, color: COULEUR_ALERTE_TRAIT, join: 'round' })
+  g.rect(p.x - 1.1, p.y - t * 0.45, 2.2, t * 0.65)
+  g.fill(COULEUR_ALERTE_TRAIT)
+  g.circle(p.x, p.y + t * 0.45, 1.3)
+  g.fill(COULEUR_ALERTE_TRAIT)
+}
+
+// Repères de piquetage d'une baissière : losange du point clé, ronds des bouts.
+export function dessinerPointCle(g: Graphics, p: Point2D) {
+  g.poly([p.x, p.y - 5, p.x + 5, p.y, p.x, p.y + 5, p.x - 5, p.y])
+  g.fill(0xfdfbf5)
+  g.stroke({ width: 1.6, color: COULEUR_BAISSIERE })
+}
+
+export function dessinerExtremite(g: Graphics, p: Point2D) {
+  g.circle(p.x, p.y, 3.2)
+  g.fill(0xfdfbf5)
+  g.stroke({ width: 1.6, color: COULEUR_BAISSIERE })
+}
+
+// Trop-plein : trait pointé vers la baissière qui reçoit l'eau en excès.
+export function dessinerTropPlein(g: Graphics, chemin: Point2D[]) {
+  g.moveTo(chemin[0].x, chemin[0].y)
+  for (const p of chemin.slice(1)) g.lineTo(p.x, p.y)
+  g.stroke({ width: 2, color: COULEUR_BAISSIERE, alpha: 0.85 })
+  const bout = chemin[chemin.length - 1]
+  // Direction prise un peu en arrière : les derniers pas sont trop courts.
+  const avant = [...chemin].reverse().find((p) => Math.hypot(p.x - bout.x, p.y - bout.y) > 6) ?? chemin[0]
+  const angle = Math.atan2(bout.y - avant.y, bout.x - avant.x)
+  g.poly(
+    [0, 2.6, -2.6].flatMap((d) => {
+      const l = d === 0 ? 0 : 8
+      return [bout.x + l * Math.cos(angle + d), bout.y + l * Math.sin(angle + d)]
+    }),
+  )
+  g.fill(COULEUR_BAISSIERE)
 }
 
 // Pastille « ressources liées » (spec 10.5) : rond bois cerclé, deux maillons

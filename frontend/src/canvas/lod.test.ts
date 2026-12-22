@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
+import { editableDeLoin, editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 
 describe('paliers de niveau de détail (spec 12.7)', () => {
   it('quatre paliers selon le zoom', () => {
@@ -40,5 +40,14 @@ describe('paliers de niveau de détail (spec 12.7)', () => {
     expect(formeReduiteEnPoint(4, false, false, 80)).toBe(false)
     expect(elementVisibleAuPalier(4, false, false, 80)).toBe(true)
     expect(elementVisibleAuPalier(4, false, false, 10)).toBe(false)
+  })
+})
+
+describe('editableDeLoin', () => {
+  it('les zones, de toute nature, et elles seules', () => {
+    expect(editableDeLoin({ est_zone: 'permacole' })).toBe(true)
+    expect(editableDeLoin({ est_zone: 'fonctionnelle' })).toBe(true)
+    expect(editableDeLoin({ est_zone: null })).toBe(false)
+    expect(editableDeLoin(undefined)).toBe(false)
   })
 })

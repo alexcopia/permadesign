@@ -117,6 +117,15 @@ class ElementOut(BaseModel):
     dernier_rendement: RendementSnapshotOut | None = None
 
 
+class GenerationBaissieresOut(BaseModel):
+    """Baissières d'une zone retracées : de quoi annuler, et réglages retenus."""
+
+    creees: list[int]
+    supprimees: list[int]
+    attributs: dict  # réglages de la zone (dénivelé ou espacement retenu)
+    suit_le_relief: bool
+
+
 class CaptureTerrainCreate(BaseModel):
     geometrie: Geometrie
     source: str = "permaguild"

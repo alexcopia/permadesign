@@ -142,14 +142,13 @@ function Compteur({
   )
 }
 
-export function BarreRessources({ scenario }: { scenario: ScenarioDetail }) {
+export function BarreRessources({ scenario, nbSignalements }: { scenario: ScenarioDetail; nbSignalements: number }) {
   const indicateurs = useIndicateurs(scenario)
   const attente = '…'
   const ouvrages = scenario.elements.filter((e) => e.modele_terrain)
   const deblai = ouvrages.reduce((s, e) => s + (e.modele_terrain?.deblai_m3 ?? 0), 0)
   const remblai = ouvrages.reduce((s, e) => s + (e.modele_terrain?.remblai_m3 ?? 0), 0)
   const solde = deblai - remblai
-  const nbSignalements = scenario.nb_signalements_en_attente
 
   return (
     <div className="barre-ressources" aria-label="Ressources du scénario">
