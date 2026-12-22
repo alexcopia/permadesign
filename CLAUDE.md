@@ -47,7 +47,7 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 177 tests
+npx vitest run        # 189 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
@@ -179,6 +179,11 @@ cd frontend && npm run generate:types                       # → src/types/api.
   disparaît au pas du MNT) ; l'eau entre dans un ouvrage et en sort au
   débordement le plus bas. Lire une altitude hors 3D : `utils/altitude.ts`
   (importer `carte3d/relief.ts` embarquerait Three.js dans le plan 2D).
+- **Courant des lignes d'eau** (spec 12.8 ; `canvas/courant.ts`, pur) :
+  triangles animés vers l'aval, catégorie `eau` du catalogue + géométrie ligne.
+  2D : `CourantEau.tsx` (ticker Pixi, sens d'après `useAltitudeDesign`) ; 3D :
+  `CourantDrape.tsx` (`useFrame`). Animation hors de React : aucun état par image.
+  Préférence `uiStore.animations` (paramètres et `canvas/MenuVue.tsx`).
 - **Bulle du plan** (`uiStore.afficherBulle(texte, monde)`, `BulleCanvas`, 2D et
   3D) : issue d'un geste, à son endroit. De loin (`vueTropLoin`), le déplacement
   est refusé ; la suppression ne demande que le stylo et le signale.

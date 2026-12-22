@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeRessources } from './BasculeRessources'
+import { MenuVue } from './MenuVue'
 import type { Point2D } from './projection'
 import { useUIStore } from '../state/uiStore'
 
 // Boutons flottants du canvas : à droite la fiche au survol et le menu « Vue »
-// (géométrie conception/terrain, cadrages) ; à gauche l'export image et la
+// (géométrie conception/terrain, cadrages, animations) ; à gauche l'export image et la
 // bascule perspective/plan. Exclus de la capture PNG (classe canvas-outils-vue).
 export function HudCanvas({
   plan,
@@ -22,7 +23,6 @@ export function HudCanvas({
   onTelechargerImage: () => void
   onBasculerVuePlan: () => void
 }) {
-  const [menuVueOuvert, setMenuVueOuvert] = useState(false)
   const vueGeometrie = useUIStore((s) => s.vueGeometrie)
   const setVueGeometrie = useUIStore((s) => s.setVueGeometrie)
   const panneauxMasques = useUIStore((s) => s.panneauxMasques)
@@ -30,8 +30,8 @@ export function HudCanvas({
   const basculerFicheSurvol = useUIStore((s) => s.basculerFicheSurvol)
   const survolActif = ficheSurvol || panneauxMasques
 
-  const actionMenu = (action: () => void) => () => {
-    setMenuVueOuvert(false)
+  const actionMenu = (fermer: () => void, action: () => void) => () => {
+    fermer()
     action()
   }
 
@@ -54,62 +54,49 @@ export function HudCanvas({
         >
           ⓘ
         </button>
-        <div className="canvas-vue-menu">
-          <button
-            type="button"
-            className="canvas-hud-btn"
-            onClick={() => setMenuVueOuvert((o) => !o)}
-            aria-haspopup="menu"
-            aria-expanded={menuVueOuvert}
-            title="Options d'affichage"
-          >
-            Vue ▾
-          </button>
-          {menuVueOuvert && (
+        <MenuVue>
+          {(fermer) => (
             <>
-              <div className="menu-profil-fond" onClick={() => setMenuVueOuvert(false)} />
-              <div className="canvas-vue-liste" role="menu">
-                <div className="menu-actions-vue">
-                  <span>Géométrie</span>
-                  <div className="bascule">
-                    <button
-                      type="button"
-                      className={vueGeometrie === 'esquisse' ? 'actif' : ''}
-                      onClick={() => setVueGeometrie('esquisse')}
-                      title="Géométrie de conception (dessin de l'esquisse)"
-                    >
-                      Conception
-                    </button>
-                    <button
-                      type="button"
-                      className={vueGeometrie === 'terrain' ? 'actif' : ''}
-                      onClick={() => setVueGeometrie('terrain')}
-                      title="Géométrie relevée / vérifiée sur le terrain"
-                    >
-                      Terrain
-                    </button>
-                  </div>
+              <div className="menu-actions-vue">
+                <span>Géométrie</span>
+                <div className="bascule">
+                  <button
+                    type="button"
+                    className={vueGeometrie === 'esquisse' ? 'actif' : ''}
+                    onClick={() => setVueGeometrie('esquisse')}
+                    title="Géométrie de conception (dessin de l'esquisse)"
+                  >
+                    Conception
+                  </button>
+                  <button
+                    type="button"
+                    className={vueGeometrie === 'terrain' ? 'actif' : ''}
+                    onClick={() => setVueGeometrie('terrain')}
+                    title="Géométrie relevée / vérifiée sur le terrain"
+                  >
+                    Terrain
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={actionMenu(onAjusterAuTerrain)}
-                  title="Dézoomer pour voir tout le terrain"
-                >
-                  ⤢ Ajuster au terrain
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={actionMenu(onCentrerSurZoneZero)}
-                  title="Centrer sur la zone la plus proche de 0 (cœur du design)"
-                >
-                  ⊙ Centrer sur la zone 0
-                </button>
               </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={actionMenu(fermer, onAjusterAuTerrain)}
+                title="Dézoomer pour voir tout le terrain"
+              >
+                ⤢ Ajuster au terrain
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={actionMenu(fermer, onCentrerSurZoneZero)}
+                title="Centrer sur la zone la plus proche de 0 (cœur du design)"
+              >
+                ⊙ Centrer sur la zone 0
+              </button>
             </>
           )}
-        </div>
+        </MenuVue>
       </div>
       <div className="canvas-outils-vue">
         <BasculeMoteur />

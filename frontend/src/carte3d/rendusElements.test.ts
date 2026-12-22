@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ElementScenario, TypeCatalogue } from '../api/client'
 import type { RepereScene } from './relief'
-import { construireRendus, type RenduLigne, type RenduSurface } from './rendusElements'
+import { construireRendus, type RenduCourant, type RenduLigne, type RenduSurface } from './rendusElements'
 
 const RS: RepereScene = { repere: { taille_cellule_m: 0.4, rotation_deg: 0 }, altitudeReference: 0, exageration: 1 }
 
@@ -11,9 +11,9 @@ const element = (id: number, type: string, geometrie: unknown, extra: Partial<El
 
 const types = new Map<string, TypeCatalogue>(
   [
-    { slug: 'fosse', icone: { couleur: '#8a6a4c', couleur_contour: '#5f4832', forme: 'trait' } },
-    { slug: 'mare', icone: { couleur: '#6e94a8', couleur_contour: '#4a6b7d', forme: 'goutte' } },
-    { slug: 'zone_permacole', est_zone: 'permacole', icone: { couleur: '#5d8a54' } },
+    { slug: 'fosse', categories_menu: ['topologie', 'eau'], icone: { couleur: '#8a6a4c', couleur_contour: '#5f4832', forme: 'trait' } },
+    { slug: 'mare', categories_menu: ['eau'], icone: { couleur: '#6e94a8', couleur_contour: '#4a6b7d', forme: 'goutte' } },
+    { slug: 'zone_permacole', est_zone: 'permacole', categories_menu: ['zone'], icone: { couleur: '#5d8a54' } },
   ].map((t) => [t.slug, t as unknown as TypeCatalogue]),
 )
 
@@ -28,9 +28,16 @@ describe('construireRendus', () => {
       RS,
       false,
     )
-    expect(rendus.filter((r) => r.id === 1).map((r) => r.genre)).toEqual(['surface', 'ligne'])
-    expect(rendus.filter((r) => r.id === 2).map((r) => r.genre)).toEqual(['ligne'])
+    expect(rendus.filter((r) => r.id === 1).map((r) => r.genre)).toEqual(['surface', 'ligne', 'courant'])
+    expect(rendus.filter((r) => r.id === 2).map((r) => r.genre)).toEqual(['ligne', 'courant'])
     expect((rendus.find((r) => r.id === 2) as RenduLigne).largeurPx).toBeGreaterThan(1)
+  })
+
+  it('ligne d’eau : courant en mètres, à la largeur de l’ouvrage', () => {
+    const { rendus } = construireRendus([element(1, 'fosse', ligne, { attributs: { largeur_m: 0.8 } })], types, null, RS, false)
+    const courant = rendus.find((r) => r.genre === 'courant') as RenduCourant
+    expect(courant.demiLargeurM).toBeCloseTo(0.4)
+    expect(courant.trace.map((p) => p.x)).toEqual([0, 4])
   })
 
   it('surfaces : zone permacole libellée, éléments masqués ignorés, points en pastille', () => {

@@ -12,9 +12,18 @@ import {
   couleurZonePermacole,
   iconeDuType,
 } from '../canvas/iconRegistry'
+import { conduitDeLEau, traceVersAval } from '../canvas/courant'
+import type { Point2D } from '../canvas/projection'
 import { demiLargeurCellules } from '../canvas/ruban'
 import { draperRuban, draperSurface } from './drapage'
-import { draperPolyligne, grilleVersScene, type PointScene, type RepereScene } from './relief'
+import {
+  altitudeLocale,
+  draperPolyligne,
+  grilleVersLocalScene,
+  grilleVersScene,
+  type PointScene,
+  type RepereScene,
+} from './relief'
 
 export type Tuple3 = [number, number, number]
 
@@ -50,7 +59,15 @@ export interface RenduPoint extends RenduBase {
   couleur: number
 }
 
-export type RenduElement = RenduSurface | RenduLigne | RenduPoint
+// Courant d'une ligne d'eau : tracé de l'amont vers l'aval, en mètres dans le
+// repère local (x = est, y = nord).
+export interface RenduCourant extends RenduBase {
+  genre: 'courant'
+  trace: Point2D[]
+  demiLargeurM: number | null // ouvrage à largeur réelle
+}
+
+export type RenduElement = RenduSurface | RenduLigne | RenduPoint | RenduCourant
 
 export interface Libelle {
   id: number
@@ -134,6 +151,24 @@ export function construireRendus(
         largeurPx: demiLargeur ? 1 : 2.5,
         pointe: element.type_catalogue === 'fleche_pente' ? pointe(trace) : undefined,
       })
+      const versAval = conduitDeLEau(type)
+        ? traceVersAval(
+            contour,
+            element.type_catalogue,
+            relief && ((p) => altitudeLocale(relief, grilleVersLocalScene(p, rs))),
+          )
+        : null
+      if (versAval) {
+        rendus.push({
+          genre: 'courant',
+          id: element.id,
+          trace: versAval.map((p) => {
+            const local = grilleVersLocalScene(p, rs)
+            return { x: local.est, y: local.nord }
+          }),
+          demiLargeurM: demiLargeur && demiLargeur * rs.repere.taille_cellule_m,
+        })
+      }
       const altitude = element.attributs?.altitude
       if (element.type_catalogue === 'ligne_niveau' && typeof altitude === 'number') {
         const milieu = trace[Math.floor(trace.length / 2)]

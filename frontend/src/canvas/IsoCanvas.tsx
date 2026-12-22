@@ -7,7 +7,7 @@ import {
   Rectangle,
   Text,
 } from 'pixi.js'
-import { createElement, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, Fragment, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import type {
   Catalogue,
@@ -26,6 +26,8 @@ import { raisonPlan, refusDeplacement } from '../utils/messageEdition'
 import { AnnotationsCouche } from './AnnotationsCouche'
 import { BoussoleNord } from './BoussoleNord'
 import { ancrageBulle, tenteDeplacement } from './bulle'
+import { CourantEau } from './CourantEau'
+import { conduitDeLEau } from './courant'
 import { attendreRendu, telechargerCanvasPng } from './captureImage'
 import {
   dessinerApercuPose,
@@ -85,6 +87,7 @@ import {
 import { accrocher } from './snapping'
 import { surTexturesPretes } from './textures/registreTextures'
 import { type ContourNiveau, lireNombre, vecteursPente } from './topo'
+import { useAltitudeDesign } from './useAltitudeDesign'
 import { useActionsCanvas } from './useActionsCanvas'
 import { useCameraCanvas } from './useCameraCanvas'
 import { usePose } from './usePose'
@@ -211,6 +214,7 @@ export function IsoCanvas({
   // --- Préparation des données -------------------------------------------
 
   const typesParSlug = new Map<string, TypeCatalogue>(catalogue.types.map((t) => [t.slug, t]))
+  const altitudeDesign = useAltitudeDesign(scenario, terrain, typesParSlug)
   const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone != null
   const estGuilde = (e: ElementScenario) => Boolean(typesParSlug.get(e.type_catalogue)?.cultivable)
 
@@ -935,20 +939,32 @@ export function IsoCanvas({
           {elementsTries.map((element) => {
             const original = elementsParId.get(element.id)!
             const { geometrie, repli } = geometrieAffichee(original)
+            const type = typesParSlug.get(element.type_catalogue)
             return (
-              <ElementSprite
-                key={element.id}
-                element={original}
-                geometrie={geometrie}
-                icone={iconeDuType(typesParSlug.get(element.type_catalogue))}
-                camera={camera}
-                selectionnee={enEvidence(element.id)}
-                traitEsquisse={vueTerrain && repli}
-                reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne', tailleEcran(geometrie))}
-                avecSprite={palier === 1}
-                versionTextures={versionTextures}
-                tailleCelluleM={tailleCelluleM}
-              />
+              <Fragment key={element.id}>
+                <ElementSprite
+                  element={original}
+                  geometrie={geometrie}
+                  icone={iconeDuType(type)}
+                  camera={camera}
+                  selectionnee={enEvidence(element.id)}
+                  traitEsquisse={vueTerrain && repli}
+                  reduitEnPoint={formeReduiteEnPoint(palier, false, geometrie.type === 'ligne', tailleEcran(geometrie))}
+                  avecSprite={palier === 1}
+                  versionTextures={versionTextures}
+                  tailleCelluleM={tailleCelluleM}
+                />
+                {geometrie.type === 'ligne' && conduitDeLEau(type) && (
+                  <CourantEau
+                    element={original}
+                    geometrie={geometrie}
+                    altitude={altitudeDesign}
+                    camera={camera}
+                    tailleCelluleM={tailleCelluleM}
+                    wrapperRef={wrapperRef}
+                  />
+                )}
+              </Fragment>
             )
           })}
           <pixiGraphics draw={drawFlux} eventMode="none" />

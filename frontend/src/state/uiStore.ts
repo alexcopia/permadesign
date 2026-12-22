@@ -100,6 +100,11 @@ interface UIState {
   afficherCommentaires: boolean
   basculerCommentaires: () => void
 
+  // Animations de la carte (courant de l'eau), activées par défaut sauf si le
+  // système demande de les réduire ; préférence mémorisée, qui prime alors.
+  animations: boolean
+  setAnimations: (actives: boolean) => void
+
   // Masquage en lecture (sans tenir le stylo) : local à l'affichage, jamais
   // enregistré (utils/visibiliteLocale.ts).
   visibiliteLocale: VisibiliteLocale
@@ -135,6 +140,12 @@ const CAMERA_INITIALE: Camera = { panX: 420, panY: 160, zoom: 1, rotation: 0 }
 const unitesInitiales = (): SystemeUnites =>
   (typeof localStorage !== 'undefined' && (localStorage.getItem('permadesign.unites') as SystemeUnites)) ||
   'metrique'
+
+const animationsInitiales = (): boolean => {
+  const choix = typeof localStorage === 'undefined' ? null : localStorage.getItem('permadesign.animations')
+  if (choix !== null) return choix !== '0'
+  return typeof matchMedia === 'undefined' || !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 export const useUIStore = create<UIState>((set) => ({
   camera: CAMERA_INITIALE,
@@ -217,6 +228,11 @@ export const useUIStore = create<UIState>((set) => ({
       localStorage.setItem('permadesign.commentaires', s.afficherCommentaires ? '0' : '1')
       return { afficherCommentaires: !s.afficherCommentaires }
     }),
+  animations: animationsInitiales(),
+  setAnimations: (actives) => {
+    localStorage.setItem('permadesign.animations', actives ? '1' : '0')
+    set({ animations: actives })
+  },
   visibiliteLocale: {},
   setVisibiliteLocale: (cles, visible) =>
     set((s) => ({

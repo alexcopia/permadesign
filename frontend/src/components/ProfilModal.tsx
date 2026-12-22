@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useChangerMotDePasse, useMajProfil, useMe } from '../api/hooks'
 import { LONGUEUR_MIN_MOT_DE_PASSE } from '../api/token'
 import { type SystemeUnites, useUIStore } from '../state/uiStore'
+import { OptionAnimations } from './OptionAnimations'
 
 export function ProfilModal({ onClose }: { onClose: () => void }) {
   const { data: me } = useMe()
@@ -53,6 +54,7 @@ export function ProfilModal({ onClose }: { onClose: () => void }) {
             <option value="imperial">Impérial (ft)</option>
           </select>
         </label>
+        <OptionAnimations />
         <button
           type="button"
           className="primaire"

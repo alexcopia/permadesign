@@ -23,6 +23,7 @@ import { FicheSurvol } from '../canvas/FicheSurvol'
 import { BandeauxCanvas, BulleCanvas } from '../canvas/HudCanvas'
 import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
 import { MenuContextuelCanvas } from '../canvas/MenuContextuelCanvas'
+import { MenuVue } from '../canvas/MenuVue'
 import type { Point2D } from '../canvas/projection'
 import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useUIStore } from '../state/uiStore'
@@ -205,6 +206,9 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         )}
       </CanvasCarte>
 
+      <div className="canvas-outils-vue canvas-outils-droite">
+        <MenuVue />
+      </div>
       <div className="canvas-outils-vue">
         <BasculeMoteur />
         <BasculeRessources />

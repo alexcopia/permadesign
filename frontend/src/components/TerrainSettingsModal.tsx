@@ -6,6 +6,7 @@ import { useUIStore } from '../state/uiStore'
 import { codeTerrainValide } from '../utils/codeTerrain'
 import { formatterCellule, PREREGLAGES_CELLULE } from '../utils/unites'
 import { ChampCodeTerrain } from './ChampCodeTerrain'
+import { OptionAnimations } from './OptionAnimations'
 
 // Paramètres du terrain (spec 12.14) : échelle et rotation modifiables après
 // création. La taille de cellule est un préréglage par système d'unités (12.9).
@@ -86,6 +87,7 @@ export function TerrainSettingsModal({
           </div>
           <span className="hint">Préférence d'affichage — le stockage interne reste métrique.</span>
         </label>
+        <OptionAnimations />
         <p className="hint">
           Ancrage GPS : {terrain.ancrage_lat.toFixed(5)}, {terrain.ancrage_lon.toFixed(5)} — la
           transformation grille → GPS utilise l'ancrage, l'échelle et la rotation.

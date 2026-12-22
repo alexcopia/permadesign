@@ -73,6 +73,7 @@ const RUBRIQUES: Rubrique[] = [
       { geste: '☰', effet: 'Masquer les panneaux pour agrandir le canevas' },
       { geste: '📌', effet: 'Épingler le panneau actif (ne rebascule plus sur « Élément »)' },
       { geste: 'Fiche au survol', effet: 'Afficher la fiche d’un élément en le survolant' },
+      { geste: 'Vue ▾ › Animations', effet: 'Animer ou figer le courant de l’eau (aussi dans les paramètres)' },
       { geste: '⤓ Image', effet: 'Télécharger le plan courant en PNG' },
       { geste: '⚠', effet: 'Ouvrir les signalements en attente' },
       { geste: '⋯', effet: 'Nouveau scénario, versions, livraison à l’ERP, import, rapport' },

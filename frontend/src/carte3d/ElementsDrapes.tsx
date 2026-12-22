@@ -15,6 +15,7 @@ import {
 } from '../canvas/iconRegistry'
 import { useUIStore } from '../state/uiStore'
 import type { EtatCommentairesElement } from '../utils/commentaires'
+import { CourantDrape } from './CourantDrape'
 import { grilleVersScene, type RepereScene } from './relief'
 import type { GeometrieTemporaire } from './useInteractions3D'
 import { construireRendus, type Libelle, type RenduPoint, type RenduSurface } from './rendusElements'
@@ -69,6 +70,7 @@ export function ElementsDrapes({
         if (r.genre === 'surface') return <Surface key={`s${k}`} rendu={r} selectionne={selectionne} />
         if (r.genre === 'point')
           return <Pastille key={`p${k}`} rendu={r} selectionne={selectionne} texture={texture} />
+        if (r.genre === 'courant') return <CourantDrape key={`c${k}`} rendu={r} relief={relief} rs={rs} />
         return (
           <group key={`l${k}`}>
             {r.points.length >= 2 && (
