@@ -27,7 +27,7 @@ from .ports.pedologie import PedologiePort
 from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
 from .db import SESSION
-from .models import Annotation, Commentaire, Element, Flux, Perspective, Scenario, Signalement, Terrain, User
+from .models import Annotation, Commentaire, Element, ElementSupprime, Flux, Perspective, Scenario, Signalement, Terrain, User
 from .services import permissions, securite, verrou
 from .services.erreurs import IntrouvableError
 
@@ -124,7 +124,7 @@ def _exiger_edition_via_scenario_id(session: Session, scenario_id: int, user: Us
     _exiger_edition(session, _charger_scenario(session, scenario_id), user)
 
 
-def _exiger_edition_element(session: Session, element: Element, user: User) -> None:
+def _exiger_edition_element(session: Session, element: Element | ElementSupprime, user: User) -> None:
     if element.scenario_id is not None:
         _exiger_edition_via_scenario_id(session, element.scenario_id, user)
     elif element.terrain_id is not None:
@@ -165,6 +165,19 @@ def exiger_editeur_via_element(
         raise IntrouvableError(f"Élément {element_id} introuvable")
     _exiger_edition_element(session, element, user)
     return element
+
+
+def exiger_editeur_via_element_supprime(
+    element_id: int,
+    session: Session = SESSION,
+    user: User = Depends(get_current_user),
+) -> ElementSupprime:
+    """Restaurer un élément exige les mêmes droits que le supprimer."""
+    supprime = session.get(ElementSupprime, element_id)
+    if supprime is None:
+        raise IntrouvableError(f"Élément {element_id} introuvable parmi les éléments supprimés")
+    _exiger_edition_element(session, supprime, user)
+    return supprime
 
 
 def exiger_editeur_via_flux(

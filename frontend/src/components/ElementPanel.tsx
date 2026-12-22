@@ -12,13 +12,13 @@ import {
 import {
   useGuildesModeles,
   useModifierElement,
-  useSupprimerElement,
   useTerrain,
 } from '../api/hooks'
 import { formatterMesure, mesureGeometrie, translater } from '../canvas/geometrieUtils'
 import { iconeDuType } from '../canvas/iconRegistry'
 import { texture as definitionTexture } from '../canvas/textures/textures'
-import { commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
+import { commandeModif, useHistoriqueStore } from '../state/historique'
+import { useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BoutonCommentairesElement, CommentairesElement } from './Commentaires'
@@ -198,7 +198,7 @@ function DetailElement({
   const setSelection = useUIStore((s) => s.setSelection)
   const unites = useUIStore((s) => s.unites)
   const modifier = useModifierElement(scenario.id)
-  const supprimer = useSupprimerElement(scenario.id)
+  const supprimer = useSupprimerElements(scenario.id)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: terrain } = useTerrain(scenario.terrain_id)
 
@@ -680,15 +680,8 @@ function DetailElement({
             type="button"
             className="danger"
             onClick={() => {
-              supprimer.mutate(element.id)
+              supprimer.mutate([element.id])
               setSelection([])
-              enregistrer(
-                commandeSuppression(
-                  'Suppression',
-                  () => api.restaurerElement(scenario.id, element),
-                  () => api.supprimerElement(element.id),
-                ),
-              )
             }}
           >
             Supprimer

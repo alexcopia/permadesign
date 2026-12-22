@@ -6,7 +6,6 @@ repose sur ces versions, et ce sont elles qu'on livre à l'ERP (livraison.py).""
 import hashlib
 import json
 import re
-from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,18 +14,10 @@ from ..models import Annotation, Element, Flux, Perspective, Scenario, VersionSc
 from .erreurs import IntrouvableError, ValidationMetierError
 from . import elements as elements_service
 from . import flux as flux_service
+from .instantanes import depuis_ligne, en_ligne
 from .scenarios import dupliquer_scenario, obtenir_scenario
 
 DESCRIPTION_INITIALE = "Scénario initial"
-
-
-def _valeur(v):
-    return v.isoformat() if isinstance(v, (datetime, date)) else v
-
-
-def _ligne(objet) -> dict:
-    """Toutes les colonnes d'un objet ORM (instantané complet, sans sélection)."""
-    return {c.key: _valeur(getattr(objet, c.key)) for c in objet.__mapper__.column_attrs}
 
 
 def etat_complet(session: Session, scenario: Scenario) -> dict:
@@ -34,7 +25,7 @@ def etat_complet(session: Session, scenario: Scenario) -> dict:
     terrain compris (contexte de la conception)."""
 
     def tous(modele, *criteres):
-        return [_ligne(o) for o in session.scalars(select(modele).where(*criteres).order_by(modele.id))]
+        return [en_ligne(o) for o in session.scalars(select(modele).where(*criteres).order_by(modele.id))]
 
     return {
         "scenario": {
@@ -176,19 +167,7 @@ def obtenir_version(session: Session, scenario_id: int, version_id: int) -> Vers
 def _objets(modele, lignes: list[dict]) -> list:
     """Objets ORM **transitoires** (jamais ajoutés à la session) reconstitués
     depuis un instantané, pour réutiliser les sérialiseurs habituels."""
-    colonnes = {c.key: c for c in modele.__mapper__.column_attrs}
-    objets = []
-    for ligne in lignes:
-        valeurs = {}
-        for cle, valeur in ligne.items():
-            if cle not in colonnes:
-                continue  # colonne disparue depuis l'instantané
-            type_ = colonnes[cle].columns[0].type
-            if isinstance(valeur, str) and getattr(type_, "python_type", None) is datetime:
-                valeur = datetime.fromisoformat(valeur)
-            valeurs[cle] = valeur
-        objets.append(modele(**valeurs))
-    return objets
+    return [depuis_ligne(modele, ligne) for ligne in lignes]
 
 
 def scenario_depuis_version(session: Session, version: VersionScenario, version_out: dict) -> dict:

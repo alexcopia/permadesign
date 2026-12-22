@@ -2118,63 +2118,6 @@
         }
       }
     },
-    "/scenarios/{scenario_id}/elements/restore": {
-      "post": {
-        "tags": [
-          "elements"
-        ],
-        "summary": "Restaurer Element",
-        "operationId": "restaurer_element_scenarios__scenario_id__elements_restore_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "scenario_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Scenario Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ElementRestore"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ElementOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/elements/{element_id}": {
       "put": {
         "tags": [
@@ -2256,6 +2199,54 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/elements/{element_id}/restore": {
+      "post": {
+        "tags": [
+          "elements"
+        ],
+        "summary": "Restaurer Element",
+        "description": "Annule la suppression d'un élément : il revient tel qu'il était.",
+        "operationId": "restaurer_element_elements__element_id__restore_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "element_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Element Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElementOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -5890,227 +5881,6 @@
           "references_competences"
         ],
         "title": "ElementOut"
-      },
-      "ElementRestore": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "type_catalogue": {
-            "type": "string",
-            "title": "Type Catalogue"
-          },
-          "categorie_erp": {
-            "type": "string",
-            "enum": [
-              "GLD",
-              "WRK",
-              "CMP",
-              "ELT",
-              "GNR"
-            ],
-            "title": "Categorie Erp"
-          },
-          "primitive_geometrique": {
-            "type": "string",
-            "enum": [
-              "point",
-              "cercle",
-              "ellipse",
-              "polygone",
-              "ligne"
-            ],
-            "title": "Primitive Geometrique"
-          },
-          "geometrie": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/GeometriePoint"
-              },
-              {
-                "$ref": "#/components/schemas/GeometrieCercle"
-              },
-              {
-                "$ref": "#/components/schemas/GeometrieEllipse"
-              },
-              {
-                "$ref": "#/components/schemas/GeometriePolygone"
-              },
-              {
-                "$ref": "#/components/schemas/GeometrieLigne"
-              }
-            ],
-            "title": "Geometrie",
-            "discriminator": {
-              "propertyName": "type",
-              "mapping": {
-                "cercle": "#/components/schemas/GeometrieCercle",
-                "ellipse": "#/components/schemas/GeometrieEllipse",
-                "ligne": "#/components/schemas/GeometrieLigne",
-                "point": "#/components/schemas/GeometriePoint",
-                "polygone": "#/components/schemas/GeometriePolygone"
-              }
-            }
-          },
-          "attributs": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Attributs"
-          },
-          "nom": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nom"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id"
-          },
-          "visible": {
-            "type": "boolean",
-            "title": "Visible",
-            "default": true
-          },
-          "zone_permacole_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Zone Permacole Id"
-          },
-          "zones_fonctionnelles_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Zones Fonctionnelles Ids"
-          },
-          "reference_externe": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference Externe"
-          },
-          "reference_produit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference Produit"
-          },
-          "references_competences": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "References Competences"
-          },
-          "origine_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Origine Id"
-          },
-          "couleur": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(#[0-9a-fA-F]{6})?$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Couleur"
-          },
-          "texture": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Texture"
-          },
-          "texture_secondaire": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Texture Secondaire"
-          },
-          "couleur_secondaire": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(#[0-9a-fA-F]{6})?$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Couleur Secondaire"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "type_catalogue",
-          "categorie_erp",
-          "primitive_geometrique",
-          "geometrie"
-        ],
-        "title": "ElementRestore",
-        "description": "Réinsertion d'un élément avec son id d'origine (annulation d'une\nsuppression) : préserve les références flux/annotations/perspectives."
       },
       "ElementUpdate": {
         "properties": {

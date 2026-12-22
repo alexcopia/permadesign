@@ -1,12 +1,19 @@
+from datetime import timedelta
+
 from pydantic import TypeAdapter
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..models import Element, GeometrieSnapshot
+from ..models import (
+    Element,
+    ElementSupprime,
+    GeometrieSnapshot,
+    RendementSnapshot,
+    maintenant,
+)
 from ..schemas.element import (
     CaptureTerrainCreate,
     ElementCreate,
-    ElementRestore,
     ElementUpdate,
     RegrouperRequest,
 )
@@ -15,9 +22,14 @@ from . import catalogue as catalogue_service
 from . import zones as zones_service
 from .erreurs import IntrouvableError, ValidationMetierError
 from .geometrie import calculer_ecart, forme_shapely
+from .instantanes import depuis_ligne, en_ligne
 from .scenarios import obtenir_scenario
 
 _adapter = TypeAdapter(Geometrie)
+
+# Durée de conservation des éléments supprimés, bien au-delà d'une session
+# d'édition (l'historique d'annulation est vidé en quittant le scénario).
+CONSERVATION_SUPPRIMES = timedelta(days=30)
 
 
 def _est_zone(session: Session, element: Element) -> bool:
@@ -108,28 +120,37 @@ def creer_element(session: Session, scenario_id: int, data: ElementCreate) -> El
     return element
 
 
-def restaurer_element(session: Session, scenario_id: int, data: ElementRestore) -> Element:
-    """Réinsère un élément supprimé avec son id d'origine (annulation)."""
-    obtenir_scenario(session, scenario_id)
-    element = Element(
-        id=data.id,
-        scenario_id=scenario_id,
-        type_catalogue=data.type_catalogue,
-        categorie_erp=data.categorie_erp,
-        primitive_geometrique=data.primitive_geometrique,
-        geometrie=data.geometrie.model_dump(),
-        attributs=data.attributs,
-        nom=data.nom,
-        description=data.description,
-        parent_id=data.parent_id,
-        visible=data.visible,
-        zone_permacole_id=data.zone_permacole_id,
-        zones_fonctionnelles_ids=data.zones_fonctionnelles_ids,
-        reference_externe=data.reference_externe,
-        reference_produit=data.reference_produit,
-        references_competences=data.references_competences,
-    )
+def obtenir_supprime(session: Session, element_id: int) -> ElementSupprime:
+    supprime = session.get(ElementSupprime, element_id)
+    if supprime is None:
+        raise IntrouvableError(f"Élément {element_id} introuvable parmi les éléments supprimés")
+    return supprime
+
+
+def restaurer_element(session: Session, element_id: int) -> Element:
+    """Réinsère un élément supprimé tel qu'il était, avec son id d'origine
+    (annulation) : apparence, liaisons, relevés terrain, rendements, enfants."""
+    supprime = obtenir_supprime(session, element_id)
+    contenu = supprime.contenu
+    element = depuis_ligne(Element, contenu["element"])
+    # Les relevés et rendements reprennent leur date, pas leur id (réattribuable).
+    element.geometrie_snapshots = [
+        depuis_ligne(GeometrieSnapshot, {**s, "id": None}) for s in contenu["geometrie_snapshots"]
+    ]
+    element.rendement_snapshots = [
+        depuis_ligne(RendementSnapshot, {**s, "id": None}) for s in contenu["rendement_snapshots"]
+    ]
+    if element.parent_id is not None and session.get(Element, element.parent_id) is None:
+        element.parent_id = None  # groupe supprimé depuis
     session.add(element)
+    # Enfants rendus au groupe, sauf ceux déplacés ailleurs entre-temps.
+    for enfant in session.scalars(select(Element).where(Element.id.in_(contenu["enfants_ids"]))):
+        if enfant.parent_id == element.parent_id:
+            enfant.parent_id = element.id
+    # Le modelé du terrain de l'ouvrage a disparu avec lui : à recalculer.
+    if element.scenario_id is not None:
+        obtenir_scenario(session, element.scenario_id).empreinte_modele = None
+    session.delete(supprime)
     session.flush()
     return element
 
@@ -222,9 +243,29 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
 
 
 def supprimer_element(session: Session, element_id: int) -> None:
+    """Supprime un élément, en gardant son état complet pour l'annulation."""
     element = obtenir_element(session, element_id)
+    enfants = session.scalars(select(Element).where(Element.parent_id == element_id)).all()
+    session.execute(
+        delete(ElementSupprime).where(
+            ElementSupprime.supprime_le < maintenant() - CONSERVATION_SUPPRIMES
+        )
+    )
+    session.add(
+        ElementSupprime(
+            element_id=element.id,
+            scenario_id=element.scenario_id,
+            terrain_id=element.terrain_id,
+            contenu={
+                "element": en_ligne(element),
+                "geometrie_snapshots": [en_ligne(s) for s in element.geometrie_snapshots],
+                "rendement_snapshots": [en_ligne(s) for s in element.rendement_snapshots],
+                "enfants_ids": [e.id for e in enfants],
+            },
+        )
+    )
     # Rattache les enfants au grand-parent plutôt que de les supprimer.
-    for enfant in session.scalars(select(Element).where(Element.parent_id == element_id)):
+    for enfant in enfants:
         enfant.parent_id = element.parent_id
     session.delete(element)
     session.flush()

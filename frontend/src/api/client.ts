@@ -283,9 +283,9 @@ export const api = {
     request<ElementScenario>(`/elements/${elementId}`, put(data)),
   supprimerElement: (elementId: number) =>
     request<void>(`/elements/${elementId}`, { method: 'DELETE' }),
-  // Réinsère un élément avec son id d'origine (annulation d'une suppression).
-  restaurerElement: (scenarioId: number, element: ElementScenario) =>
-    request<ElementScenario>(`/scenarios/${scenarioId}/elements/restore`, post(element)),
+  // Annule une suppression : le serveur rend l'élément tel qu'il était (même id).
+  restaurerElement: (elementId: number) =>
+    request<ElementScenario>(`/elements/${elementId}/restore`, { method: 'POST' }),
   regrouperElements: (scenarioId: number, elementIds: number[], nom: string) =>
     request<ElementScenario>(
       `/scenarios/${scenarioId}/elements/regrouper`,

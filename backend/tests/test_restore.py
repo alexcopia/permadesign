@@ -1,5 +1,5 @@
 from app.models import Scenario, Terrain
-from app.schemas.element import ElementCreate, ElementRestore
+from app.schemas.element import ElementCreate
 from app.schemas.geometrie import GeometriePoint
 from app.services import elements as service
 
@@ -28,12 +28,9 @@ def test_restauration_conserve_id_et_donnees(session):
         ),
     )
     ancien_id = cree.id
-    donnees = service.serialiser(cree)
     service.supprimer_element(session, ancien_id)
 
-    restaure = service.restaurer_element(
-        session, scenario.id, ElementRestore(**donnees)
-    )
+    restaure = service.restaurer_element(session, ancien_id)
     assert restaure.id == ancien_id
     assert restaure.nom == "G"
     assert restaure.attributs == {"categorie_guilde": "nourriciere"}

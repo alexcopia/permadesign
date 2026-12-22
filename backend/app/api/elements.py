@@ -5,6 +5,7 @@ from ..db import SESSION
 from ..dependencies import (
     exiger_editeur_scenario,
     exiger_editeur_via_element,
+    exiger_editeur_via_element_supprime,
     exiger_lecture_via_element,
     get_climat_port,
     get_pedologie_port,
@@ -18,7 +19,6 @@ from ..schemas.element import (
     EcartOut,
     ElementCreate,
     ElementOut,
-    ElementRestore,
     ElementUpdate,
     GeometrieSnapshotOut,
     RegrouperRequest,
@@ -54,18 +54,6 @@ def regrouper_elements(
     return service.serialiser(service.regrouper(session, scenario_id, data))
 
 
-@router.post(
-    "/scenarios/{scenario_id}/elements/restore",
-    response_model=ElementOut,
-    status_code=201,
-    dependencies=[Depends(exiger_editeur_scenario)],
-)
-def restaurer_element(
-    scenario_id: int, data: ElementRestore, session: Session = SESSION
-):
-    return service.serialiser(service.restaurer_element(session, scenario_id, data))
-
-
 @router.put(
     "/elements/{element_id}",
     response_model=ElementOut,
@@ -82,6 +70,17 @@ def modifier_element(element_id: int, data: ElementUpdate, session: Session = SE
 )
 def supprimer_element(element_id: int, session: Session = SESSION):
     service.supprimer_element(session, element_id)
+
+
+@router.post(
+    "/elements/{element_id}/restore",
+    response_model=ElementOut,
+    status_code=201,
+    dependencies=[Depends(exiger_editeur_via_element_supprime)],
+)
+def restaurer_element(element_id: int, session: Session = SESSION):
+    """Annule la suppression d'un élément : il revient tel qu'il était."""
+    return service.serialiser(service.restaurer_element(session, element_id))
 
 
 @router.post(

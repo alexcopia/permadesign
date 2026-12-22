@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 134 tests
+npx vitest run        # 137 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 295 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 310 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -157,6 +157,14 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `session.commit()` avant l'appel, et le service relit ses entrées au retour
   (cf. `creer_terrain`, `importer_mnt`). À appliquer aux ports encore mockés
   (climat, pédologie, rendement, livraison ERP) quand ils deviendront réels.
+- **Suppression d'élément annulable** (`ElementSupprime`, migration 0018,
+  `services/elements.py`) : le serveur garde 30 jours l'état complet (toutes les
+  colonnes via `services/instantanes.py`, relevés, rendements, enfants) et le
+  rend par `POST /elements/{id}/restore`, sous les mêmes droits que la
+  suppression. Les ids d'éléments ne sont **jamais réattribués**
+  (`sqlite_autoincrement`) : flux, annotations et commentaires visent l'ancien id.
+  Front : lots supprimés un par un, restaurés en ordre inverse
+  (`state/suppressionElements.ts`).
 - **Texte d'utilisateur → HTML** : uniquement par `utils/markdown.ts`
   (`rendreMarkdown`, assaini par DOMPurify). Les couleurs d'éléments sont
   limitées à `#rrggbb` (schéma `Couleur`).

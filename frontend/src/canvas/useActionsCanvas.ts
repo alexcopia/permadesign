@@ -20,10 +20,10 @@ import {
   useModifierElement,
   useRetirerElementPerspective,
   useSupprimerAnnotation,
-  useSupprimerElement,
   useSupprimerFlux,
 } from '../api/hooks'
 import { commandeCreation, commandeModif, commandeSuppression, useHistoriqueStore } from '../state/historique'
+import { restaurerElements, supprimerElements, useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { cleAnnotation } from '../utils/visibiliteLocale'
@@ -36,7 +36,7 @@ import type { Point2D } from './projection'
 export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
-  const supprimerElement = useSupprimerElement(scenario.id)
+  const { mutate: supprimerLot } = useSupprimerElements(scenario.id)
   const ajouterElementPerspective = useAjouterElementPerspective(scenario.id)
   const retirerElementPerspective = useRetirerElementPerspective(scenario.id)
   const creerAnnotation = useCreerAnnotation(scenario.id)
@@ -48,17 +48,17 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   // Historise un lot d'éléments créés (annuler = suppression, refaire =
   // restauration avec les mêmes ids).
   const historiserCreations = useCallback(
-    (label: string, crees: ElementScenario[]) =>
-      enregistrer({
-        label,
-        annuler: async () => {
-          for (const e of crees) await api.supprimerElement(e.id)
-        },
-        refaire: async () => {
-          for (const e of crees) await api.restaurerElement(scenario.id, e)
-        },
-      }),
-    [enregistrer, scenario.id],
+    (label: string, crees: ElementScenario[]) => {
+      const ids = crees.map((e) => e.id)
+      enregistrer(
+        commandeCreation(
+          label,
+          () => supprimerElements(ids),
+          () => restaurerElements(ids),
+        ),
+      )
+    },
+    [enregistrer],
   )
 
   // Crée un élément (valeurs par défaut topo injectées) et l'historise.
@@ -74,22 +74,10 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   // Supprime des éléments (annuler = restauration).
   const supprimer = useCallback(
     (ids: number[]) => {
-      const elements = ids
-        .map((id) => scenario.elements.find((e) => e.id === id))
-        .filter((e): e is ElementScenario => e != null)
-      if (elements.length === 0) return
-      for (const e of elements) supprimerElement.mutate(e.id)
-      enregistrer({
-        label: 'Suppression',
-        annuler: async () => {
-          for (const e of elements) await api.restaurerElement(scenario.id, e)
-        },
-        refaire: async () => {
-          for (const e of elements) await api.supprimerElement(e.id)
-        },
-      })
+      const existants = ids.filter((id) => scenario.elements.some((e) => e.id === id))
+      if (existants.length > 0) supprimerLot(existants)
     },
-    [scenario.elements, scenario.id, supprimerElement, enregistrer],
+    [scenario.elements, supprimerLot],
   )
 
   // Supprime un flux (annuler = restauration).

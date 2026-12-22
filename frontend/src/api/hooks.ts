@@ -487,14 +487,6 @@ export function useModifierElement(scenarioId: number) {
   })
 }
 
-export function useSupprimerElement(scenarioId: number) {
-  const invalider = useInvalidationScenario(scenarioId)
-  return useMutation({
-    mutationFn: (elementId: number) => api.supprimerElement(elementId),
-    onSuccess: invalider,
-  })
-}
-
 export function useRegrouperElements(scenarioId: number) {
   const invalider = useInvalidationScenario(scenarioId)
   return useMutation({

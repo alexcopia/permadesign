@@ -17,6 +17,7 @@ from app.models import (
     Base,
     Commentaire,
     Element,
+    ElementSupprime,
     Flux,
     Perspective,
     Signalement,
@@ -122,6 +123,10 @@ def test_chaque_ressource_privee_refuse_un_intrus(api, fabrique):
             "version_id": 1, "jeton_id": 1, "user_id": 1,
         }
         element_terrain = premier(Element, Element.terrain_id == 1)
+        # Suppressions à annuler : un élément du scénario, un du terrain.
+        s.add(ElementSupprime(element_id=9001, scenario_id=1, contenu={}))
+        s.add(ElementSupprime(element_id=9002, terrain_id=1, contenu={}))
+        s.commit()
     assert None not in ids.values() and element_terrain is not None
 
     intrus = _inscrire(api)
@@ -132,6 +137,8 @@ def test_chaque_ressource_privee_refuse_un_intrus(api, fabrique):
         variantes = [ids]
         if "{element_id}" in chemin:
             variantes.append({**ids, "element_id": element_terrain})
+        if chemin == "/elements/{element_id}/restore":
+            variantes = [{"element_id": 9001}, {"element_id": 9002}]
         for v in variantes:
             r = api.request(
                 methode, chemin.format(**v), json=CORPS.get((methode, chemin), {}), headers=intrus

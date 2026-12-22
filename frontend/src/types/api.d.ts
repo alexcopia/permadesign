@@ -608,23 +608,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenarios/{scenario_id}/elements/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restaurer Element */
-        post: operations["restaurer_element_scenarios__scenario_id__elements_restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/elements/{element_id}": {
         parameters: {
             query?: never;
@@ -638,6 +621,26 @@ export interface paths {
         post?: never;
         /** Supprimer Element */
         delete: operations["supprimer_element_elements__element_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elements/{element_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaurer Element
+         * @description Annule la suppression d'un élément : il revient tel qu'il était.
+         */
+        post: operations["restaurer_element_elements__element_id__restore_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1706,64 +1709,6 @@ export interface components {
             couleur_secondaire?: string | null;
             derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
             dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
-        };
-        /**
-         * ElementRestore
-         * @description Réinsertion d'un élément avec son id d'origine (annulation d'une
-         *     suppression) : préserve les références flux/annotations/perspectives.
-         */
-        ElementRestore: {
-            /** Id */
-            id: number;
-            /** Type Catalogue */
-            type_catalogue: string;
-            /**
-             * Categorie Erp
-             * @enum {string}
-             */
-            categorie_erp: "GLD" | "WRK" | "CMP" | "ELT" | "GNR";
-            /**
-             * Primitive Geometrique
-             * @enum {string}
-             */
-            primitive_geometrique: "point" | "cercle" | "ellipse" | "polygone" | "ligne";
-            /** Geometrie */
-            geometrie: components["schemas"]["GeometriePoint"] | components["schemas"]["GeometrieCercle"] | components["schemas"]["GeometrieEllipse"] | components["schemas"]["GeometriePolygone"] | components["schemas"]["GeometrieLigne"];
-            /** Attributs */
-            attributs?: {
-                [key: string]: unknown;
-            };
-            /** Nom */
-            nom?: string | null;
-            /** Description */
-            description?: string | null;
-            /** Parent Id */
-            parent_id?: number | null;
-            /**
-             * Visible
-             * @default true
-             */
-            visible: boolean;
-            /** Zone Permacole Id */
-            zone_permacole_id?: number | null;
-            /** Zones Fonctionnelles Ids */
-            zones_fonctionnelles_ids?: number[];
-            /** Reference Externe */
-            reference_externe?: string | null;
-            /** Reference Produit */
-            reference_produit?: string | null;
-            /** References Competences */
-            references_competences?: string[];
-            /** Origine Id */
-            origine_id?: number | null;
-            /** Couleur */
-            couleur?: string | null;
-            /** Texture */
-            texture?: string | null;
-            /** Texture Secondaire */
-            texture_secondaire?: string | null;
-            /** Couleur Secondaire */
-            couleur_secondaire?: string | null;
         };
         /** ElementUpdate */
         ElementUpdate: {
@@ -4437,41 +4382,6 @@ export interface operations {
             };
         };
     };
-    restaurer_element_scenarios__scenario_id__elements_restore_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                scenario_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ElementRestore"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ElementOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     modifier_element_elements__element_id__put: {
         parameters: {
             query?: never;
@@ -4524,6 +4434,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restaurer_element_elements__element_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                element_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElementOut"];
+                };
             };
             /** @description Validation Error */
             422: {

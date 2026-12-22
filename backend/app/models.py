@@ -74,6 +74,7 @@ class Terrain(Base):
     elements: Mapped[list["Element"]] = relationship(
         back_populates="terrain", cascade="all, delete-orphan"
     )
+    elements_supprimes: Mapped[list["ElementSupprime"]] = relationship(cascade="all, delete-orphan")
     # Modèle numérique de terrain importé (relief réel), un au plus par terrain.
     mnt: Mapped["MntTerrain | None"] = relationship(
         back_populates="terrain", cascade="all, delete-orphan", uselist=False
@@ -200,6 +201,7 @@ class Scenario(Base):
     elements: Mapped[list["Element"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    elements_supprimes: Mapped[list["ElementSupprime"]] = relationship(cascade="all, delete-orphan")
     flux: Mapped[list["Flux"]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
@@ -377,6 +379,10 @@ class TypeCatalogue(Base):
 
 class Element(Base):
     __tablename__ = "elements"
+    # Identifiant jamais réattribué après une suppression : l'élément suivant
+    # hériterait sinon des flux et commentaires du disparu, dont l'annulation
+    # échouerait.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Exactement l'un des deux : élément de scénario, ou élément préexistant du Terrain (CMP).
@@ -455,6 +461,25 @@ Index(
     Element.source_externe,
     Element.id_source_externe,
 )
+
+
+class ElementSupprime(Base):
+    """État complet d'un élément supprimé, gardé un temps pour l'annulation :
+    `contenu` = {element, geometrie_snapshots, rendement_snapshots, enfants_ids}
+    (services/elements.py). Ni conception, ni historique : hors des versions."""
+
+    __tablename__ = "elements_supprimes"
+
+    element_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    # Même rattachement que l'élément : son scénario, ou le terrain (préexistant).
+    scenario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    terrain_id: Mapped[int | None] = mapped_column(
+        ForeignKey("terrains.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    contenu: Mapped[dict] = mapped_column(JSON)
+    supprime_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
 
 class ModeleTerrainElement(Base):
