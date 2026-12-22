@@ -879,6 +879,45 @@ h3 {
   }
 }
 
+/* Bulle d'action refusée, pointe vers le bas sur le lieu du geste. Sa largeur
+   est bornée par la place que lui réserve ancrageBulle (canvas/bulle.ts). */
+.canvas-bulle {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  max-width: 280px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 10px;
+  background: var(--encre);
+  color: #fdfbf5;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 6;
+  animation: bulle-ephemere 2.5s ease forwards;
+}
+
+.canvas-bulle::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--encre);
+}
+
+/* Opacité seule : la position tient à la transformation. */
+@keyframes bulle-ephemere {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  80% {
+    opacity: 1;
+  }
+}
+
 .modal-flux .choix-flux {
   display: flex;
   flex-wrap: wrap;

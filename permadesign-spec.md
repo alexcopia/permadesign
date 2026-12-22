@@ -374,7 +374,7 @@ Quatre paliers de niveau de détail, du plus rapproché au plus éloigné :
 3. **Éloigné** : les petits éléments sont réduits à leur coordonnée centrale (point) ; les zones, les lignes et les formes encore lisibles à l'écran gardent leur tracé. La grille reste visible (maille élargie), édition toujours possible.
 4. **Très éloigné** : seules les zones, les guildes (les petites réduites en point) et les formes encore lisibles à l'écran restent visibles, tout le reste disparaît ainsi que la grille, **lecture seule**.
 
-**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants. Cette limite ne vaut que pour l'édition sur le plan (pose, déplacement, remodelage à la souris) : les champs de la fiche Élément restent modifiables à tous les paliers, tant que l'utilisateur tient le stylo.
+**L'édition est possible tant que la grille est visible** (paliers 1 à 3). Au palier 4, seuls la consultation, le panoramique et le zoom le sont — cohérent avec le paradigme sans mode : les outils de pose et d'édition sont simplement indisponibles à ce niveau plutôt que affichés mais inopérants. Cette limite ne vaut que pour l'édition sur le plan (pose, déplacement, remodelage à la souris) : les champs de la fiche Élément restent modifiables à tous les paliers, tant que l'utilisateur tient le stylo. La suppression aussi (touche Suppr, menu, fiche), puisqu'elle est annulable. Une bulle éphémère, à l'endroit du geste, dit ce qui s'est passé : « Déplacement impossible à cette distance » si l'on glisse un élément de trop loin, « Élément supprimé, Ctrl+Z pour annuler » après une suppression au palier 4.
 
 **Échelle** : une barre d'échelle graphique (longueur ronde, dans le système d'unités de l'utilisateur) reste affichée à tous les paliers, y compris en lecture seule. Elle est exacte en vue plan ; en isométrie, elle vaut pour les longueurs horizontales de l'écran. Le carré de référence de la grille l'accompagne tant que la grille est visible. En 3D, la barre n'apparaît qu'en vue plan (l'échelle d'une perspective varie avec la profondeur).
 
@@ -386,6 +386,13 @@ Cette dégradation progressive résout au passage un risque de performance qu'un
 
 - **Cercle/ellipse** : vrai support ellipse dès le MVP — deux axes ajustables indépendamment plus une rotation, pas seulement un rayon unique.
 - **Polygone et ligne** : ajout et suppression de sommets après le tracé initial dès le MVP, en plus du déplacement des sommets existants.
+
+**Ruisseaux et sources, guidés par le relief** (clic droit, 2D et 3D ; relief importé et stylo requis, à tous les zooms) :
+
+- **Adapter au relief** (ruisseau) : recale le tracé, à proximité (un quart de sa longueur, 12 m au plus ; davantage près d'un ouvrage, 30 m au plus), pour qu'il passe là où le terrain est localement le plus bas, sans remonter si possible. L'extrémité amont ne bouge pas ; l'extrémité aval peut glisser en travers du lit. Les sommets sont redistribués (60 intervalles au plus).
+- **Créer l'écoulement** (source) : crée un ruisseau qui suit la plus grande pente depuis la source, jusqu'à la limite de la parcelle. L'eau déborde des creux de moins de 50 cm ; elle s'arrête dans une cuvette naturelle plus profonde (ou dans un ouvrage de plus de 2 m), et une bulle le dit.
+- Le relief suivi est celui **du design** au moment de l'action : relief initial + modelé des ouvrages du scénario (6.5). L'eau qui rencontre un ouvrage (baissière, fossé, noue, canal, mare) y entre, le remplit et en ressort au débordement le plus bas, en pratique le bout le plus bas d'une baissière : le bourrelet, nivelé à la réalisation, n'est franchi qu'en dernier recours. Un ruisseau recalé franchit toutefois une baissière dont le débouché est trop loin de lui. Un terrassement est un nouveau sol.
+- Le tracé n'est pas recalculé quand les ouvrages changent ensuite : relancer l'action. Les deux actions s'annulent (Ctrl+Z).
 
 ### 12.9 Système d'unités
 

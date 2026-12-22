@@ -70,6 +70,8 @@ export function geometrieTouchee(
 }
 
 // Éléments attendus triés en profondeur (arrière → avant) : test avant → arrière.
+// Un élément ponctuel l'emporte sur une ligne qui passe devant lui (la source
+// d'un ruisseau) : la ligne reste accessible sur tout le reste de son tracé.
 export function elementSousCurseur(
   elementsTries: ElementScenario[],
   monde: Point2D,
@@ -77,13 +79,16 @@ export function elementSousCurseur(
   projeter: Projecteur,
   tailleCelluleM?: number,
 ): ElementScenario | null {
+  let ligne: ElementScenario | null = null
   for (let i = elementsTries.length - 1; i >= 0; i--) {
     const e = elementsTries[i]
+    if (ligne && e.geometrie.type !== 'point') continue
     if (geometrieTouchee(e.geometrie, monde, ecran, projeter, demiLargeurCellules(e.attributs, tailleCelluleM))) {
-      return elementsTries[i]
+      if (e.geometrie.type !== 'ligne') return e
+      ligne = e
     }
   }
-  return null
+  return ligne
 }
 
 // Flèche de flux sous le curseur : distance aux segments du tracé projeté.

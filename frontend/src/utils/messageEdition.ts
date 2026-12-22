@@ -41,6 +41,13 @@ export function raisonPlan(c: ContextePlan, action: string): string | null {
   return null
 }
 
+// Bulle affichée quand on tente de déplacer un élément de trop loin. Null si la
+// distance n'est pas ce qui bloque (pas de stylo, vue terrain) : zoomer n'y
+// changerait rien.
+export function refusDeplacement(c: ContextePlan & { enDesign: boolean }): string | null {
+  return c.enDesign && !c.vueTerrain && c.tropLoin ? 'Déplacement impossible à cette distance' : null
+}
+
 export function messageEditionElement(c: ContexteEdition): string | null {
   const lecture = raisonLecture(c)
   if (lecture) return c.versionConsultee ? lecture : `${lecture} Vous pouvez le commenter.`

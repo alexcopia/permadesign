@@ -2,8 +2,12 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { api } from '../api/client'
+import { api, type ScenarioDetail } from '../api/client'
+import { texteSuppression } from '../canvas/bulle'
+import { pointReference } from '../canvas/geometrieUtils'
+import { vueTropLoin } from '../canvas/lod'
 import { commandeSuppression, useHistoriqueStore } from './historique'
+import { useUIStore } from './uiStore'
 
 // Un par un, dans l'ordre : chaque suppression garde, côté serveur, l'état laissé
 // par la précédente (rattachement des enfants d'un groupe).
@@ -38,10 +42,20 @@ export async function supprimerEtHistoriser(ids: number[]) {
   }
 }
 
-export function useSupprimerElements(scenarioId: number) {
+// De loin, un élément qui disparaît se remarque à peine : une bulle le dit, à sa
+// place, et rappelle comment revenir en arrière.
+export function signalerSuppression(scenario: ScenarioDetail, ids: number[]) {
+  const ui = useUIStore.getState()
+  if (ids.length === 0 || !vueTropLoin(ui)) return
+  const element = scenario.elements.find((e) => e.id === ids[ids.length - 1])
+  ui.afficherBulle(texteSuppression(ids.length), element ? pointReference(element.geometrie) : null)
+}
+
+export function useSupprimerElements(scenario: ScenarioDetail) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: supprimerEtHistoriser,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
+    onSuccess: (_, ids) => signalerSuppression(scenario, ids),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenario.id] }),
   })
 }

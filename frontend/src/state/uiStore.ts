@@ -1,13 +1,19 @@
 import { create } from 'zustand'
 
 import type { ElementScenario, PrimitiveGeometrique } from '../api/client'
-import type { Camera } from '../canvas/projection'
+import type { Camera, Point2D } from '../canvas/projection'
 import type { VisibiliteLocale } from '../utils/visibiliteLocale'
 
 // État local/UI uniquement — l'état serveur reste dans React Query.
 export interface OutilArme {
   type: string
   primitive: PrimitiveGeometrique
+}
+
+export interface Bulle {
+  texte: string
+  monde: Point2D | null
+  cle: number
 }
 
 export type SystemeUnites = 'metrique' | 'imperial'
@@ -103,6 +109,11 @@ interface UIState {
   // Demande d'ouverture du dialogue de texture (depuis le menu contextuel) sur
   // l'élément sélectionné ; le panneau élément l'ouvre puis remet à false.
   demandeTexture: boolean
+  // Bulle éphémère sur le plan (2D ou 3D) : issue d'un geste, au-dessus d'un
+  // point du monde (null : au centre). `cle` distingue deux bulles identiques.
+  bulle: Bulle | null
+  afficherBulle: (texte: string, monde: Point2D | null) => void
+  effacerBulle: () => void
   // Saisie flottante d'un commentaire (clic droit « Commenter… »), posée à
   // l'endroit du clic, dans le cadre de la carte (2D ou 3D).
   saisieCommentaire: { elementId: number; x: number; y: number } | null
@@ -215,6 +226,9 @@ export const useUIStore = create<UIState>((set) => ({
 
   demandeTexture: false,
   setDemandeTexture: (actif) => set({ demandeTexture: actif }),
+  bulle: null,
+  afficherBulle: (texte, monde) => set((s) => ({ bulle: { texte, monde, cle: (s.bulle?.cle ?? 0) + 1 } })),
+  effacerBulle: () => set({ bulle: null }),
   saisieCommentaire: null,
   setSaisieCommentaire: (saisie) => set({ saisieCommentaire: saisie }),
   fenetreCommentaires: false,

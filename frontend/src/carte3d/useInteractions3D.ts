@@ -450,6 +450,7 @@ export function useInteractions3D({
   }
   useRaccourcisClavier({
     peutEditer,
+    peutSupprimer: editable,
     annuler: () => void annuler(),
     refaire: () => void refaire(),
     copier: actions.copierSelection,
@@ -492,6 +493,7 @@ export function useInteractions3D({
 
   return {
     actions,
+    projecteur,
     peutEditer,
     selectionPrincipale: selectionPrincipale ? { ...selectionPrincipale, geometrie: geometrieAffichee(selectionPrincipale) } : null,
     outilArme,

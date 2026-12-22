@@ -7,7 +7,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export interface GestionnairesClavier {
+  // Éditer sur le plan (coller) : stylo, vue esquisse et zoom suffisant.
   peutEditer: boolean
+  // Supprimer : le stylo suffit, à tous les zooms (c'est annulable).
+  peutSupprimer: boolean
   annuler: () => void
   refaire: () => void
   copier: () => void
@@ -86,7 +89,7 @@ export function useRaccourcisClavier(gestionnaires: GestionnairesClavier) {
       }
       if (e.key === 'Enter') g.terminerTrace()
       if (e.key === 'Escape') g.echapper()
-      if ((e.key === 'Delete' || e.key === 'Backspace') && g.peutEditer) g.supprimerSelection()
+      if ((e.key === 'Delete' || e.key === 'Backspace') && g.peutSupprimer) g.supprimerSelection()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

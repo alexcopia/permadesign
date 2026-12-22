@@ -22,9 +22,10 @@ import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps, grilleVersGps } from '../utils/geo'
-import { raisonPlan } from '../utils/messageEdition'
+import { raisonPlan, refusDeplacement } from '../utils/messageEdition'
 import { AnnotationsCouche } from './AnnotationsCouche'
 import { BoussoleNord } from './BoussoleNord'
+import { ancrageBulle, tenteDeplacement } from './bulle'
 import { attendreRendu, telechargerCanvasPng } from './captureImage'
 import {
   dessinerApercuPose,
@@ -67,7 +68,7 @@ import {
   type Poignee,
   poigneeSousCurseur,
 } from './hitTest'
-import { BandeauxCanvas, HudCanvas } from './HudCanvas'
+import { BandeauxCanvas, BulleCanvas, HudCanvas } from './HudCanvas'
 import { COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, iconeDuType } from './iconRegistry'
 import { editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import { type CibleMenu, MenuContextuelCanvas } from './MenuContextuelCanvas'
@@ -125,6 +126,9 @@ type Interaction =
   | { mode: 'rotation'; ecranDepart: Point2D; cameraDepart: Camera }
   | { mode: 'rectangle'; ecranDepart: Point2D }
   | { mode: 'deplacement'; elementId: number; geometrieInitiale: Geometrie; mondeDepart: Point2D }
+  // Glisser un élément alors que la vue est trop éloignée : rien ne bouge, une
+  // bulle le dit.
+  | { mode: 'deplacementRefuse'; ecranDepart: Point2D; message: string }
   | { mode: 'poignee'; elementId: number; geometrieInitiale: Geometrie; poignee: Poignee }
 
 interface Props {
@@ -201,6 +205,7 @@ export function IsoCanvas({
   useEffect(() => {
     setCoordsGps(null)
     setMarqueurMonde(null)
+    useUIStore.getState().effacerBulle()
   }, [scenario.id])
 
   // --- Préparation des données -------------------------------------------
@@ -247,7 +252,8 @@ export function IsoCanvas({
   const vueTerrain = vueGeometrie === 'terrain'
   // Palier 4 en lecture seule (voir lod.ts) ; la vue terrain aussi (l'édition porte sur
   // l'esquisse) ; le mode viewer / sans verrou aussi (`editable`).
-  const peutEditer = editionPossible(palier) && !vueTerrain && editable
+  const tropLoin = !editionPossible(palier)
+  const peutEditer = !tropLoin && !vueTerrain && editable
   // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
   const survolActif = ficheSurvol || panneauxMasques
 
@@ -327,6 +333,7 @@ export function IsoCanvas({
 
   useRaccourcisClavier({
     peutEditer,
+    peutSupprimer: editable,
     annuler: () => void annuler(),
     refaire: () => void refaire(),
     copier: actions.copierSelection,
@@ -363,7 +370,13 @@ export function IsoCanvas({
 
   // Sélectionne un élément ou une zone cliqué (Ctrl = bascule dans la
   // sélection) et prépare son déplacement si l'édition est possible.
-  const selectionnerCible = (id: number, geometrie: Geometrie, monde: Point2D, ctrl: boolean) => {
+  const selectionnerCible = (
+    id: number,
+    geometrie: Geometrie,
+    monde: Point2D,
+    ecran: Point2D,
+    ctrl: boolean,
+  ) => {
     setMarqueurMonde(null)
     if (ctrl) {
       toggleSelection(id)
@@ -372,7 +385,10 @@ export function IsoCanvas({
     setSelection([id])
     if (peutEditer) {
       interactionRef.current = { mode: 'deplacement', elementId: id, geometrieInitiale: geometrie, mondeDepart: monde }
+      return
     }
+    const message = refusDeplacement({ enDesign: editable, vueTerrain, tropLoin })
+    if (message) interactionRef.current = { mode: 'deplacementRefuse', ecranDepart: ecran, message }
   }
 
   const onPointerDown = (e: FederatedPointerEvent) => {
@@ -464,13 +480,13 @@ export function IsoCanvas({
 
     const cible = elementSousCurseur(elementsTries, monde, ecran, projeter, tailleCelluleM)
     if (cible) {
-      selectionnerCible(cible.id, geometrieAffichee(elementsParId.get(cible.id)!).geometrie, monde, ctrl)
+      selectionnerCible(cible.id, geometrieAffichee(elementsParId.get(cible.id)!).geometrie, monde, ecran, ctrl)
       return
     }
 
     const zoneTouchee = elementSousCurseur(zonesTriees, monde, ecran, projeter)
     if (zoneTouchee) {
-      selectionnerCible(zoneTouchee.id, zoneTouchee.geometrie, monde, ctrl)
+      selectionnerCible(zoneTouchee.id, zoneTouchee.geometrie, monde, ecran, ctrl)
       return
     }
 
@@ -522,6 +538,13 @@ export function IsoCanvas({
       case 'rectangle':
         setRectangleSelection({ a: interaction.ecranDepart, b: ecran })
         return
+      case 'deplacementRefuse':
+        // Une seule bulle par geste : l'interaction s'arrête là.
+        if (tenteDeplacement(interaction.ecranDepart, ecran)) {
+          interactionRef.current = null
+          useUIStore.getState().afficherBulle(interaction.message, monde)
+        }
+        return
       case 'deplacement': {
         const accroche = accrocher(monde, contoursZonesPermacoles, altRef.current)
         const dx = arrondir(accroche.x - interaction.mondeDepart.x)
@@ -564,7 +587,13 @@ export function IsoCanvas({
       }
       return
     }
-    if (interaction.mode === 'pan' || interaction.mode === 'rotation') return
+    if (
+      interaction.mode === 'pan' ||
+      interaction.mode === 'rotation' ||
+      interaction.mode === 'deplacementRefuse'
+    ) {
+      return
+    }
     if (geoTemporaire && geoTemporaire.id === interaction.elementId) {
       try {
         await actions.validerGeometrie(
@@ -963,6 +992,11 @@ export function IsoCanvas({
         modeFlux={modeFlux}
         fluxSourceId={fluxSourceId}
       />
+      <BulleCanvas
+        versEcran={(p) =>
+          ancrageBulle(p && projeter(p), wrapperRef.current?.clientWidth ?? 0, wrapperRef.current?.clientHeight ?? 0)
+        }
+      />
       {survol && (
         <FicheSurvol
           element={survol.element}
@@ -1021,7 +1055,7 @@ export function IsoCanvas({
           scenario={scenario}
           actions={actions}
           raisonLecture={raisonLecture}
-          raisonPlan={raisonPlan({ vueTerrain, tropLoin: !editionPossible(palier) }, 'coller sur le plan')}
+          raisonPlan={raisonPlan({ vueTerrain, tropLoin }, 'coller sur le plan')}
           onFermer={() => setMenu(null)}
         />
       )}

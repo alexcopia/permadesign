@@ -51,6 +51,19 @@ describe('hitTest', () => {
     expect(geometrieTouchee(ligne, { x: 5, y: 2.1 }, { x: 500, y: 500 }, projeter, 2)).toBe(false)
   })
 
+  it('un point l’emporte sur la ligne qui passe dessus, pas sur une surface', () => {
+    const el = (id: number, geometrie: Geometrie) => ({ id, geometrie }) as ElementScenario
+    const source = el(1, { type: 'point', x: 1, y: 1 })
+    const ruisseau = el(2, { type: 'ligne', points: [[1, 1], [9, 1]], mode: 'angulaire' })
+    const mare = el(3, { type: 'polygone', points: CARRE, rayon_angles: 0 })
+    const sous = (liste: ElementScenario[], x: number, y: number) =>
+      elementSousCurseur(liste, { x, y }, ecranDe(x, y), projeter)?.id
+    expect(sous([source, ruisseau], 1, 1)).toBe(1)
+    expect(sous([source, ruisseau], 6, 1)).toBe(2)
+    expect(sous([mare, ruisseau], 2, 1)).toBe(2)
+    expect(sous([source, mare], 1, 1)).toBe(3)
+  })
+
   it('elementSousCurseur renvoie l’élément du dessus (fin de liste)', () => {
     const el = (id: number): ElementScenario =>
       ({ id, geometrie: { type: 'polygone', points: CARRE, rayon_angles: 0 } }) as ElementScenario

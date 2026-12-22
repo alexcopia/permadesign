@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import type { Perspective } from '../api/client'
+import type { ActionRelief } from './useActionRelief'
 
 // Menu contextuel flottant (clic droit sur le canvas, dans l'emprise du terrain).
 // Sur un élément : copier, coller, et gestion des perspectives personnalisées.
@@ -26,6 +27,7 @@ export function MenuElement({
   onBasculerAnnotation,
   onTexture,
   estSurface,
+  actionRelief,
   onAjouter,
   onRetirer,
   onSupprimer,
@@ -53,6 +55,8 @@ export function MenuElement({
   onBasculerAnnotation: () => void
   onTexture: () => void
   estSurface: boolean
+  // Source ou ruisseau : action guidée par le relief ; null pour les autres.
+  actionRelief: ActionRelief | null
   onAjouter: (perspectiveId: number) => void
   onRetirer: (perspectiveId: number) => void
   onSupprimer: () => void
@@ -97,8 +101,7 @@ export function MenuElement({
           }}
         >
           Supprimer le flux
-          {/* La touche n'agit que si le plan est éditable. */}
-          {raisonPlan === null && <span className="menu-raccourci">Suppr</span>}
+          <span className="menu-raccourci">Suppr</span>
         </button>
       </div>
     )
@@ -188,6 +191,21 @@ export function MenuElement({
               Texture…
             </button>
           )}
+          {actionRelief && (
+            <button
+              type="button"
+              className="menu-action"
+              disabled={actionRelief.raison !== null}
+              title={actionRelief.raison ?? actionRelief.description}
+              onMouseEnter={() => setSous(null)}
+              onClick={() => {
+                actionRelief.executer()
+                onFermer()
+              }}
+            >
+              {actionRelief.libelle}
+            </button>
+          )}
           {aAnnotation && (
             <button
               type="button"
@@ -270,8 +288,7 @@ export function MenuElement({
             }}
           >
             Supprimer
-            {/* La touche n'agit que si le plan est éditable. */}
-            {raisonPlan === null && <span className="menu-raccourci">Suppr</span>}
+            <span className="menu-raccourci">Suppr</span>
           </button>
         </>
       )}

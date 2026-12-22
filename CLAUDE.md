@@ -47,7 +47,7 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 146 tests
+npx vitest run        # 177 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
@@ -171,6 +171,17 @@ cd frontend && npm run generate:types                       # → src/types/api.
   (`sqlite_autoincrement`) : flux, annotations et commentaires visent l'ancien id.
   Front : lots supprimés un par un, restaurés en ordre inverse
   (`state/suppressionElements.ts`).
+- **Écoulement de l'eau** (spec 12.8 ; `utils/ecoulement.ts`, pur ; menu :
+  `canvas/useActionRelief.ts`) : « Adapter au relief » (ruisseau : moindre coût
+  dans un couloir autour du tracé) et « Créer l'écoulement » (source : plus
+  grande pente, débordement des creux). Sur le relief **du design** : MNT initial
+  lissé + modelé exact des ouvrages, au pas de ceux-ci (une baissière de 60 cm
+  disparaît au pas du MNT) ; l'eau entre dans un ouvrage et en sort au
+  débordement le plus bas. Lire une altitude hors 3D : `utils/altitude.ts`
+  (importer `carte3d/relief.ts` embarquerait Three.js dans le plan 2D).
+- **Bulle du plan** (`uiStore.afficherBulle(texte, monde)`, `BulleCanvas`, 2D et
+  3D) : issue d'un geste, à son endroit. De loin (`vueTropLoin`), le déplacement
+  est refusé ; la suppression ne demande que le stylo et le signale.
 - **Texte d'utilisateur → HTML** : uniquement par `utils/markdown.ts`
   (`rendreMarkdown`, assaini par DOMPurify). Les couleurs d'éléments sont
   limitées à `#rrggbb` (schéma `Couleur`).

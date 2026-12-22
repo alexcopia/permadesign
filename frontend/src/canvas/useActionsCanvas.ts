@@ -28,6 +28,7 @@ import { useUIStore } from '../state/uiStore'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { cleAnnotation } from '../utils/visibiliteLocale'
 import { arrondir, pointReference } from './geometrieUtils'
+import { vueTropLoin } from './lod'
 import { appliquerDefautsTopo } from './poseGeometrie'
 import type { Point2D } from './projection'
 
@@ -36,7 +37,7 @@ import type { Point2D } from './projection'
 export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const creerElement = useCreerElement(scenario.id)
   const modifierElement = useModifierElement(scenario.id)
-  const { mutate: supprimerLot } = useSupprimerElements(scenario.id)
+  const { mutate: supprimerLot } = useSupprimerElements(scenario)
   const ajouterElementPerspective = useAjouterElementPerspective(scenario.id)
   const retirerElementPerspective = useRetirerElementPerspective(scenario.id)
   const creerAnnotation = useCreerAnnotation(scenario.id)
@@ -85,7 +86,12 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
     (fluxId: number) => {
       const flux = scenario.flux.find((f) => f.id === fluxId)
       if (!flux) return
-      supprimerFlux.mutate(fluxId)
+      supprimerFlux.mutate(fluxId, {
+        onSuccess: () => {
+          const ui = useUIStore.getState()
+          if (vueTropLoin(ui)) ui.afficherBulle('Flux supprimé, Ctrl+Z pour annuler', null)
+        },
+      })
       enregistrer(
         commandeSuppression(
           'Suppression de flux',

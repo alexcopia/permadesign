@@ -206,7 +206,7 @@ function DetailElement({
   const setSelection = useUIStore((s) => s.setSelection)
   const unites = useUIStore((s) => s.unites)
   const modifier = useModifierElement(scenario.id)
-  const supprimer = useSupprimerElements(scenario.id)
+  const supprimer = useSupprimerElements(scenario)
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const { data: terrain } = useTerrain(scenario.terrain_id)
 

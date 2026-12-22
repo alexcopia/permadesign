@@ -16,10 +16,11 @@ import {
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
 import { BasculeRessources } from '../canvas/BasculeRessources'
 import { EchelleBarre } from '../canvas/EchelleBarre'
+import { ancrageBulle } from '../canvas/bulle'
 import { calculerEmprise, contourParcelle, sommetsSol } from '../canvas/emprise'
 import { pointDansPolygone } from '../canvas/hitTest'
 import { FicheSurvol } from '../canvas/FicheSurvol'
-import { BandeauxCanvas } from '../canvas/HudCanvas'
+import { BandeauxCanvas, BulleCanvas } from '../canvas/HudCanvas'
 import { COULEUR_CONTOUR_ZONE } from '../canvas/iconRegistry'
 import { MenuContextuelCanvas } from '../canvas/MenuContextuelCanvas'
 import type { Point2D } from '../canvas/projection'
@@ -252,6 +253,9 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         vueTerrain={vueTerrain}
         modeFlux={modeFlux}
         fluxSourceId={fluxSourceId}
+      />
+      <BulleCanvas
+        versEcran={(p) => ancrageBulle(p && interactions.projecteur()(p), tailleCanvas.largeur, tailleCanvas.hauteur)}
       />
       {rectangle && (
         <div

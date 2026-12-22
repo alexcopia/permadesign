@@ -2,6 +2,7 @@ import type { ScenarioDetail } from '../api/client'
 import { useUIStore } from '../state/uiStore'
 import { MenuElement } from './MenuElement'
 import type { Point2D } from './projection'
+import { useActionRelief } from './useActionRelief'
 import type { ActionsCanvas } from './useActionsCanvas'
 
 // Cible du menu contextuel (clic droit dans l'emprise), positionné dans le
@@ -37,6 +38,7 @@ export function MenuContextuelCanvas({
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
   const { elementId, fluxId } = menu
   const element = elementId != null ? scenario.elements.find((e) => e.id === elementId) : undefined
+  const actionRelief = useActionRelief(element, scenario, actions, raisonLecture)
   // Annotations de l'élément visé (bascule affichage).
   const annotations =
     elementId != null ? scenario.annotations.filter((a) => a.element_id === elementId) : []
@@ -71,6 +73,7 @@ export function MenuContextuelCanvas({
         store.setPanneau('element')
         store.setDemandeTexture(true)
       })}
+      actionRelief={actionRelief}
       estSurface={typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse'}
       aAnnotation={annotations.length > 0}
       annotationAffichee={annotations.some((a) => a.visible)}

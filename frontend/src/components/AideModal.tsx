@@ -53,7 +53,9 @@ const RUBRIQUES: Rubrique[] = [
       { geste: 'Glisser une poignée', effet: 'Déformer la géométrie' },
       { geste: 'Double-clic sur une arête', effet: 'Insérer un sommet' },
       { geste: 'Alt + clic sur un sommet', effet: 'Supprimer ce sommet' },
-      { geste: 'Suppr / Retour arrière', effet: 'Supprimer la sélection (ou le flux sélectionné)' },
+      { geste: 'Suppr / Retour arrière', effet: 'Supprimer la sélection (ou le flux sélectionné), à tous les zooms' },
+      { geste: 'Clic droit sur un ruisseau', effet: '« Adapter au relief » : recaler le tracé là où le terrain est le plus bas' },
+      { geste: 'Clic droit sur une source', effet: '« Créer l’écoulement » : tracer le ruisseau qui en descend' },
     ],
   },
   {

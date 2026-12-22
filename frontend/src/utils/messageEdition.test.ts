@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type ContexteEdition, messageEditionElement, raisonLecture, raisonPlan } from './messageEdition'
+import { type ContexteEdition, messageEditionElement, raisonLecture, raisonPlan, refusDeplacement } from './messageEdition'
 
 const EN_EDITION: ContexteEdition = {
   versionConsultee: false,
@@ -50,6 +50,20 @@ describe('messageEditionElement', () => {
     expect(message({ versionConsultee: true, enDesign: false, peutDemander: false })).toBe(
       'Version consultée : lecture seule.',
     )
+  })
+})
+
+describe('refusDeplacement (bulle)', () => {
+  const loin = { ...EN_EDITION, tropLoin: true }
+
+  it('trop loin, stylo tenu : déplacement refusé', () => {
+    expect(refusDeplacement(loin)).toBe('Déplacement impossible à cette distance')
+  })
+
+  it('se tait quand la distance n’est pas en cause', () => {
+    expect(refusDeplacement(EN_EDITION)).toBeNull()
+    expect(refusDeplacement({ ...loin, enDesign: false })).toBeNull()
+    expect(refusDeplacement({ ...loin, vueTerrain: true })).toBeNull()
   })
 })
 

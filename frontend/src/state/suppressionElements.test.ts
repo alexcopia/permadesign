@@ -19,8 +19,10 @@ vi.mock('../api/client', () => ({
   },
 }))
 
+import type { ScenarioDetail } from '../api/client'
 import { useHistoriqueStore } from './historique'
-import { supprimerEtHistoriser } from './suppressionElements'
+import { signalerSuppression, supprimerEtHistoriser } from './suppressionElements'
+import { useUIStore } from './uiStore'
 
 beforeEach(() => {
   appels.length = 0
@@ -54,5 +56,30 @@ describe('suppression d’un lot d’éléments', () => {
     refuse = 1
     await expect(supprimerEtHistoriser([1])).rejects.toThrow('refusé')
     expect(useHistoriqueStore.getState().passe).toEqual([])
+  })
+})
+
+describe('bulle de suppression', () => {
+  const scenario = {
+    elements: [{ id: 7, geometrie: { type: 'point', x: 3, y: 4 } }],
+  } as unknown as ScenarioDetail
+  const bulleApres = (zoom: number, moteur3D: boolean, ids = [7]) => {
+    const { camera } = useUIStore.getState()
+    useUIStore.setState({ bulle: null, moteur3D, camera: { ...camera, zoom } })
+    signalerSuppression(scenario, ids)
+    return useUIStore.getState().bulle
+  }
+
+  it('de loin, le dit à la place de l’élément', () => {
+    expect(bulleApres(0.1, false)).toMatchObject({
+      texte: 'Élément supprimé, Ctrl+Z pour annuler',
+      monde: { x: 3, y: 4 },
+    })
+  })
+
+  it('se tait de près, en 3D, et si rien n’est supprimé', () => {
+    expect(bulleApres(0.5, false)).toBeNull()
+    expect(bulleApres(0.1, true)).toBeNull()
+    expect(bulleApres(0.1, false, [])).toBeNull()
   })
 })

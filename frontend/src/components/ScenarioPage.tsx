@@ -12,7 +12,7 @@ import {
   useTypesFlux,
 } from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
-import { editionPossible, palierPourZoom } from '../canvas/lod'
+import { vueTropLoin } from '../canvas/lod'
 import { commandeCreation, useHistoriqueStore } from '../state/historique'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useVerrouEdition } from '../state/useVerrouEdition'
@@ -134,7 +134,7 @@ export function ScenarioPage() {
   // l'esquisse et à un palier de zoom éditable (2D ; la carte 3D n'a pas de
   // paliers). Les champs de la fiche Élément, eux, ne demandent que le mode design.
   const vueTerrain = vueGeometrie !== 'esquisse'
-  const tropLoin = !moteur3D && !editionPossible(palierPourZoom(camera.zoom))
+  const tropLoin = vueTropLoin({ moteur3D, camera })
   const peutEditer = edition.enDesign && !tropLoin && !vueTerrain
   const contexteEdition: ContexteEdition = {
     versionConsultee: version !== null,

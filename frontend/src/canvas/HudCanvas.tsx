@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeRessources } from './BasculeRessources'
+import type { Point2D } from './projection'
 import { useUIStore } from '../state/uiStore'
 
 // Boutons flottants du canvas : à droite la fiche au survol et le menu « Vue »
@@ -179,6 +180,29 @@ export function BandeauxCanvas({
           {lecture}
         </div>
       )}
+    </div>
+  )
+}
+
+// Bulle éphémère au-dessus d'un point du plan : dit l'issue du geste qu'on vient
+// de faire (déplacement refusé, suppression de loin…). S'efface d'elle-même.
+// `versEcran` : projection de la vue courante, bornée au canvas (ancrageBulle).
+export function BulleCanvas({ versEcran }: { versEcran: (monde: Point2D | null) => Point2D }) {
+  const bulle = useUIStore((s) => s.bulle)
+  const effacerBulle = useUIStore((s) => s.effacerBulle)
+  // Rien ne subsiste d'une vue à l'autre (scénario, 2D / 3D).
+  useEffect(() => effacerBulle, [effacerBulle])
+  if (!bulle) return null
+  const { x, y } = versEcran(bulle.monde)
+  return (
+    <div
+      key={bulle.cle}
+      className="canvas-bulle"
+      role="status"
+      style={{ left: x, top: y }}
+      onAnimationEnd={effacerBulle}
+    >
+      {bulle.texte}
     </div>
   )
 }
