@@ -10,6 +10,7 @@ import './cadre/cadre.css'
 import './cadre/construction.css'
 import './cadre/accueil.css'
 import './cadre/terrain.css'
+import './cadre/territoire.css'
 
 const queryClient = new QueryClient()
 

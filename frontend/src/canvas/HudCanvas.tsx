@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
+import { BasculeAssocies } from './BasculeAssocies'
 import { BasculeAlertes } from './BasculeAlertes'
 import { BasculeRessources } from './BasculeRessources'
 import { BasculeSols } from './BasculeSols'
@@ -15,12 +16,17 @@ import { useUIStore } from '../state/uiStore'
 // bascule perspective/plan. Exclus de la capture PNG (classe canvas-outils-vue).
 export function HudCanvas({
   plan,
+  territoire,
+  nbAssocies,
   onAjusterAuTerrain,
   onCentrerSurZoneZero,
   onTelechargerImage,
   onBasculerVuePlan,
 }: {
   plan: boolean
+  territoire: boolean
+  // Éléments d'autres cartes qui touchent celle-ci.
+  nbAssocies: number
   onAjusterAuTerrain: () => void
   onCentrerSurZoneZero: () => void
   onTelechargerImage: () => void
@@ -107,6 +113,7 @@ export function HudCanvas({
         <BasculeCommentaires />
         <BasculeAlertes />
         <BasculeSols />
+        <BasculeAssocies territoire={territoire} nb={nbAssocies} />
         <button
           type="button"
           className="canvas-hud-btn"

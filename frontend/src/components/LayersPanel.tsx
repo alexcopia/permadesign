@@ -26,10 +26,18 @@ import {
   useHistoriqueStore,
 } from '../state/historique'
 import { analysePerspectives } from '../state/perspectives'
+import {
+  ECHANGES,
+  KEYLINES,
+  type PerspectiveTerritoire,
+  perspectivesTerritoire,
+  SECTEURS,
+} from '../state/perspectivesTerritoire'
 import { useUIStore } from '../state/uiStore'
 import { cleAnnotation, cleElement, cleFlux } from '../utils/visibiliteLocale'
 import { nomAffiche } from '../utils/baissieres'
 import { etiquetteSol } from '../utils/sols'
+import { OutilOmbres } from './OutilOmbres'
 
 // Panneau de perspectives (accordéons verticaux). Perspectives par défaut,
 // calculées et non éditables : guildes (GLD), infrastructures (WRK/CMP/ELT/GNR),
@@ -52,6 +60,9 @@ export function LayersPanel({
   catalogue,
   peutEditer = true,
   masquageEnregistre = peutEditer,
+  territoire = false,
+  nbAssocies = 0,
+  onIntegrer = null,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
@@ -60,6 +71,11 @@ export function LayersPanel({
   // est enregistrée (quels que soient le zoom, le moteur ou la vue) ; sinon
   // elle reste locale à l'affichage (utils/visibiliteLocale.ts).
   masquageEnregistre?: boolean
+  // Perspectives d'un territoire, à la place de celles d'un design de terrain.
+  territoire?: boolean
+  // Éléments venus d'autres cartes : montrés ou masqués ensemble.
+  nbAssocies?: number
+  onIntegrer?: (() => void) | null
 }) {
   const selectionIds = useUIStore((s) => s.selectionIds)
   const setSelection = useUIStore((s) => s.setSelection)
@@ -90,6 +106,16 @@ export function LayersPanel({
   const setAfficherSols = useUIStore((s) => s.setAfficherSols)
   const { data: typesFlux } = useTypesFlux()
   const setVisibiliteLocale = useUIStore((s) => s.setVisibiliteLocale)
+  const perspectiveIsolee = useUIStore((s) => s.perspectiveIsolee)
+  const isolerPerspective = useUIStore((s) => s.isolerPerspective)
+  const desarmerOutil = useUIStore((s) => s.desarmerOutil)
+  const afficherAssocies = useUIStore((s) => s.afficherAssocies)
+  const basculerAssocies = useUIStore((s) => s.basculerAssocies)
+  // L'outil en main ne relève peut-être plus de ce qui est affiché.
+  const changerIsolement = (cle: string | null) => {
+    desarmerOutil()
+    isolerPerspective(cle)
+  }
 
   // On suit les accordéons *fermés* : ainsi toute perspective (dont les
   // nouvelles) est ouverte par défaut.
@@ -185,7 +211,7 @@ export function LayersPanel({
       <button type="button" className="calque-nom" onClick={() => selectionnerElement(e.id)}>
         {libelleType(e)}
         {e.categorie_erp === 'ELT' && ' (ELT)'}
-        {e.terrain_id != null && ' (préexistant)'}
+        {e.terrain_id != null && !territoire && ' (préexistant)'}
       </button>
     </div>
   )
@@ -256,6 +282,7 @@ export function LayersPanel({
       niveau?: number
       onSupprimer?: () => void
       onRenommer?: (nom: string) => void
+      isolable?: boolean
     } = {},
   ) => {
     const enCours = !!options.onRenommer && enEdition === cle
@@ -304,6 +331,22 @@ export function LayersPanel({
             onClick={options.onSupprimer}
           >
             ×
+          </button>
+        )}
+        {options.isolable && (
+          <button
+            type="button"
+            className={`calque-isoler${perspectiveIsolee === cle ? ' actif' : ''}`}
+            aria-pressed={perspectiveIsolee === cle}
+            aria-label={`Isoler la perspective ${titre}`}
+            title={
+              perspectiveIsolee === cle
+                ? 'Revenir à la carte complète'
+                : 'Travailler sur cette seule perspective : le reste est masqué, la barre de construction n’en montre que les outils'
+            }
+            onClick={() => changerIsolement(perspectiveIsolee === cle ? null : cle)}
+          >
+            ◎
           </button>
         )}
         {oeil !== null && (
@@ -358,6 +401,33 @@ export function LayersPanel({
     )
   }
 
+  const vecteursPente = (
+    <label className="calque-option">
+      <input
+        type="checkbox"
+        checked={afficherVecteursPente}
+        onChange={(e) => setAfficherVecteursPente(e.target.checked)}
+      />
+      Vecteurs de pente (générés depuis les courbes de niveau)
+    </label>
+  )
+
+  const rendrePerspectiveTerritoire = ({ cle, titre, elements, vide }: PerspectiveTerritoire) => (
+    <div className="perspective" key={cle}>
+      {enTete(cle, titre, elements.length, oeilGroupe(elements.map((e) => e.visible)), () => basculerEls(elements), {
+        isolable: cle !== 'autres',
+      })}
+      {corps(cle, elements.length > 0 && elements.map(rangElement), vide)}
+      {estOuvert(cle) && cle === 'terrains' && onIntegrer && (
+        <button type="button" className="action-perspective" onClick={onIntegrer}>
+          Ajouter ou retirer des terrains…
+        </button>
+      )}
+      {estOuvert(cle) && cle === KEYLINES && vecteursPente}
+      {estOuvert(cle) && cle === SECTEURS && <OutilOmbres scenarioId={scenario.id} peutEditer={masquageEnregistre} />}
+    </div>
+  )
+
   // Œil maître : état et bascule globale de toutes les perspectives (= tous les
   // éléments, flux et annotations du scénario).
   const elementsMasquables = scenario.elements.filter((e) => !zonesSol.includes(e))
@@ -398,54 +468,87 @@ export function LayersPanel({
         </button>
       )}
 
+      {perspectiveIsolee && (
+        <p className="hint isolement" role="status">
+          Une seule perspective est affichée.{' '}
+          <button type="button" className="lien-reset" onClick={() => changerIsolement(null)}>
+            Revenir à la carte complète
+          </button>
+        </p>
+      )}
+
       <h3>Par défaut</h3>
-      <div className="perspective">
-        {enTete('guildes', 'Guildes', guildes.length, oeilGroupe(guildes.map((e) => e.visible)), () =>
-          basculerEls(guildes),
-        )}
-        {corps('guildes', guildes.map(rangElement), 'Aucune guilde.')}
-      </div>
-      <div className="perspective">
-        {enTete(
-          'infrastructures',
-          'Infrastructures',
-          infrastructures.length,
-          oeilGroupe(infrastructures.map((e) => e.visible)),
-          () => basculerEls(infrastructures),
-        )}
-        {corps('infrastructures', infrastructures.map(rangElement), 'Aucune infrastructure.')}
-      </div>
-      <div className="perspective">
-        {enTete('zones', 'Zones', toutesZones.length, oeilGroupe(toutesZones.map((e) => e.visible)), () =>
-          basculerEls(toutesZones),
-        )}
-        {estOuvert('zones') && (
-          <div className="perspective-corps">
-            <div className="perspective sous">
-              {enTete(
-                'zones-perma',
-                'Permacoles',
-                zonesPermacoles.length,
-                oeilGroupe(zonesPermacoles.map((e) => e.visible)),
-                () => basculerEls(zonesPermacoles),
-                { niveau: 1 },
-              )}
-              {corps('zones-perma', zonesPermacoles.map(rangElement), 'Aucune zone permacole.')}
-            </div>
-            <div className="perspective sous">
-              {enTete(
-                'zones-fonc',
-                'Fonctionnelles',
-                zonesFonctionnelles.length,
-                oeilGroupe(zonesFonctionnelles.map((e) => e.visible)),
-                () => basculerEls(zonesFonctionnelles),
-                { niveau: 1 },
-              )}
-              {corps('zones-fonc', zonesFonctionnelles.map(rangElement), 'Aucune zone fonctionnelle.')}
-            </div>
+      {territoire ? (
+        perspectivesTerritoire(scenario, catalogue).map(rendrePerspectiveTerritoire)
+      ) : (
+        <>
+          <div className="perspective">
+            {enTete('guildes', 'Guildes', guildes.length, oeilGroupe(guildes.map((e) => e.visible)), () =>
+              basculerEls(guildes),
+            )}
+            {corps('guildes', guildes.map(rangElement), 'Aucune guilde.')}
           </div>
-        )}
-      </div>
+          <div className="perspective">
+            {enTete(
+              'infrastructures',
+              'Infrastructures',
+              infrastructures.length,
+              oeilGroupe(infrastructures.map((e) => e.visible)),
+              () => basculerEls(infrastructures),
+            )}
+            {corps('infrastructures', infrastructures.map(rangElement), 'Aucune infrastructure.')}
+          </div>
+          <div className="perspective">
+            {enTete('zones', 'Zones', toutesZones.length, oeilGroupe(toutesZones.map((e) => e.visible)), () =>
+              basculerEls(toutesZones),
+            )}
+            {estOuvert('zones') && (
+              <div className="perspective-corps">
+                <div className="perspective sous">
+                  {enTete(
+                    'zones-perma',
+                    'Permacoles',
+                    zonesPermacoles.length,
+                    oeilGroupe(zonesPermacoles.map((e) => e.visible)),
+                    () => basculerEls(zonesPermacoles),
+                    { niveau: 1 },
+                  )}
+                  {corps('zones-perma', zonesPermacoles.map(rangElement), 'Aucune zone permacole.')}
+                </div>
+                <div className="perspective sous">
+                  {enTete(
+                    'zones-fonc',
+                    'Fonctionnelles',
+                    zonesFonctionnelles.length,
+                    oeilGroupe(zonesFonctionnelles.map((e) => e.visible)),
+                    () => basculerEls(zonesFonctionnelles),
+                    { niveau: 1 },
+                  )}
+                  {corps('zones-fonc', zonesFonctionnelles.map(rangElement), 'Aucune zone fonctionnelle.')}
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {nbAssocies > 0 && (
+        <div className="perspective">
+          {enTete(
+            'associes',
+            territoire ? 'Interfaces des terrains' : 'Éléments du territoire',
+            nbAssocies,
+            afficherAssocies ? '●' : '○',
+            basculerAssocies,
+          )}
+          {corps(
+            'associes',
+            null,
+            territoire
+              ? 'Sorties d’eau, haies et mares en bordure, lues dans le scénario de référence de chaque terrain.'
+              : 'Ce que le territoire pose dans les limites du terrain, d’après son scénario de référence. Se modifie depuis le territoire.',
+          )}
+        </div>
+      )}
       <div className="perspective">
         {enTete('sols', 'Sols du terrain', zonesSol.length, oeilGroupe(zonesSol.map(() => afficherSols)), () =>
           setAfficherSols(!afficherSols),
@@ -453,10 +556,15 @@ export function LayersPanel({
         {corps('sols', zonesSol.map(rangSol), 'Aucune zone de sol : le sol est celui de la fiche du terrain.')}
       </div>
       <div className="perspective">
-        {enTete('flux', 'Flux', scenario.flux.length, oeilGroupe(scenario.flux.map((f) => f.visible)), () =>
-          basculerFlux(scenario.flux),
+        {enTete(
+          ECHANGES,
+          territoire ? 'Échanges' : 'Flux',
+          scenario.flux.length,
+          oeilGroupe(scenario.flux.map((f) => f.visible)),
+          () => basculerFlux(scenario.flux),
+          { isolable: territoire },
         )}
-        {corps('flux', scenario.flux.map(rangFlux), 'Aucun flux.')}
+        {corps(ECHANGES, scenario.flux.map(rangFlux), 'Aucun flux.')}
       </div>
       <div className="perspective">
         {enTete(
@@ -473,45 +581,40 @@ export function LayersPanel({
         )}
       </div>
 
-      <div className="perspective">
-        {enTete('topologie', 'Topologie', topologie.length, oeilGroupe(topologie.map((e) => e.visible)), () =>
-          basculerEls(topologie),
-        )}
-        {estOuvert('topologie') && (
-          <div className="perspective-corps">
-            <div className="perspective sous">
-              {enTete(
-                'topo-relief',
-                'Relief',
-                relief.length,
-                oeilGroupe(relief.map((e) => e.visible)),
-                () => basculerEls(relief),
-                { niveau: 1 },
-              )}
-              {corps('topo-relief', relief.map(rangElement), 'Aucun élément de relief.')}
+      {!territoire && (
+        <div className="perspective">
+          {enTete('topologie', 'Topologie', topologie.length, oeilGroupe(topologie.map((e) => e.visible)), () =>
+            basculerEls(topologie),
+          )}
+          {estOuvert('topologie') && (
+            <div className="perspective-corps">
+              <div className="perspective sous">
+                {enTete(
+                  'topo-relief',
+                  'Relief',
+                  relief.length,
+                  oeilGroupe(relief.map((e) => e.visible)),
+                  () => basculerEls(relief),
+                  { niveau: 1 },
+                )}
+                {corps('topo-relief', relief.map(rangElement), 'Aucun élément de relief.')}
+              </div>
+              <div className="perspective sous">
+                {enTete(
+                  'topo-hydro',
+                  'Hydrographie',
+                  hydrographie.length,
+                  oeilGroupe(hydrographie.map((e) => e.visible)),
+                  () => basculerEls(hydrographie),
+                  { niveau: 1 },
+                )}
+                {corps('topo-hydro', hydrographie.map(rangElement), 'Aucun élément hydrographique.')}
+              </div>
+              {vecteursPente}
             </div>
-            <div className="perspective sous">
-              {enTete(
-                'topo-hydro',
-                'Hydrographie',
-                hydrographie.length,
-                oeilGroupe(hydrographie.map((e) => e.visible)),
-                () => basculerEls(hydrographie),
-                { niveau: 1 },
-              )}
-              {corps('topo-hydro', hydrographie.map(rangElement), 'Aucun élément hydrographique.')}
-            </div>
-            <label className="calque-option">
-              <input
-                type="checkbox"
-                checked={afficherVecteursPente}
-                onChange={(e) => setAfficherVecteursPente(e.target.checked)}
-              />
-              Vecteurs de pente (générés depuis les courbes de niveau)
-            </label>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <h3>Personnalisées</h3>
       {scenario.perspectives.map(rendrePerspectivePerso)}

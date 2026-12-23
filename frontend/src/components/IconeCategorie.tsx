@@ -57,6 +57,39 @@ const TRACES: Record<string, ReactNode> = {
       <path d="M6 17c2-1.5 3.5-3.5 6-3.5s4 2 6 3.5M3 20h18" {...trait} />
     </>
   ),
+  continuites: (
+    <>
+      <path d="M3 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3" {...trait} />
+      <path d="M8 11V8M8 8a3 3 0 1 1 0-.1M16 11V8.5M16 8.5a2.6 2.6 0 1 1 0-.1" {...trait} />
+    </>
+  ),
+  franchissements: (
+    <>
+      <path d="M12 3v4M12 10v4M12 17v4" {...trait} />
+      <path d="M3 12c2 0 2-1.5 4-1.5S9 12 11 12h9M17 8.5l3.5 3.5-3.5 3.5" {...trait} />
+    </>
+  ),
+  secteurs: (
+    <>
+      <path d="M5 5h14v14H5z" {...trait} strokeDasharray="3 2" />
+      <path d="m5 12 7-7M5 19 19 5M12 19l7-7" {...trait} />
+    </>
+  ),
+  communs: (
+    <>
+      <circle cx="12" cy="12" r="3" {...trait} />
+      <circle cx="5" cy="6" r="1.8" {...trait} />
+      <circle cx="19" cy="6" r="1.8" {...trait} />
+      <circle cx="12" cy="20" r="1.8" {...trait} />
+      <path d="m6.5 7.2 3 2.6M17.5 7.2l-3 2.6M12 15v3" {...trait} />
+    </>
+  ),
+  poles: (
+    <>
+      <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z" {...trait} />
+      <circle cx="12" cy="12" r="2.6" {...trait} />
+    </>
+  ),
   toutes: (
     <>
       <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" {...trait} />

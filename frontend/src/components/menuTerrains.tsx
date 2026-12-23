@@ -1,10 +1,11 @@
 import { useMe, useTerrains } from '../api/hooks'
+import { estTerritoire } from '../utils/territoire'
 import type { EntreeMenu } from '../cadre/CadreApplication'
 
 // Entrées du menu latéral de navigation entre terrains, communes à l'accueil
 // et à la fiche d'un terrain. La vue choisie est portée par l'URL (/?vue=…).
 
-export type VueAccueil = 'tous' | 'mes' | 'partages'
+export type VueAccueil = 'tous' | 'mes' | 'partages' | 'territoires'
 
 export const trait = {
   fill: 'none',
@@ -37,7 +38,14 @@ const ICONE_PARTAGES = (
   </svg>
 )
 
-export const VUES_ACCUEIL: VueAccueil[] = ['tous', 'mes', 'partages']
+const ICONE_TERRITOIRES = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 7 11 3.5l9 4-1.5 10L11 20.5 4 17z" {...trait} strokeDasharray="3 2.4" />
+    <path d="m8 9 4-1.5 1.5 3L9 12zM13.5 13.5l3.5-1-.5 3.5-3 .5z" {...trait} />
+  </svg>
+)
+
+export const VUES_ACCUEIL: VueAccueil[] = ['tous', 'mes', 'partages', 'territoires']
 
 export function urlVue(vue: VueAccueil): string {
   return vue === 'tous' ? '/' : `/?vue=${vue}`
@@ -47,9 +55,19 @@ export function urlVue(vue: VueAccueil): string {
 export function useEntreesMenuTerrains(vueActive: VueAccueil | null): EntreeMenu[] {
   const { data: me } = useMe()
   const { data: terrains } = useTerrains()
-  const nbMes = (terrains ?? []).filter((t) => t.owner_id === me?.id).length
-  const nbAutres = (terrains ?? []).length - nbMes
+  const nbTerritoires = (terrains ?? []).filter(estTerritoire).length
+  const parcelles = (terrains ?? []).filter((t) => !estTerritoire(t))
+  const nbMes = parcelles.filter((t) => t.owner_id === me?.id).length
+  const nbAutres = parcelles.length - nbMes
   return [
+    {
+      cle: 'territoires',
+      libelle: 'Territoires',
+      icone: ICONE_TERRITOIRES,
+      actif: vueActive === 'territoires',
+      badge: nbTerritoires,
+      vers: urlVue('territoires'),
+    },
     {
       cle: 'tous',
       libelle: 'Tous les terrains',

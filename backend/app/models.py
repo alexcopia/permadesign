@@ -62,6 +62,9 @@ class Terrain(Base):
     # Contour de la parcelle en coordonnées de grille (list de [x, y]), issu du
     # polygone tracé sur la carte. Null = terrain sans emprise (grille carrée).
     contour: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # 'terrain', ou 'territoire' (domaine, commune) : une carte où des terrains sont
+    # intégrés comme éléments (services/territoires.py).
+    echelle: Mapped[str] = mapped_column(String, default="terrain", server_default="terrain")
     # Propriétaire (nullable : données pré-auth / seed). Cascade métier gérée
     # au niveau applicatif (pas de FK cascade pour éviter la suppression de user).
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -363,11 +366,13 @@ class TypeCatalogue(Base):
     primitives: Mapped[list] = mapped_column(JSON)  # sous-ensemble de point/cercle/ellipse/polygone/ligne
     categorie_erp_defaut: Mapped[str] = mapped_column(String, default="GNR")
     cultivable: Mapped[bool] = mapped_column(Boolean, default=False)
-    # 'permacole' | 'fonctionnelle' | 'sol' | null — les zones sont des types de catalogue à part.
+    # 'permacole' | 'fonctionnelle' | 'sol' | 'terrain' | 'secteur' | 'pole' | null — les
+    # zones sont des types de catalogue à part (trois dernières : territoires).
     est_zone: Mapped[str | None] = mapped_column(String, nullable=True)
     # Schéma des attributs spécifiques (liste de {cle, libelle, type, unite?, choix?, aides_choix?, referentiel?}).
     schema_attributs: Mapped[list] = mapped_column(JSON, default=list)
-    # Icône = donnée de configuration : {couleur, couleur_contour, forme, pointille}.
+    # Icône = donnée de configuration : {couleur, couleur_contour, forme, pointille,
+    # trame?, angle?, epaisseur?} (trois dernières : sémiologie des territoires).
     icone: Mapped[dict] = mapped_column(JSON, default=dict)
     pose_rectangulaire: Mapped[bool] = mapped_column(Boolean, default=False)
     # Entrée fixe de la barre d'outils (élément libre) / type masqué (groupe ELT).
@@ -375,6 +380,10 @@ class TypeCatalogue(Base):
     masque_toolbar: Mapped[bool] = mapped_column(Boolean, default=False)
     # Liaison N-N vers les catégories de menu (liste de slugs).
     categories_menu: Mapped[list] = mapped_column(JSON, default=list)
+    # Échelles où le type se pose : 'terrain', 'territoire'.
+    echelles: Mapped[list] = mapped_column(
+        JSON, default=lambda: ["terrain"], server_default='["terrain"]'
+    )
 
 
 class Element(Base):

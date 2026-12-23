@@ -1,19 +1,20 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
-import { api, type FluxCreate } from '../api/client'
 import {
   useCatalogue,
-  useCreerFlux,
   useScenario,
   useScenarioVersion,
   useSignalements,
   useTerrain,
-  useTypesFlux,
 } from '../api/hooks'
 import { IsoCanvas } from '../canvas/IsoCanvas'
 import { editableDeLoin, vueTropLoin } from '../canvas/lod'
-import { commandeCreation, useHistoriqueStore } from '../state/historique'
+import { useCalqueAssocies } from '../state/calqueAssocies'
+import { useOuvrirTerrain, useSuffixeTerritoire } from '../state/contexteTerritoire'
+import { useCreerFluxHistorise } from '../state/creationFlux'
+import { useHistoriqueStore } from '../state/historique'
+import { filtrePerspective, isoler } from '../state/perspectivesTerritoire'
 import { type PanneauLateral, useUIStore } from '../state/uiStore'
 import { useBaissieres } from '../canvas/useBaissieres'
 import { useVerrouEdition } from '../state/useVerrouEdition'
@@ -21,15 +22,21 @@ import { useCalqueSols } from '../state/calqueSols'
 import { useSolsModifiables } from '../state/droitsSols'
 import { appliquerCalqueSols } from '../utils/sols'
 import { type ContexteEdition, messageEditionElement, raisonLecture } from '../utils/messageEdition'
+import { ajouterAssocies, estTerritoire, raisonProtection, TERRAIN_INTEGRE } from '../utils/territoire'
 import { appliquerVisibiliteLocale } from '../utils/visibiliteLocale'
 import { AvancementCalcul } from './AvancementCalcul'
 import { BarreConstruction } from './BarreConstruction'
 import { BarreRessources } from './BarreRessources'
+import { BarreTerritoire } from './BarreTerritoire'
+import { ChoixFlux } from './ChoixFlux'
 import { DashboardPanel } from './DashboardPanel'
+import { EchangesPanel } from './EchangesPanel'
 import { ElementPanel } from './ElementPanel'
 import { IconeOnglet } from './IconeOnglet'
 import { FluxPanel } from './FluxPanel'
+import { IntegrationTerrainsModal } from './IntegrationTerrainsModal'
 import { LayersPanel } from './LayersPanel'
+import { LegendeTerritoire } from './LegendeTerritoire'
 import { NotationPanel } from './NotationPanel'
 import { ScenarioHeader } from './ScenarioHeader'
 import { FenetreCommentaires } from './Commentaires'
@@ -42,10 +49,16 @@ const Carte3D = lazy(() => import('../carte3d/Carte3D').then((m) => ({ default: 
 const ONGLETS: { cle: PanneauLateral; libelle: string; titre: string }[] = [
   { cle: 'element', libelle: 'Élément', titre: 'Fiche de l’élément sélectionné' },
   { cle: 'calques', libelle: 'Perspectives', titre: 'Perspectives (calques)' },
+  { cle: 'echanges', libelle: 'Échanges', titre: 'Ressources échangées sur le territoire' },
   { cle: 'signalements', libelle: 'Signal.', titre: 'Signalements' },
   { cle: 'tableau_bord', libelle: 'Indicateurs', titre: 'Indicateurs légers' },
   { cle: 'notation', libelle: 'Notation', titre: 'Notation du design' },
 ]
+
+// Un territoire n'est ni évalué ni noté comme un design ; un terrain n'échange qu'au
+// sein d'un territoire.
+const ONGLETS_TERRITOIRE: PanneauLateral[] = ['element', 'calques', 'echanges', 'signalements']
+const ONGLETS_VERSION: PanneauLateral[] = ['element', 'calques', 'echanges']
 
 export function ScenarioPage() {
   const { scenarioId, versionId } = useParams()
@@ -58,20 +71,7 @@ export function ScenarioPage() {
   const { data: catalogue } = useCatalogue()
   const { data: signalements } = useSignalements(id)
   const { data: terrain } = useTerrain(scenarioServeur?.terrain_id ?? 0)
-  const { data: typesFlux } = useTypesFlux()
-  const creerFlux = useCreerFlux(id)
-  const enregistrerHist = useHistoriqueStore((s) => s.enregistrer)
-
-  const creerFluxHist = async (data: FluxCreate) => {
-    const cree = await creerFlux.mutateAsync(data)
-    enregistrerHist(
-      commandeCreation(
-        'Création de flux',
-        () => api.supprimerFlux(cree.id),
-        () => api.restaurerFlux(id, cree),
-      ),
-    )
-  }
+  const creerFluxHist = useCreerFluxHistorise(id)
 
   const setSelection = useUIStore((s) => s.setSelection)
   const setSelectionFlux = useUIStore((s) => s.setSelectionFlux)
@@ -91,7 +91,7 @@ export function ScenarioPage() {
   // En lecture, masquer / afficher reste local à l'affichage (non enregistré).
   const visibiliteLocale = useUIStore((s) => s.visibiliteLocale)
   const effacerVisibiliteLocale = useUIStore((s) => s.effacerVisibiliteLocale)
-  const { affiche: solsAffiches, solSelectionne } = useCalqueSols(scenarioServeur)
+  const { affiche: solsAffiches } = useCalqueSols(scenarioServeur)
   const solsModifiables = useSolsModifiables(scenarioServeur?.terrain_id ?? 0)
   const scenario = useMemo(() => {
     if (!scenarioServeur) return scenarioServeur
@@ -100,6 +100,28 @@ export function ScenarioPage() {
   }, [scenarioServeur, edition.enDesign, visibiliteLocale, solsAffiches])
 
   const { signalements: baissieresSignalees } = useBaissieres(scenario, terrain)
+
+  const territoire = estTerritoire(terrain)
+  const cleIsolee = useUIStore((s) => s.perspectiveIsolee)
+  const accepteIsolee = useMemo(
+    () => (territoire && cleIsolee && catalogue ? filtrePerspective(cleIsolee, catalogue) : null),
+    [territoire, cleIsolee, catalogue],
+  )
+  // Ce que montre la carte : le scénario, les éléments venus d'autres cartes, et la
+  // seule perspective isolée s'il y en a une.
+  const { associes, affiches: associesAffiches } = useCalqueAssocies(scenario, terrain)
+  const carte = useMemo(() => {
+    if (!scenario) return scenario
+    const complete = ajouterAssocies(scenario, associes, associesAffiches)
+    return accepteIsolee && cleIsolee ? isoler(complete, cleIsolee, accepteIsolee) : complete
+  }, [scenario, associes, associesAffiches, accepteIsolee, cleIsolee])
+  const ouvrirTerrain = useOuvrirTerrain(scenario)
+  const suffixe = useSuffixeTerritoire()
+
+  // Choix des terrains du territoire : ouvert d'office à sa création (?integrer=1).
+  const [params, setParams] = useSearchParams()
+  const integration = params.get('integrer') === '1'
+  const ouvrirIntegration = (ouvert: boolean) => setParams(ouvert ? { integrer: '1' } : {}, { replace: true })
 
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const [fluxEnCreation, setFluxEnCreation] = useState<{ source: number; destination: number } | null>(null)
@@ -110,6 +132,7 @@ export function ScenarioPage() {
     setSelectionFlux(null)
     desarmerOutil()
     setModeFlux(false)
+    useUIStore.getState().isolerPerspective(null)
     useHistoriqueStore.getState().reinitialiser()
   }, [id, idVersion, setSelection, setSelectionFlux, desarmerOutil, setModeFlux])
 
@@ -134,13 +157,17 @@ export function ScenarioPage() {
         <AvancementCalcul scenarioId={id} />
       </div>
     )
-  if (error || !scenario) return <p className="page-message">Scénario introuvable.</p>
+  if (error || !scenario || !carte) return <p className="page-message">Scénario introuvable.</p>
 
   const fluxSelectionne = scenario.flux.find((f) => f.id === selectionFluxId) ?? null
   const version = scenario.version_consultee ?? null
   // Une version ne montre que son instantané : pas d'indicateurs, signalements
   // ni notation (calculés sur l'état actuel).
-  const onglets = version ? ONGLETS.filter((o) => o.cle === 'element' || o.cle === 'calques') : ONGLETS
+  const onglets = ONGLETS.filter(
+    ({ cle }) =>
+      (territoire ? ONGLETS_TERRITOIRE.includes(cle) : cle !== 'echanges') &&
+      (!version || ONGLETS_VERSION.includes(cle)),
+  )
   const signalementsBaissieres = version ? [] : baissieresSignalees
   const nbSignalements = scenario.nb_signalements_en_attente + signalementsBaissieres.length
   const signalementsAffiches = version ? [] : (signalements ?? [])
@@ -151,14 +178,24 @@ export function ScenarioPage() {
   const vueTerrain = vueGeometrie !== 'esquisse'
   const tropLoin = vueTropLoin({ moteur3D, camera })
   const peutEditer = edition.enDesign && !tropLoin && !vueTerrain
-  const typeSelection = scenario.elements.find((e) => e.id === selectionIds[0])?.type_catalogue
+  const selection = carte.elements.find((e) => e.id === selectionIds[0])
+  const typeSelection = selection?.type_catalogue
+  // Un terrain intégré ne se dessine pas ici, mais le propriétaire du territoire
+  // renseigne ce qu'il échange.
+  const terrainIntegre = typeSelection === TERRAIN_INTEGRE && !selection?.provenance
+  const protection = !selection
+    ? null
+    : terrainIntegre
+      ? solsModifiables ? null : 'Seul le propriétaire du territoire renseigne les échanges de ce terrain.'
+      : raisonProtection(selection, solsModifiables)
+  const peutIntegrer = territoire && solsModifiables && !version
   const contexteEdition: ContexteEdition = {
     versionConsultee: version !== null,
     enDesign: edition.enDesign,
     peutDemander: edition.peutDemander,
     estProprietaire: edition.estProprietaire,
     editeurActif: edition.editeurActif?.nom ?? null,
-    solProtege: solSelectionne && !solsModifiables,
+    protection,
     vueTerrain,
     tropLoin,
     zone: selectionIds.length === 1 && editableDeLoin(catalogue.types.find((t) => t.slug === typeSelection)),
@@ -179,6 +216,7 @@ export function ScenarioPage() {
         nbSignalements={nbSignalements}
         edition={edition}
         onOuvrirParametres={() => setParametresOuverts(true)}
+        onIntegrer={peutIntegrer ? () => ouvrirIntegration(true) : null}
       />
       {version && (
         <div className="bandeau-version" role="status">
@@ -186,7 +224,7 @@ export function ScenarioPage() {
           Version « {version.nom} » du{' '}
           {new Date(version.cree_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}
           {version.auteur ? ` par ${version.auteur}` : ''} — lecture seule.
-          <Link to={`/scenarios/${scenario.id}`} className="bouton-lien">
+          <Link to={`/scenarios/${scenario.id}${suffixe}`} className="bouton-lien">
             Revenir à l’état actuel
           </Link>
         </div>
@@ -204,11 +242,19 @@ export function ScenarioPage() {
             barre de construction en bas. Mode viewer épuré : pas de catalogue
             hors mode design ; panneaux masquables (hamburger). */}
         <div className="scene-centrale">
-        {!panneauxMasques && !version && <BarreRessources scenario={scenario} nbSignalements={nbSignalements} />}
+        {!panneauxMasques &&
+          !version &&
+          terrain &&
+          (territoire ? (
+            <BarreTerritoire scenario={scenario} catalogue={catalogue} nbSignalements={nbSignalements} />
+          ) : (
+            <BarreRessources scenario={scenario} nbSignalements={nbSignalements} />
+          ))}
+        <div className="scene-carte">
         {moteur3D ? (
           <Suspense fallback={<div className="canvas-wrapper" />}>
             <Carte3D
-              scenario={scenario}
+              scenario={carte}
               catalogue={catalogue}
               onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
               editable={edition.enDesign}
@@ -217,17 +263,22 @@ export function ScenarioPage() {
           </Suspense>
         ) : (
           <IsoCanvas
-            scenario={scenario}
+            scenario={carte}
             catalogue={catalogue}
             signalements={signalementsAffiches}
             onExtremitesFlux={(source, destination) => setFluxEnCreation({ source, destination })}
             editable={edition.enDesign}
             raisonLecture={raisonLecture(contexteEdition)}
+            onOuvrirTerrain={ouvrirTerrain}
           />
         )}
+        {territoire && !panneauxMasques && <LegendeTerritoire scenario={carte} catalogue={catalogue} />}
+        </div>
         {edition.enDesign && !panneauxMasques && (
           <BarreConstruction
             catalogue={catalogue}
+            echelle={terrain?.echelle ?? 'terrain'}
+            accepte={accepteIsolee}
             peutEditer={peutEditer}
             zonesSeulement={tropLoin && !vueTerrain}
             solsModifiables={solsModifiables}
@@ -273,9 +324,9 @@ export function ScenarioPage() {
                 <FluxPanel scenario={scenario} flux={fluxSelectionne} />
               ) : (
                 <ElementPanel
-                  scenario={scenario}
+                  scenario={carte}
                   catalogue={catalogue}
-                  peutEditer={edition.enDesign && !contexteEdition.solProtege}
+                  peutEditer={edition.enDesign && protection === null}
                   messageEdition={messageEditionElement(contexteEdition)}
                 />
               ))}
@@ -284,8 +335,14 @@ export function ScenarioPage() {
                 scenario={scenario}
                 catalogue={catalogue}
                 peutEditer={peutEditer}
-                  masquageEnregistre={edition.enDesign}
+                masquageEnregistre={edition.enDesign}
+                territoire={territoire}
+                nbAssocies={associes?.length ?? 0}
+                onIntegrer={peutIntegrer ? () => ouvrirIntegration(true) : null}
               />
+            )}
+            {panneauAffiche === 'echanges' && (
+              <EchangesPanel scenario={scenario} catalogue={catalogue} peutEditer={edition.enDesign} />
             )}
             {panneauAffiche === 'signalements' && (
               <SignalementsPanel
@@ -307,61 +364,19 @@ export function ScenarioPage() {
         <TerrainSettingsModal terrain={terrain} onClose={() => setParametresOuverts(false)} />
       )}
 
+      {integration && peutIntegrer && terrain && (
+        <IntegrationTerrainsModal territoire={terrain} onFermer={() => ouvrirIntegration(false)} />
+      )}
+
       {fluxEnCreation && (
-        <div className="modal-backdrop" onClick={() => setFluxEnCreation(null)}>
-          <div className="modal modal-flux" onClick={(e) => e.stopPropagation()}>
-            <h2>Type de flux</h2>
-            <p className="hint">
-              {nomElement(scenario, fluxEnCreation.source)} →{' '}
-              {nomElement(scenario, fluxEnCreation.destination)}
-            </p>
-            <div className="choix-flux">
-              {(typesFlux ?? []).map((t) => (
-                <button
-                  key={t.slug}
-                  type="button"
-                  onClick={() => {
-                    void creerFluxHist({
-                      type_flux_id: t.slug,
-                      source_id: fluxEnCreation.source,
-                      destination_id: fluxEnCreation.destination,
-                      quantite_unite: t.unite_defaut,
-                    })
-                    setFluxEnCreation(null)
-                  }}
-                >
-                  {t.libelle}
-                </button>
-              ))}
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                const champ = (e.target as HTMLFormElement).elements.namedItem('libre') as HTMLInputElement
-                if (champ.value.trim()) {
-                  void creerFluxHist({
-                    type_flux_libre: champ.value.trim(),
-                    source_id: fluxEnCreation.source,
-                    destination_id: fluxEnCreation.destination,
-                  })
-                  setFluxEnCreation(null)
-                }
-              }}
-            >
-              <input name="libre" placeholder="…ou texte libre" />
-              <button type="submit">Créer</button>
-            </form>
-          </div>
-        </div>
+        <ChoixFlux
+          scenario={scenario}
+          catalogue={catalogue}
+          {...fluxEnCreation}
+          onCreer={(data) => void creerFluxHist(data)}
+          onFermer={() => setFluxEnCreation(null)}
+        />
       )}
     </div>
   )
-}
-
-function nomElement(
-  scenario: { elements: { id: number; nom: string | null; type_catalogue: string }[] },
-  id: number,
-) {
-  const e = scenario.elements.find((el) => el.id === id)
-  return e?.nom || e?.type_catalogue || `#${id}`
 }

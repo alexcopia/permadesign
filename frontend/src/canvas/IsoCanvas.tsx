@@ -17,14 +17,17 @@ import type {
   SignalementScenario,
   TypeCatalogue,
 } from '../api/client'
-import { useElementsAvecRessources, useEtatCommentairesElements, useTerrain } from '../api/hooks'
+import { useElementsAvecRessources, useEtatCommentairesElements, useTerrain, useTypesFlux } from '../api/hooks'
 import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
-import { decrireBaissiere } from '../utils/baissieres'
+import { decrireBaissiere, nomAffiche } from '../utils/baissieres'
 import { formatterGps, grilleVersGps } from '../utils/geo'
 import { raisonPlan, refusDeplacement } from '../utils/messageEdition'
-import { COULEUR_CONTOUR_SOL, etiquetteSol, RAISON_SOL } from '../utils/sols'
+import { couleurRessource, epaisseursFlux, etiquetteFlux, rangsFlux, ressourceDuFlux, traceEchange } from '../utils/echanges'
+import { directionVent, ecartHachures, etiquetteContexte, iconeDElement } from '../utils/semiologie'
+import { COULEUR_CONTOUR_SOL, etiquetteSol } from '../utils/sols'
+import { estTerritoire, etiquetteTerrain, TERRAIN_INTEGRE } from '../utils/territoire'
 import { AnnotationsCouche } from './AnnotationsCouche'
 import { BoussoleNord } from './BoussoleNord'
 import { ancrageBulle, tenteDeplacement } from './bulle'
@@ -45,12 +48,14 @@ import {
   dessinerBadge,
   dessinerExtremite,
   dessinerFleche,
+  dessinerFlecheEchange,
   dessinerFlecheSolide,
   dessinerPastilleCommentaires,
   dessinerPastilleRessources,
   dessinerPointCle,
   dessinerTropPlein,
   dessinerZone,
+  dessinerZoneContexte,
   dessinerZoneSol,
 } from './dessin'
 import { EchelleBarre } from './EchelleBarre'
@@ -79,20 +84,21 @@ import {
   poigneeSousCurseur,
 } from './hitTest'
 import { BandeauxCanvas, BulleCanvas, HudCanvas } from './HudCanvas'
-import { BAISSIERE_LISIBLE_PX, COULEUR_BAISSIERE, COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, iconeDuType } from './iconRegistry'
+import { assombrir, BAISSIERE_LISIBLE_PX, COULEUR_BAISSIERE, COULEUR_CONTOUR_ZONE, COULEUR_FLUX, COULEUR_FOND, iconeDuType } from './iconRegistry'
 import { editableDeLoin, editionPossible, elementVisibleAuPalier, formeReduiteEnPoint, palierPourZoom } from './lod'
 import { type CibleMenu, MenuContextuelCanvas } from './MenuContextuelCanvas'
 import { geometrieEnCoursDePose } from './poseGeometrie'
 import {
   type Camera,
   DEMI_LARGEUR_TUILE,
+  directionEcran,
   ecranVersMonde,
   mondeVersEcran,
   type Point2D,
   tournerAutourPoint,
   zoomerVersPoint,
 } from './projection'
-import { accrocher } from './snapping'
+import { ACCROCHAGE_TERRAIN, accrochageTerritoire, accrocher } from './snapping'
 import { surTexturesPretes } from './textures/registreTextures'
 import { type ContourNiveau, lireNombre, vecteursPente } from './topo'
 import { useAltitudeDesign } from './useAltitudeDesign'
@@ -121,6 +127,16 @@ const STYLE_ZONE = {
   fill: 0x2e4429,
   stroke: { color: 0xf6f3ec, width: 3 },
 }
+
+// Territoire : nom d'un terrain, d'un pôle, d'une contrainte ; ressource échangée.
+const STYLES_CONTEXTE = {
+  terrain: { ...STYLE_ZONE, fontSize: 14, fill: 0x2f2d29 },
+  pole: { ...STYLE_ZONE, fill: 0x5c3c12 },
+  commun: { ...STYLE_ZONE, fontSize: 12, fill: 0x3a372f },
+  secteur: { ...STYLE_ZONE, fontSize: 11.5, fontStyle: 'italic', fill: 0x4a3a4f },
+}
+const PX_PAR_LETTRE_CONTEXTE = 5
+const STYLE_FLUX = { ...STYLE_ZONE, fontSize: 11.5 }
 
 // Étiquette d'altitude d'une ligne de niveau (teinte ocre du type).
 const STYLE_ALTITUDE = {
@@ -164,6 +180,8 @@ interface Props {
   editable?: boolean
   // Pourquoi l'édition est impossible (menu contextuel) ; null = stylo tenu.
   raisonLecture?: string | null
+  // Double-clic sur un terrain intégré.
+  onOuvrirTerrain?: (element: ElementScenario) => void
 }
 
 // Canvas de conception : rendu Pixi (iso ou plan) et interactions pointeur.
@@ -176,6 +194,7 @@ export function IsoCanvas({
   onExtremitesFlux,
   editable = true,
   raisonLecture = null,
+  onOuvrirTerrain,
 }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const interactionRef = useRef<Interaction | null>(null)
@@ -203,6 +222,8 @@ export function IsoCanvas({
 
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const tailleCelluleM = terrain?.taille_cellule_m ?? 0.4
+  const territoire = estTerritoire(terrain)
+  const { data: typesFlux } = useTypesFlux()
   const contourGrille = contourParcelle(terrain?.contour)
   const emprise = calculerEmprise(contourGrille)
 
@@ -248,7 +269,11 @@ export function IsoCanvas({
     .sort((a, b) => Number(a.attributs?.numero_zone ?? 99) - Number(b.attributs?.numero_zone ?? 99))
   const zonesFonctionnelles = zones.filter((e) => natureZone(e) === 'fonctionnelle')
   const zonesSol = trierParEtendue(zones.filter((e) => natureZone(e) === 'sol'))
-  const contoursAccrochage = [...zonesPermacoles, ...zonesSol]
+  // Contexte du territoire (terrains, pôles, contraintes) : la plus petite devant.
+  const zonesContexte = trierParEtendue(
+    zones.filter((e) => ['terrain', 'pole', 'secteur'].includes(natureZone(e) ?? '')),
+  )
+  const contoursAccrochage = [...zonesPermacoles, ...zonesSol, ...zonesContexte]
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
     .flatMap(anneaux)
@@ -260,11 +285,18 @@ export function IsoCanvas({
     emprise,
     rotationTerrainDeg: terrain?.rotation_deg ?? 0,
     zonesPermacoles,
+    territoire: terrain && territoire,
   })
   const { camera, setCamera } = vueCamera
 
   // Projection monde → écran de la caméra courante (tests de clic en pixels).
   const projeter = (p: Point2D) => mondeVersEcran(p, camera)
+
+  // Taille d'une cellule à l'écran (px).
+  const origineEcran = mondeVersEcran({ x: 0, y: 0 }, camera)
+  const uniteEcran = mondeVersEcran({ x: 1, y: 0 }, camera)
+  const pxParCellule = Math.hypot(uniteEcran.x - origineEcran.x, uniteEcran.y - origineEcran.y)
+  const accrochage = territoire ? accrochageTerritoire(pxParCellule) : ACCROCHAGE_TERRAIN
 
   const { outilArme, traceEnCours, poserClic, terminerTrace } = usePose({
     typesParSlug,
@@ -272,6 +304,7 @@ export function IsoCanvas({
     altRef,
     creer: actions.creer,
     projeter,
+    accrochage,
   })
   const palier = palierPourZoom(camera.zoom)
   // Pas de la grille visible, en cellules par rectangle dessiné (0 = pas de
@@ -284,7 +317,7 @@ export function IsoCanvas({
   const peutEditer = !tropLoin && !vueTerrain && editable
   // De loin, seules les zones se dessinent et se remodèlent.
   const peutTracer = (slug: string) =>
-    actions.peutModifier(slug) &&
+    actions.peutModifier({ type_catalogue: slug }) &&
     (peutEditer || (editable && !vueTerrain && editableDeLoin(typesParSlug.get(slug))))
   // Fiche au survol : à la demande, et toujours quand les panneaux sont masqués.
   const survolActif = ficheSurvol || panneauxMasques
@@ -302,15 +335,17 @@ export function IsoCanvas({
 
   // Taille à l'écran (px) de la plus grande dimension d'un élément : les
   // formes encore lisibles ne sont pas réduites aux paliers éloignés.
-  const origineEcran = mondeVersEcran({ x: 0, y: 0 }, camera)
-  const uniteEcran = mondeVersEcran({ x: 1, y: 0 }, camera)
-  const pxParCellule = Math.hypot(uniteEcran.x - origineEcran.x, uniteEcran.y - origineEcran.y)
   const tailleEcran = (g: Geometrie) => {
     if (palier < 3 || g.type === 'point') return 0
     const pts = contourMonde(g)
     const dx = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x))
     const dy = Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y))
     return Math.max(dx, dy) * pxParCellule
+  }
+
+  const tailleBoite = (g: Geometrie) => {
+    const xs = contourMonde(g).map((p) => projeter(p).x)
+    return Math.max(...xs) - Math.min(...xs)
   }
 
   const elementsCanvas = scenario.elements.filter(
@@ -323,7 +358,12 @@ export function IsoCanvas({
     elementsCanvas.map((e) => ({ ...e, geometrie: geometrieAffichee(e).geometrie })),
   )
   // Les sols, dessinés par-dessus les autres zones, se touchent d'abord.
-  const zonesTriees = [...trierParProfondeur(zones.filter((e) => natureZone(e) !== 'sol')), ...zonesSol]
+  // Les zones de contexte sont le fond : elles se touchent en dernier.
+  const zonesTriees = [
+    ...zonesContexte,
+    ...trierParProfondeur(zones.filter((e) => ['permacole', 'fonctionnelle'].includes(natureZone(e) ?? ''))),
+    ...zonesSol,
+  ]
 
   const elementsParId = new Map(scenario.elements.map((e) => [e.id, e]))
   const idsAvecRessources = useElementsAvecRessources(scenario)
@@ -336,8 +376,11 @@ export function IsoCanvas({
   )
 
   // Tracés des flux : le long du chemin rattaché, sinon entre points de référence.
+  // À l'échelle d'un territoire, ils sont l'essentiel de la carte : visibles de loin.
+  const rangs = rangsFlux(scenario.flux)
+  const epaisseurs = epaisseursFlux(scenario.flux)
   const tracesFlux =
-    palier <= 2
+    palier <= 2 || territoire
       ? scenario.flux
           .filter((flux) => flux.visible)
           .map((flux) => {
@@ -347,6 +390,8 @@ export function IsoCanvas({
             let trace: Point2D[] = []
             if (chemin && chemin.geometrie.type === 'ligne') {
               trace = pointsAffichage(chemin.geometrie).map(([x, y]) => mondeVersEcran({ x, y }, camera))
+            } else if (source && destination && territoire) {
+              trace = traceEchange(source, destination, rangs.get(flux.id)).map((p) => mondeVersEcran(p, camera))
             } else if (source && destination) {
               trace = [
                 mondeVersEcran(pointReference(geometrieAffichee(source).geometrie), camera),
@@ -377,7 +422,10 @@ export function IsoCanvas({
 
   const selectionPrincipale =
     selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
-  const selectionRemodelable = selectionPrincipale !== null && peutTracer(selectionPrincipale.type_catalogue)
+  const selectionRemodelable =
+    selectionPrincipale !== null &&
+    actions.peutModifier(selectionPrincipale) &&
+    peutTracer(selectionPrincipale.type_catalogue)
 
   // Élément (hors zones d'abord, puis zones) sous le pointeur.
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D) =>
@@ -415,8 +463,8 @@ export function IsoCanvas({
         actions.supprimerUnFlux(fluxSelectionne)
         setSelectionFlux(null)
       } else {
-        actions.supprimer(useUIStore.getState().selectionIds)
-        setSelection([])
+        // Refusée, la sélection reste : sa fiche dit que faire.
+        if (actions.supprimer(useUIStore.getState().selectionIds)) setSelection([])
       }
     },
   })
@@ -438,13 +486,19 @@ export function IsoCanvas({
       return
     }
     setSelection([id])
-    const protege = !actions.peutModifier(elementsParId.get(id)?.type_catalogue ?? '')
-    if (peutEditer && !protege) {
+    const element = elementsParId.get(id)
+    const protection = element ? actions.protection(element) : null
+    // Fond de carte, souvent plus grand que l'écran : le glisser déplace la vue.
+    if (element?.provenance || element?.type_catalogue === TERRAIN_INTEGRE) {
+      interactionRef.current = { mode: 'pan', ecranDepart: ecran, cameraDepart: camera }
+      return
+    }
+    if (peutEditer && !protection) {
       interactionRef.current = { mode: 'deplacement', elementId: id, geometrieInitiale: geometrie, mondeDepart: monde }
       return
     }
     const message =
-      protege && peutEditer ? RAISON_SOL : refusDeplacement({ enDesign: editable, vueTerrain, tropLoin })
+      (peutEditer && protection) || refusDeplacement({ enDesign: editable, vueTerrain, tropLoin })
     if (message) interactionRef.current = { mode: 'deplacementRefuse', ecranDepart: ecran, message }
   }
 
@@ -484,7 +538,9 @@ export function IsoCanvas({
     // Mode flux (spec 12.11) : source puis destination.
     if (modeFlux) {
       const cible = elementOuZoneSous(monde, ecran)
-      if (cible) {
+      if (cible?.provenance) {
+        useUIStore.getState().afficherBulle('Un flux relie des éléments de cette carte', monde)
+      } else if (cible) {
         if (fluxSourceId === null) {
           setFluxSource(cible.id)
         } else if (cible.id !== fluxSourceId) {
@@ -603,7 +659,7 @@ export function IsoCanvas({
         }
         return
       case 'deplacement': {
-        const accroche = accrocher(monde, contoursAccrochage, altRef.current)
+        const accroche = accrocher(monde, contoursAccrochage, altRef.current, accrochage)
         const dx = arrondir(accroche.x - interaction.mondeDepart.x)
         const dy = arrondir(accroche.y - interaction.mondeDepart.y)
         setGeoTemporaire({
@@ -613,7 +669,7 @@ export function IsoCanvas({
         return
       }
       case 'poignee': {
-        const accroche = accrocher(monde, contoursAccrochage, altRef.current)
+        const accroche = accrocher(monde, contoursAccrochage, altRef.current, accrochage)
         setGeoTemporaire({
           id: interaction.elementId,
           geometrie: appliquerPoignee(interaction.geometrieInitiale, interaction.poignee, accroche),
@@ -636,6 +692,7 @@ export function IsoCanvas({
         const [y1, y2] = [Math.min(rect.a.y, rect.b.y), Math.max(rect.a.y, rect.b.y)]
         const ids = elementsTries
           .filter((el) => {
+            if (el.provenance) return false
             const p = mondeVersEcran(pointReference(el.geometrie), camera)
             return p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2
           })
@@ -680,6 +737,11 @@ export function IsoCanvas({
         actions.modifierGeometrie(selectionPrincipale.id, geometrie, apres, 'Ajout de sommet')
         return
       }
+    }
+    const cible = !outilArme && !modeFlux && onOuvrirTerrain ? elementOuZoneSous(monde, ecran) : null
+    if (cible?.type_catalogue === TERRAIN_INTEGRE) {
+      onOuvrirTerrain?.(cible)
+      return
     }
     vueCamera.animerCentrageSurEcran(ecran)
   }
@@ -749,9 +811,31 @@ export function IsoCanvas({
   const idSurvole = survol?.element.id ?? null
   const enEvidence = (id: number) => selectionIds.includes(id) || id === idSurvole
 
+  const contexte = (g: Graphics, zone: ElementScenario) => {
+    const w = wrapperRef.current
+    const vent = directionVent(zone.attributs, terrain?.rotation_deg ?? 0)
+    dessinerZoneContexte(
+      g,
+      geometrieAffichee(zone).geometrie,
+      natureZone(zone) ?? '',
+      iconeDElement(typesParSlug.get(zone.type_catalogue), zone.attributs),
+      camera,
+      {
+        selectionnee: enEvidence(zone.id),
+        vent: vent && directionEcran(vent, camera),
+        ecart: ecartHachures(zone.attributs),
+        vue: w ? { largeur: w.clientWidth, hauteur: w.clientHeight } : undefined,
+      },
+    )
+  }
+
   const drawZones = useCallback(
     (g: Graphics) => {
       g.clear()
+      // Aplats d'abord, trames des contraintes par-dessus.
+      const estTrame = (z: ElementScenario) => natureZone(z) === 'secteur'
+      for (const zone of zonesContexte) if (!estTrame(zone)) contexte(g, zone)
+      for (const zone of zonesContexte) if (estTrame(zone)) contexte(g, zone)
       for (const zone of zonesPermacoles) {
         const numero = zone.attributs?.numero_zone != null ? Number(zone.attributs.numero_zone) : null
         dessinerZone(g, geometrieAffichee(zone).geometrie, false, numero, camera, enEvidence(zone.id))
@@ -764,7 +848,7 @@ export function IsoCanvas({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scenario.elements, camera, selectionIds, idSurvole, geoTemporaire, vueGeometrie],
+    [scenario.elements, camera, selectionIds, idSurvole, geoTemporaire, vueGeometrie, terrain?.rotation_deg],
   )
 
   // Calque « vecteurs de pente » : flèches auto-générées depuis les courbes de
@@ -802,11 +886,16 @@ export function IsoCanvas({
     (g: Graphics) => {
       g.clear()
       for (const { flux, trace } of tracesFlux) {
-        dessinerFleche(g, trace, COULEUR_FLUX, flux.id === selectionFluxId)
+        const selectionne = flux.id === selectionFluxId
+        if (territoire) {
+          dessinerFlecheEchange(g, trace, couleurRessource(ressourceDuFlux(flux)), epaisseurs.get(flux.id), selectionne)
+        } else {
+          dessinerFleche(g, trace, COULEUR_FLUX, selectionne)
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scenario.flux, scenario.elements, camera, selectionFluxId, palier, geoTemporaire],
+    [scenario.flux, scenario.elements, camera, selectionFluxId, palier, geoTemporaire, territoire],
   )
 
   const drawBadges = useCallback(
@@ -944,9 +1033,20 @@ export function IsoCanvas({
   }
 
   // Numéro de zone toujours affiché en texte, jamais porté par la seule couleur (spec 13.4).
-  const etiquettesZones = zones.map((zone) => {
-    const p = mondeVersEcran(pointReference(geometrieAffichee(zone).geometrie), camera)
+  // Une contrainte s'annonce à son bord supérieur : son milieu est souvent un terrain.
+  const etiquettesZones = zones.flatMap((zone) => {
+    const { geometrie } = geometrieAffichee(zone)
+    const p = mondeVersEcran(pointReference(geometrie), camera)
     const nature = natureZone(zone)
+    if (nature === 'terrain') return [{ id: zone.id, texte: etiquetteTerrain(zone, tailleBoite(geometrie)), x: p.x, y: p.y, nature }]
+    if (nature === 'pole' || nature === 'secteur') {
+      const texte = etiquetteContexte(zone, typesParSlug.get(zone.type_catalogue))
+      if (nature === 'pole') return [{ id: zone.id, texte, x: p.x, y: p.y, nature }]
+      // Trop petite pour son texte : sa trame et la légende suffisent.
+      if (tailleBoite(geometrie) < texte.length * PX_PAR_LETTRE_CONTEXTE) return []
+      const haut = contourMonde(geometrie).map(projeter).reduce((a, b) => (b.y < a.y ? b : a))
+      return [{ id: zone.id, texte, x: (haut.x + p.x) / 2, y: haut.y + Math.min(16, (p.y - haut.y) / 2), nature }]
+    }
     const numero = zone.attributs?.numero_zone
     const texte =
       nature === 'sol'
@@ -956,6 +1056,30 @@ export function IsoCanvas({
           : `Z${numero != null ? Number(numero).toLocaleString('fr-FR') : '?'}`
     return { id: zone.id, texte, x: p.x, y: p.y, nature }
   })
+
+  // Infrastructures partagées, nommées sous leur emprise.
+  const etiquettesCommuns = !territoire
+    ? []
+    : elementsCanvas
+        .filter((e) => typesParSlug.get(e.type_catalogue)?.categories_menu.includes('communs'))
+        .map((e) => {
+          const { geometrie } = geometrieAffichee(e)
+          const bas = Math.max(...contourMonde(geometrie).map((p) => projeter(p).y))
+          const texte = nomAffiche(e, typesParSlug.get(e.type_catalogue)?.libelle)
+          return { id: e.id, texte, x: projeter(pointReference(geometrie)).x, y: bas + 3 }
+        })
+
+  // Échanges : ressource et quantité, si la flèche est assez longue pour les porter.
+  const etiquettesFlux = !territoire
+    ? []
+    : tracesFlux.flatMap(({ flux, trace }) => {
+        const texte = etiquetteFlux(flux, typesFlux)
+        const [a, b] = [trace[0], trace[trace.length - 1]]
+        if (!a || Math.hypot(b.x - a.x, b.y - a.y) < texte.length * 6) return []
+        const milieu = trace[Math.floor(trace.length / 2)]
+        const couleur = couleurRessource(ressourceDuFlux(flux))
+        return [{ id: flux.id, texte, x: milieu.x, y: milieu.y - 6 - (epaisseurs.get(flux.id) ?? 3) / 2, couleur }]
+      })
 
   // Étiquette d'altitude au milieu de chaque ligne de niveau visible.
   const etiquettesAltitude = scenario.elements
@@ -1033,7 +1157,9 @@ export function IsoCanvas({
               y: e.y,
               anchor: 0.5,
               style:
-                e.nature === 'fonctionnelle'
+                e.nature === 'terrain' || e.nature === 'pole' || e.nature === 'secteur'
+                  ? STYLES_CONTEXTE[e.nature]
+                  : e.nature === 'fonctionnelle'
                   ? { ...STYLE_ZONE, fill: 0x3d5266, fontStyle: 'italic' }
                   : { ...STYLE_ZONE, fill: e.nature === 'sol' ? COULEUR_CONTOUR_SOL : COULEUR_CONTOUR_ZONE },
               eventMode: 'none',
@@ -1048,7 +1174,7 @@ export function IsoCanvas({
                 <ElementSprite
                   element={original}
                   geometrie={geometrie}
-                  icone={iconeDuType(type)}
+                  icone={iconeDElement(type, original.attributs)}
                   camera={camera}
                   selectionnee={enEvidence(element.id)}
                   traitEsquisse={vueTerrain && repli}
@@ -1070,7 +1196,29 @@ export function IsoCanvas({
               </Fragment>
             )
           })}
+          {etiquettesCommuns.map((e) =>
+            createElement('pixiText', {
+              key: `commun-${e.id}`,
+              text: e.texte,
+              x: e.x,
+              y: e.y,
+              anchor: { x: 0.5, y: 0 },
+              style: STYLES_CONTEXTE.commun,
+              eventMode: 'none',
+            }),
+          )}
           <pixiGraphics draw={drawFlux} eventMode="none" />
+          {etiquettesFlux.map((e) =>
+            createElement('pixiText', {
+              key: `flux-${e.id}`,
+              text: e.texte,
+              x: e.x,
+              y: e.y,
+              anchor: { x: 0.5, y: 1 },
+              style: { ...STYLE_FLUX, fill: assombrir(e.couleur, 0.8) },
+              eventMode: 'none',
+            }),
+          )}
           {etiquettesAltitude.map((e) =>
             createElement('pixiText', {
               key: `alt-${e.id}`,
@@ -1112,6 +1260,8 @@ export function IsoCanvas({
       </Application>
       <HudCanvas
         plan={Boolean(camera.plan)}
+        territoire={territoire}
+        nbAssocies={scenario.elements.filter((e) => e.provenance).length}
         onAjusterAuTerrain={vueCamera.ajusterAuTerrain}
         onCentrerSurZoneZero={vueCamera.centrerSurZoneZero}
         onTelechargerImage={() => void telechargerImage()}
@@ -1140,6 +1290,7 @@ export function IsoCanvas({
           elements={scenario.elements}
           tailleCelluleM={tailleCelluleM}
           unites={unites}
+          territoire={territoire}
           baissiere={baissieresAffichees.find((b) => b.id === survol.element.id)}
         />
       )}

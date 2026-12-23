@@ -18,7 +18,7 @@ export interface Bulle {
 
 export type SystemeUnites = 'metrique' | 'imperial'
 export type VueGeometrie = 'esquisse' | 'terrain'
-export type PanneauLateral = 'element' | 'calques' | 'signalements' | 'tableau_bord' | 'notation'
+export type PanneauLateral = 'element' | 'calques' | 'echanges' | 'signalements' | 'tableau_bord' | 'notation'
 
 interface UIState {
   camera: Camera
@@ -106,6 +106,18 @@ interface UIState {
   // Zones de sol du terrain, masquées par défaut ; idem.
   afficherSols: boolean
   setAfficherSols: (affichees: boolean) => void
+
+  // Éléments d'autres cartes (territoire du terrain, terrains du territoire),
+  // affichés par défaut ; idem.
+  afficherAssocies: boolean
+  basculerAssocies: () => void
+  // Perspective du territoire montrée seule (clé de `perspectivesTerritoire`), le
+  // temps d'y travailler. Affichage seulement.
+  perspectiveIsolee: string | null
+  isolerPerspective: (cle: string | null) => void
+  // Vue plan d'avant l'ouverture d'un territoire, qui s'ouvre toujours en plan ;
+  // null hors d'un territoire.
+  planAvantTerritoire: boolean | null
 
   // Animations de la carte (courant de l'eau), activées par défaut sauf si le
   // système demande de les réduire ; préférence mémorisée, qui prime alors.
@@ -246,6 +258,15 @@ export const useUIStore = create<UIState>((set) => ({
     localStorage.setItem('permadesign.sols', affichees ? '1' : '0')
     set({ afficherSols: affichees })
   },
+  afficherAssocies: typeof localStorage === 'undefined' || localStorage.getItem('permadesign.associes') !== '0',
+  basculerAssocies: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.associes', s.afficherAssocies ? '0' : '1')
+      return { afficherAssocies: !s.afficherAssocies }
+    }),
+  perspectiveIsolee: null,
+  isolerPerspective: (cle) => set({ perspectiveIsolee: cle }),
+  planAvantTerritoire: null,
   animations: animationsInitiales(),
   setAnimations: (actives) => {
     localStorage.setItem('permadesign.animations', actives ? '1' : '0')

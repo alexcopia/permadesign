@@ -23,6 +23,12 @@ def m_par_deg_lon(lat: float) -> float:
     return M_PAR_DEG_LON_EQUATEUR * math.cos(math.radians(lat))
 
 
+def decimales_grille(taille_cellule_m: float) -> int:
+    """Décimales d'une coordonnée de grille, pour rester au centimètre : 2 jusqu'à des
+    cellules de 1 m, davantage pour les grandes cellules d'un territoire."""
+    return 2 + max(0, math.ceil(math.log10(taille_cellule_m)))
+
+
 def grille_vers_local(
     x: float, y: float, taille_cellule_m: float, rotation_deg: float = 0.0
 ) -> tuple[float, float]:

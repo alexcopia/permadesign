@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { RAISON_SOL } from './sols'
 import { type ContexteEdition, messageEditionElement, raisonLecture, raisonPlan, refusDeplacement } from './messageEdition'
 
 const EN_EDITION: ContexteEdition = {
@@ -44,7 +45,7 @@ describe('messageEditionElement', () => {
   it('stylo tenu par un autre : préempter si propriétaire, sinon attendre', () => {
     const autre = { enDesign: false, editeurActif: 'Camille' }
     expect(message(autre)).toMatch(/Camille édite.*« Préempter »/)
-    expect(message({ solProtege: true })).toMatch(/seul son propriétaire/)
+    expect(message({ protection: RAISON_SOL })).toMatch(/seul son propriétaire/)
     expect(message({ ...autre, estProprietaire: false })).toMatch(/Camille édite.*Attendez/)
   })
 

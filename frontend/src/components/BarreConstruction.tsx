@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import type { Catalogue, PrimitiveGeometrique, TypeCatalogue } from '../api/client'
 import { editableDeLoin } from '../canvas/lod'
+import { ECHANGES } from '../state/perspectivesTerritoire'
 import { useUIStore } from '../state/uiStore'
 import { RAISON_SOL, ZONE_SOL } from '../utils/sols'
+import { type Echelle, posableA } from '../utils/territoire'
 import { IconeCategorie } from './IconeCategorie'
 import { VignetteType } from './VignetteType'
 
@@ -64,13 +66,18 @@ const TOUTES = '__toutes__'
 // Une recherche active court-circuite la catégorie (recherche transverse).
 // Élément libre et création de flux restent toujours accessibles à droite.
 export function BarreConstruction({
-  catalogue,
+  catalogue: complet,
+  echelle,
+  accepte,
   peutEditer,
   zonesSeulement,
   solsModifiables,
   raisonLectureSeule,
 }: {
   catalogue: Catalogue
+  echelle: Echelle
+  // Types de la perspective isolée (territoire) ; null : tous.
+  accepte: ((slug: string) => boolean) | null
   peutEditer: boolean
   // De loin : les zones restent disponibles.
   zonesSeulement: boolean
@@ -78,14 +85,20 @@ export function BarreConstruction({
   solsModifiables: boolean
   raisonLectureSeule?: string
 }) {
+  const catalogue = useMemo(
+    () => ({ ...complet, types: complet.types.filter((t) => posableA(t, echelle) && (accepte?.(t.slug) ?? true)) }),
+    [complet, echelle, accepte],
+  )
   const outilArme = useUIStore((s) => s.outilArme)
   const armerOutil = useUIStore((s) => s.armerOutil)
   const desarmerOutil = useUIStore((s) => s.desarmerOutil)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
   const modeFlux = useUIStore((s) => s.modeFlux)
+  // Un flux créé dans une perspective isolée qui les masque disparaîtrait aussitôt.
+  const avecFlux = useUIStore((s) => s.perspectiveIsolee === null || s.perspectiveIsolee === ECHANGES)
   const setModeFlux = useUIStore((s) => s.setModeFlux)
   const [recherche, setRecherche] = useState('')
-  const [categorie, setCategorie] = useState<string>(() => catalogue.categories[0]?.slug ?? TOUTES)
+  const [choisie, setCategorie] = useState<string>(() => catalogue.categories[0]?.slug ?? TOUTES)
   const [repliee, setRepliee] = useState(false)
   // Sous-choix de primitive : type concerné et ancre écran de la tuile (le
   // popover est en position fixe, hors du conteneur défilant des tuiles).
@@ -103,6 +116,10 @@ export function BarreConstruction({
     (peutEditer || (zonesSeulement && editableDeLoin(catalogue.types.find((t) => t.slug === slug))))
   const construisible = (slug: string) => posable(slug) || Boolean(VARIANTES[slug]?.some((v) => posable(v.type)))
   const sousChoix = choixPrimitive && construisible(choixPrimitive.slug) ? choixPrimitive : null
+
+  // Perspective isolée : ses quelques types d'un coup. Onglet absent de cette carte : tout.
+  const categorie =
+    accepte || !catalogue.types.some((t) => !t.masque_toolbar && t.categories_menu.includes(choisie)) ? TOUTES : choisie
 
   const rechercheActive = recherche.trim().length > 0
   const typesVisibles = catalogue.types.filter((type) => {
@@ -311,6 +328,7 @@ export function BarreConstruction({
           {/* Entrées fixes : élément libre (non catalogué) et création de flux. */}
           <div className="barre-construction-fixes">
             {elementLibre && rendreTuile(elementLibre, true)}
+            {avecFlux && (
             <div className="tuile-construction-boite">
               <button
                 type="button"
@@ -334,6 +352,7 @@ export function BarreConstruction({
                 <span className="tuile-libelle">Flux</span>
               </button>
             </div>
+            )}
           </div>
         </div>
       )}

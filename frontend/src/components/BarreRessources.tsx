@@ -90,6 +90,12 @@ const ICONES: Record<string, ReactNode> = {
       <path d="M12 4v4M10 6l2 2 2-2" {...trait} />
     </>
   ),
+  echanges: (
+    <>
+      <path d="M4 9h13M14 5.5 17.5 9 14 12.5" {...trait} />
+      <path d="M20 16H7M10 12.5 6.5 16 10 19.5" {...trait} />
+    </>
+  ),
   signalements: (
     <>
       <path d="M12 4 21 19H3z" {...trait} />
@@ -98,7 +104,7 @@ const ICONES: Record<string, ReactNode> = {
   ),
 }
 
-function Compteur({
+export function Compteur({
   icone,
   teinte,
   valeur,

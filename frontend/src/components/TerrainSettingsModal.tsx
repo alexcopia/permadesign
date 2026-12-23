@@ -4,6 +4,7 @@ import type { Terrain } from '../api/client'
 import { useModifierTerrain } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
 import { codeTerrainValide } from '../utils/codeTerrain'
+import { estTerritoire } from '../utils/territoire'
 import { formatterCellule, PREREGLAGES_CELLULE } from '../utils/unites'
 import { ChampCodeTerrain } from './ChampCodeTerrain'
 import { OptionAnimations } from './OptionAnimations'
@@ -26,16 +27,19 @@ export function TerrainSettingsModal({
   const [erreur, setErreur] = useState<string | null>(null)
   const [taille, setTaille] = useState(terrain.taille_cellule_m)
   const [rotation, setRotation] = useState(terrain.rotation_deg)
+  const territoire = estTerritoire(terrain)
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Paramètres du terrain</h2>
+        <h2>{territoire ? 'Paramètres du territoire' : 'Paramètres du terrain'}</h2>
         <label>
           Nom
           <input value={nom} onChange={(e) => setNom(e.target.value)} />
         </label>
         <ChampCodeTerrain nom={nom} code={code} onChange={setCode} terrainId={terrain.id} suivreNom={false} />
+        {/* Celle d'un territoire est réglée d'office sur son étendue. */}
+        {!territoire && (
         <label>
           Taille de cellule — actuelle : {formatterCellule(taille, unites)}
           <div className="preset-row">
@@ -58,6 +62,7 @@ export function TerrainSettingsModal({
             />
           </div>
         </label>
+        )}
         <label>
           Rotation grille → nord (degrés)
           <input

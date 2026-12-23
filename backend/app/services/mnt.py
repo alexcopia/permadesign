@@ -18,14 +18,18 @@ from ..ports.altimetrie import AltimetrieErreur, AltimetriePort, BboxWgs84
 from .reperes import M_PAR_DEG_LAT, grille_vers_local, m_par_deg_lon
 
 MARGE_CONTEXTE_M = 30.0
+# Un territoire reçoit l'ombre de reliefs plus lointains (services/ombres.py).
+MARGE_TERRITOIRE_M = 300.0
 PAS_MIN_M = 0.5  # résolution native du LiDAR HD
 POINTS_MAX = 1024 * 1024  # au-delà, le pas grandit (grands terrains)
 # Emprise par défaut d'un terrain sans contour (cf. frontend canvas/emprise.ts).
 TAILLE_GRILLE_DEFAUT = 24
 
 
-def emprise_locale(terrain: Terrain, marge_m: float = MARGE_CONTEXTE_M) -> tuple[float, float, float, float]:
+def emprise_locale(terrain: Terrain, marge_m: float | None = None) -> tuple[float, float, float, float]:
     """(est_min, est_max, nord_min, nord_max) en mètres locaux, marge comprise."""
+    if marge_m is None:
+        marge_m = MARGE_TERRITOIRE_M if terrain.echelle == "territoire" else MARGE_CONTEXTE_M
     if terrain.contour and len(terrain.contour) >= 3:
         sommets = [(p[0], p[1]) for p in terrain.contour]
     else:

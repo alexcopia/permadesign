@@ -34,7 +34,9 @@ import type {
   Terrain,
   TypeCatalogue,
 } from '../api/client'
+import { traceEchange } from '../utils/echanges'
 import { ZONE_SOL } from '../utils/sols'
+import { estTerritoire } from '../utils/territoire'
 import { trierParEtendue } from '../canvas/depthSort'
 import { anneaux, contourMonde, ajouterSommet, arrondir, pointReference, pointsAffichage, supprimerSommet, translater } from '../canvas/geometrieUtils'
 import {
@@ -48,7 +50,7 @@ import {
 } from '../canvas/hitTest'
 import type { CibleMenu } from '../canvas/MenuContextuelCanvas'
 import type { Point2D } from '../canvas/projection'
-import { accrocher } from '../canvas/snapping'
+import { ACCROCHAGE_TERRAIN, accrochageTerritoire, accrocher } from '../canvas/snapping'
 import { useActionsCanvas } from '../canvas/useActionsCanvas'
 import { usePose } from '../canvas/usePose'
 import { useRaccourcisClavier, useTouchesModificatrices } from '../canvas/useRaccourcisClavier'
@@ -63,6 +65,9 @@ type Interaction =
   | { mode: 'rectangle'; ecranDepart: Point2D }
   | { mode: 'deplacement'; elementId: number; geometrieInitiale: Geometrie; mondeDepart: Point2D }
   | { mode: 'poignee'; elementId: number; geometrieInitiale: Geometrie; poignee: Poignee }
+
+// L'échelle varie avec la profondeur : ordre de grandeur, pour l'accrochage.
+const PX_PAR_CELLULE_3D = 40
 
 export interface GeometrieTemporaire {
   id: number
@@ -87,13 +92,18 @@ interface Options {
 
 // Tracé d'un flux (grille) : le long du chemin rattaché, sinon entre les
 // points de référence de la source et de la destination.
-export function traceFlux(flux: FluxScenario, elementsParId: Map<number, ElementScenario>): Point2D[] {
+export function traceFlux(
+  flux: FluxScenario,
+  elementsParId: Map<number, ElementScenario>,
+  territoire = false,
+): Point2D[] {
   const chemin = flux.chemin_id != null ? elementsParId.get(flux.chemin_id) : null
   if (chemin && chemin.geometrie.type === 'ligne') {
     return pointsAffichage(chemin.geometrie).map(([x, y]) => ({ x, y }))
   }
   const source = elementsParId.get(flux.source_id)
   const destination = elementsParId.get(flux.destination_id)
+  if (source && destination && territoire) return traceEchange(source, destination)
   return source && destination ? [pointReference(source.geometrie), pointReference(destination.geometrie)] : []
 }
 
@@ -157,15 +167,18 @@ export function useInteractions3D({
     .filter((e) => e.visible)
     .map((e) => ({ ...e, geometrie: geometrieAffichee(e) }))
   const contoursAccrochage = scenario.elements
-    .filter((e) => e.visible && ['permacole', 'sol'].includes(typesParSlug.get(e.type_catalogue)?.est_zone ?? ''))
+    .filter((e) => e.visible && !['', 'fonctionnelle'].includes(typesParSlug.get(e.type_catalogue)?.est_zone ?? ''))
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
     .flatMap(anneaux)
 
+  const territoire = estTerritoire(terrain)
+  const accrochage = territoire ? accrochageTerritoire(PX_PAR_CELLULE_3D) : ACCROCHAGE_TERRAIN
+
   const selectionPrincipale = selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
 
   const remodelable =
-    selectionPrincipale !== null && peutEditer && actions.peutModifier(selectionPrincipale.type_catalogue)
+    selectionPrincipale !== null && peutEditer && actions.peutModifier(selectionPrincipale)
 
   const { outilArme, traceEnCours, poserClic, terminerTrace } = usePose({
     typesParSlug,
@@ -173,6 +186,7 @@ export function useInteractions3D({
     altRef,
     creer: actions.creer,
     projeter: (p) => projecteur()(p),
+    accrochage,
   })
 
   // --- Pointeur ------------------------------------------------------------
@@ -202,9 +216,15 @@ export function useInteractions3D({
     const tri = (liste: ElementScenario[]) =>
       liste.map((e) => ({ e, d: distanceCamera(e) })).sort((a, b) => b.d - a.d).map((x) => x.e)
     const estSol = (e: ElementScenario) => e.type_catalogue === ZONE_SOL
+    const estContexte = (e: ElementScenario) =>
+      ['terrain', 'pole', 'secteur'].includes(typesParSlug.get(e.type_catalogue)?.est_zone ?? '')
     return {
       elements: tri(visibles.filter((e) => !estZone(e))),
-      zones: [...tri(visibles.filter((e) => estZone(e) && !estSol(e))), ...trierParEtendue(visibles.filter(estSol))],
+      zones: [
+        ...trierParEtendue(visibles.filter(estContexte)),
+        ...tri(visibles.filter((e) => estZone(e) && !estSol(e) && !estContexte(e))),
+        ...trierParEtendue(visibles.filter(estSol)),
+      ],
     }
   }
   const elementOuZoneSous = (monde: Point2D, ecran: Point2D, projeter: Projecteur) => {
@@ -217,7 +237,7 @@ export function useInteractions3D({
   const tracesFluxEcran = (projeter: Projecteur) =>
     scenario.flux
       .filter((f) => f.visible)
-      .map((flux) => ({ flux, trace: traceFlux(flux, elementsParId).map(projeter) }))
+      .map((flux) => ({ flux, trace: traceFlux(flux, elementsParId, territoire).map(projeter) }))
 
   // Consomme l'appui : les contrôles de caméra ne le reçoivent pas.
   const consommer = (e: ReactPointerEvent) => {
@@ -245,7 +265,10 @@ export function useInteractions3D({
 
     if (modeFlux) {
       const cible = elementOuZoneSous(monde, ecran, projeter)
-      if (cible) {
+      if (cible?.provenance) {
+        consommer(e)
+        useUIStore.getState().afficherBulle('Un flux relie des éléments de cette carte', monde)
+      } else if (cible) {
         consommer(e)
         if (fluxSourceId === null) setFluxSource(cible.id)
         else if (cible.id !== fluxSourceId) {
@@ -256,7 +279,7 @@ export function useInteractions3D({
       return
     }
 
-    if (outilArme && peutEditer && actions.peutModifier(outilArme.type)) {
+    if (outilArme && peutEditer && actions.peutModifier({ type_catalogue: outilArme.type })) {
       consommer(e)
       poserClic(monde, e.ctrlKey || e.metaKey)
       return
@@ -297,7 +320,7 @@ export function useInteractions3D({
         return
       }
       setSelection([cible.id])
-      if (peutEditer && actions.peutModifier(cible.type_catalogue)) {
+      if (peutEditer && actions.peutModifier(cible)) {
         interactionRef.current = {
           mode: 'deplacement',
           elementId: cible.id,
@@ -338,7 +361,7 @@ export function useInteractions3D({
     }
     const point = sol(ecran)
     if (!point) return
-    const accroche = accrocher(point.monde, contoursAccrochage, altRef.current)
+    const accroche = accrocher(point.monde, contoursAccrochage, altRef.current, accrochage)
     if (interaction.mode === 'deplacement') {
       const dx = arrondir(accroche.x - interaction.mondeDepart.x)
       const dy = arrondir(accroche.y - interaction.mondeDepart.y)
@@ -364,7 +387,7 @@ export function useInteractions3D({
       const projeter = projecteur()
       setSelection(
         visibles
-          .filter((el) => !estZone(el))
+          .filter((el) => !estZone(el) && !el.provenance)
           .filter((el) => {
             const p = projeter(pointReference(el.geometrie))
             return p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2
@@ -495,8 +518,8 @@ export function useInteractions3D({
         actions.supprimerUnFlux(fluxSelectionne)
         setSelectionFlux(null)
       } else {
-        actions.supprimer(useUIStore.getState().selectionIds)
-        setSelection([])
+        // Refusée, la sélection reste : sa fiche dit que faire.
+        if (actions.supprimer(useUIStore.getState().selectionIds)) setSelection([])
       }
     },
   })

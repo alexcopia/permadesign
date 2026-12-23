@@ -1,6 +1,8 @@
 import type { ScenarioDetail } from '../api/client'
+import { useCatalogue } from '../api/hooks'
 import { useUIStore } from '../state/uiStore'
-import { RAISON_SOL, ZONE_SOL } from '../utils/sols'
+import { ZONE_SOL } from '../utils/sols'
+import { estContexte, TERRAIN_INTEGRE } from '../utils/territoire'
 import { MenuElement } from './MenuElement'
 import type { Point2D } from './projection'
 import { useActionBaissieres } from './useActionBaissieres'
@@ -40,10 +42,15 @@ export function MenuContextuelCanvas({
   const pressePapierVide = useUIStore((s) => s.pressePapier.length === 0)
   const { elementId, fluxId } = menu
   const element = elementId != null ? scenario.elements.find((e) => e.id === elementId) : undefined
-  const raisonElement =
-    raisonLecture ?? (element && !actions.peutModifier(element.type_catalogue) ? RAISON_SOL : null)
-  const actionEcoulement = useActionRelief(element, scenario, actions, raisonLecture)
-  const actionBaissieres = useActionBaissieres(element, scenario, raisonLecture)
+  const { data: catalogue } = useCatalogue()
+  const typeElement = catalogue?.types.find((t) => t.slug === element?.type_catalogue)
+  const protection = element ? actions.protection(element) : null
+  const raisonElement = raisonLecture ?? protection
+  // Élément d'une autre carte : rien de ce scénario ne peut s'y rattacher.
+  const associe = element?.provenance != null
+  const raisonConception = raisonLecture ?? (associe ? protection : null)
+  const actionEcoulement = useActionRelief(element, scenario, actions, raisonConception)
+  const actionBaissieres = useActionBaissieres(element, scenario, raisonConception)
   const actionRelief = actionEcoulement ?? actionBaissieres
   // Annotations de l'élément visé (bascule affichage).
   const annotations =
@@ -62,10 +69,12 @@ export function MenuContextuelCanvas({
       fluxId={fluxId}
       perspectives={scenario.perspectives}
       pressePapierVide={pressePapierVide}
-      raisonLecture={raisonLecture}
+      raisonLecture={raisonConception}
+      raisonCopie={associe || element?.type_catalogue === TERRAIN_INTEGRE ? protection : null}
       raisonElement={raisonElement}
-      raisonPlan={raisonPlan}
-      commentable={scenario.version_consultee == null}
+      raisonPlan={raisonLecture ?? raisonPlan}
+      commentable={scenario.version_consultee == null && !associe}
+      raisonCommentaire={associe ? protection : null}
       onCommenter={surElement((id) =>
         useUIStore.getState().setSaisieCommentaire({ elementId: id, x: menu.x, y: menu.y }),
       )}
@@ -81,7 +90,11 @@ export function MenuContextuelCanvas({
         store.setDemandeTexture(true)
       })}
       actionRelief={actionRelief}
-      estSurface={element?.type_catalogue !== ZONE_SOL && (typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse')}
+      estSurface={
+        element?.type_catalogue !== ZONE_SOL &&
+        !estContexte(typeElement) &&
+        (typeGeo === 'polygone' || typeGeo === 'cercle' || typeGeo === 'ellipse')
+      }
       aAnnotation={annotations.length > 0}
       annotationAffichee={annotations.some((a) => a.visible)}
       onBasculerAnnotation={() => actions.basculerAnnotations(annotations)}

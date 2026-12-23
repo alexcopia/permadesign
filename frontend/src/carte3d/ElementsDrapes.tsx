@@ -22,8 +22,9 @@ import type { Baissieres } from '../canvas/useBaissieres'
 import { useUIStore } from '../state/uiStore'
 import type { EtatCommentairesElement } from '../utils/commentaires'
 import { CourantDrape } from './CourantDrape'
-import { draperPolyligne, grilleVersScene, type RepereScene } from './relief'
+import { agrandissement, draperPolyligne, grilleVersScene, pasDrapage, type RepereScene } from './relief'
 import type { GeometrieTemporaire } from './useInteractions3D'
+import { tramer } from './materiauTrame'
 import { construireRendus, type Libelle, pointe, type RenduPoint, type RenduSurface } from './rendusElements'
 
 // Éléments du scénario drapés sur le relief (projeté) : surfaces et zones
@@ -57,6 +58,7 @@ export function ElementsDrapes({
   baissieres?: Baissieres
 }) {
   const vueTerrain = useUIStore((s) => s.vueGeometrie) === 'terrain'
+  const facteur = agrandissement(rs)
   const selection = useUIStore((s) => s.selectionIds)
   const { rendus, libelles } = useMemo(
     () =>
@@ -76,7 +78,7 @@ export function ElementsDrapes({
     <>
       {rendus.map((r, k) => {
         const selectionne = selection.includes(r.id)
-        if (r.genre === 'surface') return <Surface key={`s${k}`} rendu={r} selectionne={selectionne} />
+        if (r.genre === 'surface') return <Surface key={`s${k}`} rendu={r} selectionne={selectionne} facteur={facteur} />
         if (r.genre === 'point')
           return <Pastille key={`p${k}`} rendu={r} selectionne={selectionne} texture={texture} />
         if (r.genre === 'courant') return <CourantDrape key={`c${k}`} rendu={r} relief={relief} rs={rs} />
@@ -88,8 +90,8 @@ export function ElementsDrapes({
                 color={selectionne ? COULEUR_SELECTION : r.couleur}
                 lineWidth={selectionne ? r.largeurPx + 1.5 : r.largeurPx}
                 dashed={r.pointille}
-                dashSize={0.3}
-                gapSize={0.2}
+                dashSize={0.3 * facteur}
+                gapSize={0.2 * facteur}
               />
             )}
             {r.pointe?.map((segment, i) => (
@@ -108,7 +110,7 @@ export function ElementsDrapes({
   )
 }
 
-function Surface({ rendu, selectionne }: { rendu: RenduSurface; selectionne: boolean }) {
+function Surface({ rendu, selectionne, facteur }: { rendu: RenduSurface; selectionne: boolean; facteur: number }) {
   const geometrie = useMemo(() => {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(rendu.positions, 3))
@@ -120,6 +122,7 @@ function Surface({ rendu, selectionne }: { rendu: RenduSurface; selectionne: boo
       {rendu.positions.length > 0 && (
         <mesh geometry={geometrie} renderOrder={1 + rendu.ordre}>
           <meshBasicMaterial
+            {...(rendu.trame && tramer(rendu.trame))}
             color={rendu.couleur}
             transparent
             opacity={rendu.opacite}
@@ -140,8 +143,8 @@ function Surface({ rendu, selectionne }: { rendu: RenduSurface; selectionne: boo
               color={selectionne ? COULEUR_SELECTION : rendu.couleurContour}
               lineWidth={selectionne ? 3 : 1.4}
               dashed={rendu.pointille}
-              dashSize={0.4}
-              gapSize={0.25}
+              dashSize={0.4 * facteur}
+              gapSize={0.25 * facteur}
             />
           ),
       )}
@@ -225,7 +228,7 @@ function BaissieresDrapees({
       rendus: visibles.map((b) => {
         const selectionnee = selection.includes(b.id)
         const chemin = baissieres.cascades.get(b.id)?.chemin ?? []
-        const points = draperPolyligne(chemin, relief, rs, false, 0.5, 0.1).map((p): [number, number, number] => [p.x, p.y, p.z])
+        const points = draperPolyligne(chemin, relief, rs, false, pasDrapage(relief), 0.1 * agrandissement(rs)).map((p): [number, number, number] => [p.x, p.y, p.z])
         const libelles = b.reperes ? [libelle(b.id, b.reperes.bs, b.pointCle, ELEVATION_REPERE_M)] : []
         if (b.reperes && selectionnee) {
           libelles.push(

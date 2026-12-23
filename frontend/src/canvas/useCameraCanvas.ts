@@ -20,6 +20,20 @@ function centrerSur(cam: Camera, ecran: Point2D, largeur: number, hauteur: numbe
   return { ...cam, panX: cam.panX + (largeur / 2 - ecran.x), panY: cam.panY + (hauteur / 2 - ecran.y) }
 }
 
+// Une carte de territoire se lit du dessus ; le terrain ouvert ensuite retrouve la vue
+// d'avant.
+function planAOuvrir(territoire: boolean | undefined): boolean {
+  const { camera, planAvantTerritoire } = useUIStore.getState()
+  if (territoire === undefined) return Boolean(camera.plan)
+  if (territoire) {
+    if (planAvantTerritoire === null) useUIStore.setState({ planAvantTerritoire: Boolean(camera.plan) })
+    return planAvantTerritoire === null ? true : Boolean(camera.plan)
+  }
+  if (planAvantTerritoire === null) return Boolean(camera.plan)
+  useUIStore.setState({ planAvantTerritoire: null })
+  return planAvantTerritoire
+}
+
 interface Options {
   wrapperRef: RefObject<HTMLDivElement | null>
   scenario: ScenarioDetail
@@ -27,6 +41,8 @@ interface Options {
   emprise: Emprise
   rotationTerrainDeg: number
   zonesPermacoles: ElementScenario[]
+  // Un territoire s'ouvre en vue plan ; undefined tant que le terrain n'est pas chargé.
+  territoire: boolean | undefined
 }
 
 export function useCameraCanvas({
@@ -36,6 +52,7 @@ export function useCameraCanvas({
   emprise,
   rotationTerrainDeg,
   zonesPermacoles,
+  territoire,
 }: Options) {
   const camera = useUIStore((s) => s.camera)
   const setCamera = useUIStore((s) => s.setCamera)
@@ -186,14 +203,14 @@ export function useCameraCanvas({
   // nouveau quand le contour devient disponible).
   const cleCadrageRef = useRef<string>('')
   useEffect(() => {
-    const cle = `${scenario.id}:${contourGrille ? 'parcelle' : 'defaut'}`
+    const cle = `${scenario.id}:${contourGrille ? 'parcelle' : 'defaut'}:${territoire}`
     if (cleCadrageRef.current === cle) return
     const d = dimensions()
     if (!d) return
-    setCamera(cadrer(emprisePoints(), d.largeur, d.hauteur, useUIStore.getState().camera.plan))
+    setCamera(cadrer(emprisePoints(), d.largeur, d.hauteur, planAOuvrir(territoire)))
     cleCadrageRef.current = cle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenario.id, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
+  }, [scenario.id, contourGrille, territoire, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY, setCamera])
 
   // Annule une éventuelle animation de caméra au démontage.
   useEffect(

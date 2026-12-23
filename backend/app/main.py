@@ -20,6 +20,7 @@ from .api import (
     scenarios,
     signalements,
     terrains,
+    territoires,
 )
 from .config import ENVIRONNEMENT
 from .db import SessionLocal, engine
@@ -92,6 +93,7 @@ app.include_router(auth.router)
 # (les gardes fines de permission par scénario s'ajoutent au niveau des routes).
 AUTH = [Depends(get_current_user)]
 app.include_router(terrains.router, dependencies=AUTH)
+app.include_router(territoires.router, dependencies=AUTH)
 app.include_router(scenarios.router, dependencies=AUTH)
 app.include_router(elements.router, dependencies=AUTH)
 app.include_router(catalogue.router, dependencies=AUTH)

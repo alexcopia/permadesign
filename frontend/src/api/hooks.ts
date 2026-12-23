@@ -163,10 +163,69 @@ export function useTerrains() {
   return useQuery({ queryKey: ['terrains'], queryFn: api.listerTerrains })
 }
 
-export function useTerrain(terrainId: number) {
+export function useTerrain(terrainId: number, actif = true) {
   return useQuery({
     queryKey: ['terrains', terrainId],
     queryFn: () => api.obtenirTerrain(terrainId),
+    enabled: actif,
+  })
+}
+
+// --- Territoires (spec 15) ---
+
+export function useCandidats(territoireId: number, actif = true) {
+  return useQuery({
+    queryKey: ['terrains', territoireId, 'candidats'],
+    queryFn: () => api.listerCandidats(territoireId),
+    enabled: actif,
+    staleTime: 0, // un terrain a pu être créé, ou ses limites déplacées
+  })
+}
+
+// Terrains entrés ou sortis d'un territoire : ses cartes et leurs fiches changent.
+function useInvalidationIntegration() {
+  const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['terrains'] })
+    void queryClient.invalidateQueries({ queryKey: ['scenarios'] })
+  }
+}
+
+export function useIntegrerTerrains(territoireId: number) {
+  const invalider = useInvalidationIntegration()
+  return useMutation({
+    // Ajouts et retraits demandés ensemble.
+    mutationFn: async ({ ajouter, retirer }: { ajouter: number[]; retirer: number[] }) => {
+      for (const id of retirer) await api.retirerTerrain(territoireId, id)
+      if (ajouter.length > 0) await api.integrerTerrains(territoireId, ajouter)
+    },
+    onSettled: invalider,
+  })
+}
+
+export function useRetirerDuTerritoire(terrainId: number) {
+  const invalider = useInvalidationIntegration()
+  return useMutation({
+    mutationFn: (territoireId: number) => api.retirerTerrain(territoireId, terrainId),
+    onSettled: invalider,
+  })
+}
+
+export function useTerritoiresDuTerrain(terrainId: number, actif = true) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'territoires'],
+    queryFn: () => api.territoiresDuTerrain(terrainId),
+    enabled: actif,
+  })
+}
+
+// Éléments d'autres cartes, en lecture seule. Modifiés ailleurs : relus à chaque ouverture.
+export function useElementsAssocies(terrainId: number, actif: boolean) {
+  return useQuery({
+    queryKey: ['terrains', terrainId, 'associes'],
+    queryFn: () => api.elementsAssocies(terrainId),
+    enabled: actif,
+    staleTime: 0,
   })
 }
 

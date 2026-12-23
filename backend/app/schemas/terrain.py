@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -18,8 +19,13 @@ def _valider_code(code: str | None) -> str | None:
     return code
 
 
+# Terrain de conception, ou territoire (domaine, commune) qui en rassemble.
+Echelle = Literal["terrain", "territoire"]
+
+
 class TerrainCreate(BaseModel):
     nom: str = Field(min_length=1)
+    echelle: Echelle = "terrain"
     # Trigramme / quadrigramme ; proposé d'après le nom s'il est omis.
     code: str | None = None
     # Mode point : ancrage GPS direct. Mode parcelle : polygone GPS tracé sur la
@@ -39,6 +45,8 @@ class TerrainCreate(BaseModel):
                     raise ValueError("Coordonnées de contour hors bornes")
         elif self.ancrage_lat is None or self.ancrage_lon is None:
             raise ValueError("Fournir un contour de parcelle ou un point d'ancrage GPS")
+        if self.echelle == "territoire" and self.contour_gps is None:
+            raise ValueError("Un territoire se délimite par un contour")
         return self
 
 
@@ -75,6 +83,7 @@ class TerrainOut(BaseModel):
     id: int
     nom: str
     code: str
+    echelle: Echelle
     ancrage_lat: float
     ancrage_lon: float
     taille_cellule_m: float

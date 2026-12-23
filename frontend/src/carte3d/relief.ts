@@ -225,6 +225,14 @@ function assemblerGrille(
 
 // Polyligne de grille posée sur le relief : chaque segment est densifié au pas
 // `pasM` (mètres) pour épouser le terrain, puis surélevé de `decalage`.
+// Agrandissement des repères à taille réelle (pointes, tirets, tiges) sur un
+// territoire, dont les cellules font des dizaines de mètres ; 1 sur un terrain.
+export const agrandissement = (rs: RepereScene): number => Math.max(1, rs.repere.taille_cellule_m / 2)
+
+// Pas (m) auquel suivre le relief : inutile d'être plus fin que lui.
+export const pasDrapage = (relief: ReliefTerrain | null | undefined): number =>
+  Math.max(0.5, (relief?.mnt.pas_m ?? 0) / 2)
+
 export function draperPolyligne(
   points: Point2D[],
   relief: ReliefTerrain | null | undefined,

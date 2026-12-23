@@ -10,18 +10,20 @@ import {
   assombrir,
   COULEUR_ZONE_FONCTIONNELLE,
   couleurZonePermacole,
-  iconeDuType,
 } from '../canvas/iconRegistry'
 import { conduitDeLEau, traceVersAval } from '../canvas/courant'
 import type { Point2D } from '../canvas/projection'
+import { ecartHachures, etiquetteContexte, iconeDElement, OMBRE_PORTEE } from '../utils/semiologie'
 import { COULEUR_CONTOUR_SOL, couleurSol, etiquetteSol } from '../utils/sols'
 import { demiLargeurCellules } from '../canvas/ruban'
 import { draperRuban, draperSurface } from './drapage'
 import {
+  agrandissement,
   altitudeLocale,
   draperPolyligne,
   grilleVersLocalScene,
   grilleVersScene,
+  pasDrapage,
   type PointScene,
   type RepereScene,
 } from './relief'
@@ -41,6 +43,8 @@ export interface RenduSurface extends RenduBase {
   trous?: Tuple3[][] // contours des trous d'une zone
   couleurContour: number
   pointille: boolean
+  // Trame d'une contrainte (territoire) : bandes au sol, en mètres.
+  trame?: { angle: number; ecart: number; croisee: boolean }
   ordre: number // empilement : zones (0) < surfaces (1) < rubans (2)
 }
 
@@ -83,16 +87,18 @@ export interface Libelle {
 // Hauteur (m) de la pastille d'un élément ponctuel au-dessus du sol.
 const HAUTEUR_POINT_M = 0.6
 const LONGUEUR_POINTE_M = 0.6
+// Écart des hachures du plan (px) reporté au sol.
+const METRES_PAR_PX_TRAME = 0.12
 
 const tuples = (pts: PointScene[]): Tuple3[] => pts.map((p) => [p.x, p.y, p.z])
 
-export function pointe(points: Tuple3[]): Tuple3[][] {
+export function pointe(points: Tuple3[], longueur = LONGUEUR_POINTE_M): Tuple3[][] {
   if (points.length < 2) return []
   const [x1, y1, z1] = points[points.length - 1]
   const [x0, , z0] = points[points.length - 2]
   const angle = Math.atan2(z1 - z0, x1 - x0)
   return [-0.45, 0.45].map((d) => [
-    [x1 - LONGUEUR_POINTE_M * Math.cos(angle + d), y1, z1 - LONGUEUR_POINTE_M * Math.sin(angle + d)],
+    [x1 - longueur * Math.cos(angle + d), y1, z1 - longueur * Math.sin(angle + d)],
     [x1, y1, z1],
   ])
 }
@@ -105,11 +111,13 @@ export function construireRendus(
   vueTerrain: boolean,
 ): { rendus: RenduElement[]; libelles: Libelle[] } {
   const rendus: RenduElement[] = []
+  const facteur = agrandissement(rs)
+  const pas = pasDrapage(relief)
   const libelles: Libelle[] = []
   for (const element of elements) {
     if (!element.visible) continue
     const type = typesParSlug.get(element.type_catalogue)
-    const icone = iconeDuType(type)
+    const icone = iconeDElement(type, element.attributs)
     // Vue terrain : capture relevée si disponible, sinon esquisse en pointillé (spec 12.5).
     const capture = vueTerrain ? element.derniere_capture?.geometrie : undefined
     const geometrie = capture ?? element.geometrie
@@ -122,7 +130,7 @@ export function construireRendus(
         genre: 'point',
         id: element.id,
         sol: grilleVersScene(p, relief, rs, 0),
-        tete: grilleVersScene(p, relief, rs, HAUTEUR_POINT_M),
+        tete: grilleVersScene(p, relief, rs, HAUTEUR_POINT_M * facteur),
         couleur: icone.couleur,
       })
       continue
@@ -131,7 +139,7 @@ export function construireRendus(
     if (geometrie.type === 'ligne') {
       const tuplesPts = contour.map((p) => [p.x, p.y] as [number, number])
       const demiLargeur = demiLargeurCellules(element.attributs, rs.repere.taille_cellule_m)
-      const trace = tuples(draperPolyligne(contour, relief, rs, false, 0.5, 0.06))
+      const trace = tuples(draperPolyligne(contour, relief, rs, false, pas, 0.06 * facteur))
       if (demiLargeur) {
         rendus.push({
           genre: 'surface',
@@ -152,8 +160,8 @@ export function construireRendus(
         points: trace,
         couleur: demiLargeur ? icone.couleurContour : icone.couleur,
         pointille: esquisse || icone.pointille,
-        largeurPx: demiLargeur ? 1 : 2.5,
-        pointe: element.type_catalogue === 'fleche_pente' ? pointe(trace) : undefined,
+        largeurPx: demiLargeur ? 1 : (icone.epaisseur ?? 2.5),
+        pointe: element.type_catalogue === 'fleche_pente' ? pointe(trace, LONGUEUR_POINTE_M * facteur) : undefined,
       })
       const versAval = conduitDeLEau(type)
         ? traceVersAval(
@@ -199,6 +207,11 @@ export function construireRendus(
       couleurContour = COULEUR_CONTOUR_SOL
       opacite = 0.5
       pointille = true
+    } else if (natureZone === 'terrain' || natureZone === 'pole') {
+      opacite = natureZone === 'terrain' ? 0.5 : 0.35
+    } else if (natureZone === 'secteur') {
+      opacite = 0.6
+      pointille = true
     } else if (natureZone) {
       couleur = couleurZonePermacole(numero)
       couleurContour = assombrir(couleurZonePermacole(numero))
@@ -207,19 +220,29 @@ export function construireRendus(
     const trous = (geometrie.type === 'polygone' && geometrie.trous ? geometrie.trous : []).map((trou) =>
       trou.map(([x, y]) => ({ x, y })),
     )
-    const cerner = (points: Point2D[]) => tuples(draperPolyligne(points, relief, rs, true, 0.5, natureZone ? 0.04 : 0.06))
+    const cerner = (points: Point2D[]) => tuples(draperPolyligne(points, relief, rs, true, pas, (natureZone ? 0.04 : 0.06) * facteur))
     rendus.push({
       genre: 'surface',
       id: element.id,
-      positions: draperSurface(contour, relief, rs, natureZone ? 0.02 : 0.035, 0.5, trous),
+      positions: draperSurface(contour, relief, rs, (natureZone ? 0.02 : 0.035) * facteur, pas, trous),
       couleur,
       opacite,
       contour: cerner(contour),
       trous: trous.map(cerner),
       couleurContour,
       pointille,
-      ordre: natureZone ? 0 : 1,
+      trame: icone.trame && {
+        angle: icone.angle ?? 45,
+        ecart: ecartHachures(element.attributs) * METRES_PAR_PX_TRAME * facteur,
+        croisee: icone.trame === 'croisees',
+      },
+      ordre: natureZone && natureZone !== 'secteur' ? 0 : 1,
     })
+    if (['terrain', 'pole', 'secteur'].includes(natureZone ?? '') && element.type_catalogue !== OMBRE_PORTEE) {
+      const c = grilleVersScene(pointReference(geometrie), relief, rs, 0.3 * facteur)
+      const texte = natureZone === 'terrain' ? (element.nom ?? '') : etiquetteContexte(element, type)
+      libelles.push({ id: element.id, texte, position: [c.x, c.y, c.z], zone: natureZone !== 'secteur' })
+    }
     if (natureZone === 'sol' || (natureZone === 'permacole' && numero != null)) {
       const c = grilleVersScene(pointReference(geometrie), relief, rs, 0.3)
       libelles.push({

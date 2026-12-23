@@ -1,4 +1,6 @@
 import type { TypeCatalogue } from '../api/client'
+import { iconeDuType } from '../canvas/iconRegistry'
+import { Hachures } from './Echantillon'
 
 // Vignette d'un type du catalogue, façon tuile de jeu de construction : une
 // parcelle isométrique sur laquelle est posée la silhouette du type (forme et
@@ -20,6 +22,7 @@ export function VignetteType({ type, taille = 56 }: { type: TypeCatalogue | unde
   const { couleur, contour, forme, pointille } = lireIcone(type)
   const tiret = pointille ? '3 2' : undefined
   const estZone = type?.est_zone != null
+  const trame = iconeDuType(type).trame ? `vignette-${type?.slug}` : null
   return (
     <svg
       className="vignette-type"
@@ -36,12 +39,17 @@ export function VignetteType({ type, taille = 56 }: { type: TypeCatalogue | unde
       {estZone && (
         <path
           d="M32 18 52 28 32 38 12 28z"
-          fill={couleur}
-          fillOpacity="0.45"
+          fill={trame ? `url(#${trame})` : couleur}
+          fillOpacity={trame ? 1 : 0.45}
           stroke={contour}
           strokeWidth="1.2"
-          strokeDasharray={tiret ?? '0'}
+          strokeDasharray={trame ? '3 2' : (tiret ?? '0')}
         />
+      )}
+      {trame && (
+        <defs>
+          <Hachures id={trame} icone={iconeDuType(type)} />
+        </defs>
       )}
       {!estZone && forme === 'goutte' && (
         <>

@@ -1188,6 +1188,330 @@
         }
       }
     },
+    "/terrains/{terrain_id}/terrains-candidats": {
+      "get": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Lister Candidats",
+        "description": "Terrains intégrés au territoire, et ceux situés dans ses limites.",
+        "operationId": "lister_candidats_terrains__terrain_id__terrains_candidats_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TerrainCandidatOut"
+                  },
+                  "title": "Response Lister Candidats Terrains  Terrain Id  Terrains Candidats Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/terrains-integres": {
+      "post": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Integrer Terrains",
+        "operationId": "integrer_terrains_terrains__terrain_id__terrains_integres_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TerrainCandidatOut"
+                  },
+                  "title": "Response Integrer Terrains Terrains  Terrain Id  Terrains Integres Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/terrains-integres/{terrain_integre_id}": {
+      "delete": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Retirer Terrain",
+        "description": "Par le propriétaire du territoire, ou par celui du terrain, qui reprend le sien.",
+        "operationId": "retirer_terrain_terrains__terrain_id__terrains_integres__terrain_integre_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          },
+          {
+            "name": "terrain_integre_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Integre Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/territoires": {
+      "get": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Territoires Du Terrain",
+        "operationId": "territoires_du_terrain_terrains__terrain_id__territoires_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TerritoireDuTerrainOut"
+                  },
+                  "title": "Response Territoires Du Terrain Terrains  Terrain Id  Territoires Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terrains/{terrain_id}/elements-associes": {
+      "get": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Elements Associes",
+        "description": "Éléments d'autres cartes, en lecture seule (ids négatifs) : sur un terrain, ceux\nde ses territoires ; sur un territoire, les interfaces de ses terrains.",
+        "operationId": "elements_associes_terrains__terrain_id__elements_associes_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "terrain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Terrain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElementOut"
+                  },
+                  "title": "Response Elements Associes Terrains  Terrain Id  Elements Associes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios/{scenario_id}/ombres": {
+      "post": {
+        "tags": [
+          "territoires"
+        ],
+        "summary": "Calculer Ombres",
+        "description": "Pose les ombres portées par le relief et les grands bâtiments.",
+        "operationId": "calculer_ombres_scenarios__scenario_id__ombres_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scenario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Scenario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OmbresRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OmbresOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/terrains/{terrain_id}/scenarios": {
       "post": {
         "tags": [
@@ -6338,6 +6662,16 @@
                 "type": "null"
               }
             ]
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8138,6 +8472,23 @@
         "title": "IndicateursRequest",
         "description": "Appel debounce : numéro de séquence côté client, modèle+version au contrat (spec 11)."
       },
+      "IntegrationRequest": {
+        "properties": {
+          "terrain_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Terrain Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terrain_ids"
+        ],
+        "title": "IntegrationRequest"
+      },
       "JetonIntegrationCreate": {
         "properties": {
           "nom": {
@@ -8653,6 +9004,54 @@
           "points_negatifs"
         ],
         "title": "NoteOmbelleOut"
+      },
+      "OmbresOut": {
+        "properties": {
+          "creees": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Creees"
+          },
+          "supprimees": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Supprimees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creees",
+          "supprimees"
+        ],
+        "title": "OmbresOut",
+        "description": "De quoi annuler le calcul."
+      },
+      "OmbresRequest": {
+        "properties": {
+          "saison": {
+            "type": "string",
+            "enum": [
+              "Hiver",
+              "Équinoxe",
+              "Été"
+            ],
+            "title": "Saison",
+            "default": "Hiver"
+          },
+          "part_jour_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 10.0,
+            "title": "Part Jour Pct",
+            "default": 50
+          }
+        },
+        "type": "object",
+        "title": "OmbresRequest"
       },
       "PartageIn": {
         "properties": {
@@ -9198,6 +9597,56 @@
           "inchangee_depuis"
         ],
         "title": "PropositionVersionOut"
+      },
+      "ProvenanceOut": {
+        "properties": {
+          "terrain_id": {
+            "type": "integer",
+            "title": "Terrain Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "echelle": {
+            "type": "string",
+            "enum": [
+              "terrain",
+              "territoire"
+            ],
+            "title": "Echelle"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          },
+          "element_id": {
+            "type": "integer",
+            "title": "Element Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terrain_id",
+          "code",
+          "nom",
+          "echelle",
+          "scenario_id",
+          "element_id"
+        ],
+        "title": "ProvenanceOut",
+        "description": "Carte d'où vient un élément montré ici en lecture seule."
       },
       "RapportConfigOut": {
         "properties": {
@@ -10096,12 +10545,82 @@
         "title": "SolOut",
         "description": "Part du bassin sur un type de sol."
       },
+      "TerrainCandidatOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "surface_m2": {
+            "type": "number",
+            "title": "Surface M2"
+          },
+          "mien": {
+            "type": "boolean",
+            "title": "Mien"
+          },
+          "proprietaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proprietaire"
+          },
+          "part_incluse": {
+            "type": "number",
+            "title": "Part Incluse"
+          },
+          "entier": {
+            "type": "boolean",
+            "title": "Entier"
+          },
+          "integre": {
+            "type": "boolean",
+            "title": "Integre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "surface_m2",
+          "mien",
+          "proprietaire",
+          "part_incluse",
+          "entier",
+          "integre"
+        ],
+        "title": "TerrainCandidatOut",
+        "description": "Terrain intégré au territoire, ou qui peut l'être."
+      },
       "TerrainCreate": {
         "properties": {
           "nom": {
             "type": "string",
             "minLength": 1,
             "title": "Nom"
+          },
+          "echelle": {
+            "type": "string",
+            "enum": [
+              "terrain",
+              "territoire"
+            ],
+            "title": "Echelle",
+            "default": "terrain"
           },
           "code": {
             "anyOf": [
@@ -10185,6 +10704,14 @@
             "type": "string",
             "title": "Code"
           },
+          "echelle": {
+            "type": "string",
+            "enum": [
+              "terrain",
+              "territoire"
+            ],
+            "title": "Echelle"
+          },
           "ancrage_lat": {
             "type": "number",
             "title": "Ancrage Lat"
@@ -10242,6 +10769,7 @@
           "id",
           "nom",
           "code",
+          "echelle",
           "ancrage_lat",
           "ancrage_lon",
           "taille_cellule_m",
@@ -10301,6 +10829,56 @@
         },
         "type": "object",
         "title": "TerrainUpdate"
+      },
+      "TerritoireDuTerrainOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "surface_m2": {
+            "type": "number",
+            "title": "Surface M2"
+          },
+          "mien": {
+            "type": "boolean",
+            "title": "Mien"
+          },
+          "proprietaire": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proprietaire"
+          },
+          "accessible": {
+            "type": "boolean",
+            "title": "Accessible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "nom",
+          "surface_m2",
+          "mien",
+          "proprietaire",
+          "accessible"
+        ],
+        "title": "TerritoireDuTerrainOut"
       },
       "TokenOut": {
         "properties": {
@@ -10386,6 +10964,13 @@
             },
             "type": "array",
             "title": "Categories Menu"
+          },
+          "echelles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Echelles"
           }
         },
         "type": "object",
@@ -10401,7 +10986,8 @@
           "pose_rectangulaire",
           "fixe_toolbar",
           "masque_toolbar",
-          "categories_menu"
+          "categories_menu",
+          "echelles"
         ],
         "title": "TypeCatalogueOut"
       },

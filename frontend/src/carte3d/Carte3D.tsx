@@ -14,6 +14,7 @@ import {
   useTerrain,
 } from '../api/hooks'
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
+import { BasculeAssocies } from '../canvas/BasculeAssocies'
 import { BasculeAlertes } from '../canvas/BasculeAlertes'
 import { BasculeRessources } from '../canvas/BasculeRessources'
 import { BasculeSols } from '../canvas/BasculeSols'
@@ -32,11 +33,12 @@ import { SaisieCommentaireFlottante } from '../components/Commentaires'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps } from '../utils/geo'
 import { raisonPlan } from '../utils/messageEdition'
+import { estTerritoire } from '../utils/territoire'
 import { BasculeMoteur } from './BasculeMoteur'
 import { ElementsDrapes } from './ElementsDrapes'
 import { creerTextureRonde } from './textures3d'
 import { COULEUR_DEBLAI, COULEUR_REMBLAI } from './materiauSol'
-import { altitudeGrille, draperPolyligne, grilleVersScene, reliefProjete, type RepereScene } from './relief'
+import { agrandissement, altitudeGrille, draperPolyligne, grilleVersScene, pasDrapage, reliefProjete, type RepereScene } from './relief'
 import {
   CanvasCarte,
   INCLINAISON_DEFAUT,
@@ -195,6 +197,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
             />
             <SurcouchesEdition3D
               scenario={scenario}
+              territoire={estTerritoire(terrain)}
               relief={relief ?? null}
               rs={rs}
               selection={interactions.selectionPrincipale}
@@ -220,6 +223,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         <BasculeCommentaires />
         <BasculeAlertes />
         <BasculeSols />
+        <BasculeAssocies territoire={estTerritoire(terrain)} nb={scenario.elements.filter((e) => e.provenance).length} />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
         </button>
@@ -291,6 +295,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
           tailleCelluleM={interactions.tailleCelluleM}
           unites={unites}
           baissiere={baissieres.descriptions.get(survol.element.id)}
+          territoire={estTerritoire(terrain)}
         />
       )}
       {pointClique && (
@@ -362,7 +367,7 @@ function Sol({
     return (g: Point2D) => (pointDansPolygone(g, polygone) ? 1 : 0)
   }, [sommets])
   const pointsContour = useMemo(
-    () => versTuples(draperPolyligne(sommets, relief, rs, true, 0.5, 0.06)),
+    () => versTuples(draperPolyligne(sommets, relief, rs, true, pasDrapage(relief), 0.06 * agrandissement(rs))),
     [sommets, relief, rs],
   )
   return (

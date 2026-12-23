@@ -315,6 +315,7 @@
   font-weight: 600;
   color: var(--pc-terre-700);
   text-align: center;
+  hyphens: auto;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;

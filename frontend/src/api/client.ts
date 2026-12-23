@@ -11,6 +11,10 @@ export type Verrou = components['schemas']['VerrouOut']
 export type VerrouAction = components['schemas']['VerrouActionOut']
 
 export type Terrain = components['schemas']['TerrainOut']
+export type TerrainCandidat = components['schemas']['TerrainCandidatOut']
+export type TerritoireDuTerrain = components['schemas']['TerritoireDuTerrainOut']
+export type OmbresRequest = components['schemas']['OmbresRequest']
+export type OmbresResultat = components['schemas']['OmbresOut']
 export type TerrainCreate = components['schemas']['TerrainCreate']
 export type TerrainUpdate = components['schemas']['TerrainUpdate']
 export type Scenario = components['schemas']['ScenarioOut']
@@ -309,6 +313,19 @@ export const api = {
       `/elements/${zoneId}/baissieres?ecraser_retouches=${ecraserRetouches}`,
       post({}),
     ),
+  // --- Territoires (spec 15) ---
+  listerCandidats: (territoireId: number) =>
+    request<TerrainCandidat[]>(`/terrains/${territoireId}/terrains-candidats`),
+  integrerTerrains: (territoireId: number, terrainIds: number[]) =>
+    request<TerrainCandidat[]>(`/terrains/${territoireId}/terrains-integres`, post({ terrain_ids: terrainIds })),
+  retirerTerrain: (territoireId: number, terrainId: number) =>
+    request<void>(`/terrains/${territoireId}/terrains-integres/${terrainId}`, { method: 'DELETE' }),
+  territoiresDuTerrain: (terrainId: number) =>
+    request<TerritoireDuTerrain[]>(`/terrains/${terrainId}/territoires`),
+  elementsAssocies: (terrainId: number) =>
+    request<ElementScenario[]>(`/terrains/${terrainId}/elements-associes`),
+  calculerOmbres: (scenarioId: number, data: OmbresRequest) =>
+    request<OmbresResultat>(`/scenarios/${scenarioId}/ombres`, post(data)),
   regrouperElements: (scenarioId: number, elementIds: number[], nom: string) =>
     request<ElementScenario>(
       `/scenarios/${scenarioId}/elements/regrouper`,

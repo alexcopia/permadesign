@@ -5,14 +5,24 @@
 import { Application, Container, Graphics, Text } from 'pixi.js'
 
 import type { Catalogue, ElementScenario, FluxScenario, Geometrie } from '../../api/client'
+import { couleurRessource, epaisseursFlux, rangsFlux, ressourceDuFlux, traceEchange } from '../../utils/echanges'
+import { directionVent, ecartHachures, etiquetteContexte, iconeDElement, OMBRE_PORTEE } from '../../utils/semiologie'
 import { COULEUR_CONTOUR_SOL, etiquetteSol } from '../../utils/sols'
-import { dessinerElement, dessinerFleche, dessinerZone, dessinerZoneSol, tracerPolyligne } from '../dessin'
+import { estContexte } from '../../utils/territoire'
+import {
+  dessinerElement,
+  dessinerFleche,
+  dessinerFlecheEchange,
+  dessinerZone,
+  dessinerZoneContexte,
+  dessinerZoneSol,
+  tracerPolyligne,
+} from '../dessin'
 import { pointReference } from '../geometrieUtils'
-import { COULEUR_FLUX, iconeDuType } from '../iconRegistry'
+import { COULEUR_FLUX } from '../iconRegistry'
 import {
   type Camera,
   cadrer,
-  DEMI_HAUTEUR_TUILE,
   DEMI_LARGEUR_TUILE,
   directionEcran,
   mondeVersEcran,
@@ -70,6 +80,7 @@ export interface DonneesRendu {
   pointsCadrage: Point2D[] // cadrage commun à toutes les vues du scénario
   rotationDeg: number // orientation du terrain (boussole)
   tailleCelluleM: number // taille d'une cellule (échelle)
+  territoire: boolean // vu du dessus, échanges pondérés
 }
 
 // Choisit un nombre « rond » de cellules pour que l'échelle mesure ~100 px.
@@ -129,11 +140,14 @@ function dessinerBoussoleEtEchelle(
 
   // --- Échelle (losange iso d'un pas de cellules) ---
   const pas = choisirPas(camera.zoom)
-  const w = 2 * DEMI_LARGEUR_TUILE * camera.zoom * pas
-  const h = 2 * DEMI_HAUTEUR_TUILE * camera.zoom * pas
-  const ec = { x: 48 + w / 2, y: HAUTEUR - 48 - h / 2 }
+  // La cellule telle que la vue la montre : losange, ou carré vu du dessus.
+  const coins = [[0, 0], [pas, 0], [pas, pas], [0, pas]].map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  const [gauche, droite] = [Math.min(...coins.map((c) => c.x)), Math.max(...coins.map((c) => c.x))]
+  const [haut, bas] = [Math.min(...coins.map((c) => c.y)), Math.max(...coins.map((c) => c.y))]
+  const w = droite - gauche
+  const ec = { x: 48 + w / 2, y: HAUTEUR - 48 - (bas - haut) / 2 }
   const ge = new Graphics()
-  ge.poly([ec.x - w / 2, ec.y, ec.x, ec.y - h / 2, ec.x + w / 2, ec.y, ec.x, ec.y + h / 2])
+  ge.poly(coins.flatMap((c) => [c.x - gauche + 48, c.y - bas + HAUTEUR - 48]))
     .fill({ color: 0x5d8a54, alpha: 0.2 })
     .stroke({ width: 1.5, color: 0x3c5c36 })
   racine.addChild(ge)
@@ -178,7 +192,7 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
         { x: 0, y: 0 },
         { x: 10, y: 10 },
       ]
-  const camera = cadrer(points, LARGEUR, HAUTEUR)
+  const camera = cadrer(points, LARGEUR, HAUTEUR, donnees.territoire)
   const typesParSlug = new Map(donnees.catalogue.types.map((t) => [t.slug, t]))
   const estZone = (e: ElementScenario) => typesParSlug.get(e.type_catalogue)?.est_zone ?? null
 
@@ -192,10 +206,25 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
   const g = new Graphics()
   racine.addChild(g)
 
+  const contexte = (e: ElementScenario) => {
+    const type = typesParSlug.get(e.type_catalogue)
+    const vent = directionVent(e.attributs, donnees.rotationDeg)
+    dessinerZoneContexte(g, e.geometrie, type?.est_zone ?? '', iconeDElement(type, e.attributs), camera, {
+      selectionnee: false,
+      vent: vent && directionEcran(vent, camera),
+      ecart: ecartHachures(e.attributs),
+      vue: { largeur: LARGEUR, hauteur: HAUTEUR },
+    })
+  }
+
   // Zones d'abord (fond), puis flux, puis éléments par-dessus.
   for (const e of donnees.aDessiner) {
     const z = estZone(e)
-    if (!z) continue
+    if (!z || z === 'secteur') continue
+    if (estContexte(typesParSlug.get(e.type_catalogue))) {
+      contexte(e)
+      continue
+    }
     if (z === 'sol') {
       dessinerZoneSol(g, e.geometrie, e.attributs, camera, false)
       continue
@@ -203,10 +232,19 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
     const numero = e.attributs?.numero_zone != null ? Number(e.attributs.numero_zone) : null
     dessinerZone(g, e.geometrie, z === 'fonctionnelle', numero, camera, false)
   }
+  // Trames des contraintes, par-dessus les aplats.
+  for (const e of donnees.aDessiner) if (estZone(e) === 'secteur') contexte(e)
+  const epaisseurs = epaisseursFlux(donnees.flux)
+  const rangs = rangsFlux(donnees.flux)
   for (const f of donnees.flux) {
     const src = donnees.elementsParId.get(f.source_id)
     const dst = donnees.elementsParId.get(f.destination_id)
     if (!src || !dst) continue
+    if (donnees.territoire) {
+      const trace = traceEchange(src, dst, rangs.get(f.id)).map((p) => mondeVersEcran(p, camera))
+      dessinerFlecheEchange(g, trace, couleurRessource(ressourceDuFlux(f)), epaisseurs.get(f.id), false)
+      continue
+    }
     dessinerFleche(
       g,
       [
@@ -219,7 +257,7 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
   }
   for (const e of donnees.aDessiner) {
     if (estZone(e)) continue
-    dessinerElement(g, e, e.geometrie, iconeDuType(typesParSlug.get(e.type_catalogue)), camera, {
+    dessinerElement(g, e, e.geometrie, iconeDElement(typesParSlug.get(e.type_catalogue), e.attributs), camera, {
       selectionnee: false,
       traitEsquisse: false,
       reduitEnPoint: false,
@@ -233,6 +271,10 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
     if (z === 'permacole') {
       const numero = e.attributs?.numero_zone
       ajouterTexte(racine, `Z${numero != null ? Number(numero) : '?'}`, pointReference(e.geometrie), camera, STYLE_ZONE)
+    } else if (estContexte(typesParSlug.get(e.type_catalogue))) {
+      if (e.type_catalogue === OMBRE_PORTEE) continue
+      const texte = z === 'terrain' ? (e.nom ?? '') : etiquetteContexte(e, typesParSlug.get(e.type_catalogue))
+      ajouterTexte(racine, texte, pointReference(e.geometrie), camera, { ...STYLE_ZONE, fill: 0x2f2d29 })
     } else if (z === 'sol') {
       ajouterTexte(racine, etiquetteSol(e), pointReference(e.geometrie), camera, { ...STYLE_ZONE, fill: COULEUR_CONTOUR_SOL })
     } else if (z === 'fonctionnelle') {

@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 240 tests
+npx vitest run        # 259 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 435 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 460 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -225,6 +225,25 @@ cd frontend && npm run generate:types                       # → src/types/api.
     Sol **identique des deux côtés** (sigma 2 m, nœuds entiers de 1 m, jamais au pas
     du MNT : `ReliefLisse` ↔ `creerSolLisse`), sinon une baissière
     générée serait signalée en pente inversée.
+- **Territoires** (spec 15 ; migration 0024) : un `Terrain` d'`echelle` « territoire »,
+  mêmes services et mêmes écrans. `TypeCatalogue.echelles` dit où un type se pose
+  (`catalogue_territoire.py`).
+  - **Terrain intégré** : élément `terrain_integre` du territoire (`terrain_id`),
+    nom et limites tenus par le serveur (`services/terrains_integres.py`) ;
+    intégrer / retirer : `services/territoires.py`. La base est une projection locale
+    par terrain : passer d'une grille à l'autre par `transposer`.
+  - **Éléments d'une autre carte** (`GET /terrains/{id}/elements-associes`) : ids
+    **négatifs**, `provenance` non nulle, jamais enregistrés. Front : ajoutés à la
+    `carte` de `ScenarioPage`, pas au `scenario` (compteurs, signalements, rapport) ;
+    `propres()` les écarte. Tout code qui modifie ou relie un élément passe par
+    `actions.protection` (`utils/territoire.ts`).
+  - Sémiologie : `utils/semiologie.ts` (`iconeDElement`, à préférer à `iconeDuType`
+    dès qu'on a l'élément), commune au plan, à la 3D, au rapport et à la légende.
+    Échanges : `utils/echanges.ts`. Perspectives : `state/perspectivesTerritoire.ts`.
+  - Accrochage et pose en pixels, pas en cellules (`accrochageTerritoire`) ; en 3D,
+    `agrandissement(rs)` pour toute dimension en mètres.
+  - Navigation : `?territoire=…&depuis=…` (`state/contexteTerritoire.ts`) à garder dans
+    tout lien entre les écrans d'un terrain (`useSuffixeTerritoire`).
 - **Avancement des calculs longs** (`services/avancement.py`, en mémoire du
   processus ; `GET /scenarios/{id}/avancement`, null si rien ne tourne) : publié par
   le tracé des baissières et `modele_terrain.recalculer`, affichage seulement. Front :

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useCreerScenario, useScenarios } from '../api/hooks'
+import { useSuffixeTerritoire } from '../state/contexteTerritoire'
 
 // Nouveau scénario d'un terrain : initial (terrain vide) ou dérivé d'un
 // scénario existant. Une dérivation prend d'office un instantané immuable du
@@ -17,6 +18,7 @@ export function NouveauScenarioModal({
   onFermer: () => void
 }) {
   const navigate = useNavigate()
+  const suffixe = useSuffixeTerritoire()
   const { data: scenarios } = useScenarios(terrainId)
   const creer = useCreerScenario(terrainId)
   const [nom, setNom] = useState('')
@@ -32,7 +34,7 @@ export function NouveauScenarioModal({
       {
         onSuccess: (cree) => {
           onFermer()
-          navigate(`/scenarios/${cree.id}`)
+          navigate(`/scenarios/${cree.id}${suffixe}`)
         },
         onError: (e) => setErreur(e instanceof Error ? e.message : 'Création impossible'),
       },

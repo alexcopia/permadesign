@@ -13,6 +13,7 @@ from . import flux as flux_service
 from .catalogue import obtenir_type
 from .geometrie import aire
 from .scenarios import elements_du_scenario, obtenir_scenario
+from .terrains_integres import ZONE_TERRAIN
 
 # Configuration du modèle par défaut — pas de sélecteur utilisateur pour ce
 # prototype, mais le couple figure déjà dans le contrat (spec 11).
@@ -20,6 +21,9 @@ MODELE_DEFAUT = "permacopia-fleur"
 VERSION_DEFAUT = "0.1.0"
 
 _adapter = TypeAdapter(Geometrie)
+
+# Natures de zones qui décrivent les lieux, pas la conception.
+LIEUX = (elements_service.ZONE_DE_SOL, ZONE_TERRAIN)
 
 
 def _modele_epingle(scenario: Scenario) -> tuple[str, str]:
@@ -51,8 +55,8 @@ def construire_payload(session: Session, scenario: Scenario) -> dict:
 
     elements = elements_du_scenario(session, scenario)
     types = {e.type_catalogue: obtenir_type(session, e.type_catalogue) for e in elements}
-    # Les zones de sol décrivent le terrain : ni élément, ni zonage du design.
-    elements = [e for e in elements if types[e.type_catalogue].est_zone != elements_service.ZONE_DE_SOL]
+    # Zones de sol et terrains intégrés décrivent les lieux : ni élément, ni zonage du design.
+    elements = [e for e in elements if types[e.type_catalogue].est_zone not in LIEUX]
 
     # Regroupements détaillés (spec 8) : un élément qui a des enfants est évalué
     # par l'agrégation de ses enfants ; ses propres estimations (surface,

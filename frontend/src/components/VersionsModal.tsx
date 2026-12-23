@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import type { ScenarioDetail } from '../api/client'
 import { useCreerVersion, usePropositionVersion, useVersions } from '../api/hooks'
+import { useSuffixeTerritoire } from '../state/contexteTerritoire'
 import { LivraisonModal } from './LivraisonModal'
 
 // Versions d'un scénario : instantanés immuables, nommés et numérotés, pour
@@ -17,6 +18,7 @@ export function VersionsModal({
   peutCreer: boolean
   onFermer: () => void
 }) {
+  const suffixe = useSuffixeTerritoire()
   const { data: versions } = useVersions(scenario.id)
   const { data: proposition } = usePropositionVersion(scenario.id)
   const creer = useCreerVersion(scenario.id, scenario.terrain_id)
@@ -136,7 +138,7 @@ export function VersionsModal({
                 <span className="hint">affichée</span>
               ) : (
                 <Link
-                  to={`/scenarios/${scenario.id}/versions/${v.id}`}
+                  to={`/scenarios/${scenario.id}/versions/${v.id}${suffixe}`}
                   className="bouton-lien"
                   onClick={onFermer}
                   title="Ouvrir cette version en lecture seule"

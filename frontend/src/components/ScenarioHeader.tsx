@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import type { Catalogue, ScenarioDetail } from '../api/client'
 import { useDefinirScenarioReference, useScenarios, useTerrain } from '../api/hooks'
 import { BarreApplication } from '../cadre/BarreApplication'
+import { useFilTerrain, useSuffixeTerritoire } from '../state/contexteTerritoire'
 import { useHistorique } from '../state/historique'
 import { useUIStore } from '../state/uiStore'
 import type { EditionScenario } from '../state/useVerrouEdition'
+import { estTerritoire } from '../utils/territoire'
 import { AideModal } from './AideModal'
 import { BoutonCommentairesEntete } from './Commentaires'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
@@ -31,12 +33,15 @@ export function ScenarioHeader({
   nbSignalements,
   edition,
   onOuvrirParametres,
+  onIntegrer,
 }: {
   scenario: ScenarioDetail
   catalogue: Catalogue
   nbSignalements: number
   edition: EditionScenario
   onOuvrirParametres: () => void
+  // Choisir les terrains du territoire ; nul sur un terrain, ou sans en avoir le droit.
+  onIntegrer: (() => void) | null
 }) {
   const navigate = useNavigate()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
@@ -65,6 +70,9 @@ export function ScenarioHeader({
   }
 
   const terrainNom = terrain?.nom ?? 'Terrain'
+  const territoire = estTerritoire(terrain)
+  const suffixe = useSuffixeTerritoire()
+  const fil = useFilTerrain(terrain)
   const version = scenario.version_consultee
 
   return (
@@ -75,18 +83,18 @@ export function ScenarioHeader({
         menuActif={panneauxMasques}
         titreMenu={panneauxMasques ? 'Afficher les panneaux latéraux' : 'Masquer les panneaux latéraux'}
         filAriane={[
-          { libelle: 'Terrains', vers: '/', titre: 'Retour à l’accueil des terrains' },
+          ...fil,
           {
             libelle: <LibelleTerrain terrain={terrain} />,
-            vers: `/terrains/${scenario.terrain_id}`,
-            titre: `${terrain ? `${terrain.code} — ` : ''}${terrainNom} : fiche du terrain (délimitation, informations, climat, scénarios)`,
+            vers: `/terrains/${scenario.terrain_id}${suffixe}`,
+            titre: `${terrain ? `${terrain.code} — ` : ''}${terrainNom} : fiche du ${territoire ? 'territoire' : 'terrain'} (délimitation, informations, climat, scénarios)`,
             extensible: true,
           },
           {
             libelle: (
               <select
                 value={scenario.id}
-                onChange={(e) => navigate(`/scenarios/${e.target.value}`)}
+                onChange={(e) => navigate(`/scenarios/${e.target.value}${suffixe}`)}
                 className="selecteur-scenario"
                 title="Changer de scénario"
               >
@@ -195,6 +203,19 @@ export function ScenarioHeader({
                   <>
                     <div className="menu-profil-fond" onClick={() => setMenuOuvert(false)} />
                     <div className="menu-actions-liste" role="menu">
+                      {onIntegrer && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          title="Ajouter ou retirer des terrains sur cette carte"
+                          onClick={() => {
+                            setMenuOuvert(false)
+                            onIntegrer()
+                          }}
+                        >
+                          Terrains du territoire…
+                        </button>
+                      )}
                       <button
                         type="button"
                         role="menuitem"
@@ -304,8 +325,8 @@ export function ScenarioHeader({
                 type="button"
                 className="btn-icone"
                 onClick={onOuvrirParametres}
-                title="Paramètres du terrain"
-                aria-label="Paramètres du terrain"
+                title={territoire ? 'Paramètres du territoire' : 'Paramètres du terrain'}
+                aria-label={territoire ? 'Paramètres du territoire' : 'Paramètres du terrain'}
               >
                 ⚙
               </button>

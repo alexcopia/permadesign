@@ -25,6 +25,7 @@ from . import catalogue as catalogue_service
 from . import zones as zones_service
 from .erreurs import IntrouvableError, ValidationMetierError
 from .geometrie import calculer_ecart, forme_shapely
+from .terrains_integres import TERRAIN_INTEGRE, ZONE_TERRAIN, actualiser, reference
 from .instantanes import depuis_ligne, en_ligne
 from .scenarios import obtenir_scenario
 
@@ -32,6 +33,8 @@ _adapter = TypeAdapter(Geometrie)
 
 # Nature (`est_zone`) des zones qui décrivent le sol du terrain.
 ZONE_DE_SOL = "sol"
+# Zones d'où une partie peut être retirée : permacoles, et ombres portées calculées.
+AVEC_TROUS = ("zone_permacole", "ombre_portee")
 
 # Durée de conservation des éléments supprimés, bien au-delà d'une session
 # d'édition (l'historique d'annulation est vidé en quittant le scénario).
@@ -100,15 +103,20 @@ def _categorie_erp(type_catalogue: TypeCatalogue, demandee: str | None) -> str:
 def _geometrie(type_catalogue: TypeCatalogue, geometrie: Geometrie) -> dict:
     """Géométrie à enregistrer. Un trou qui n'est plus dans sa zone est abandonné."""
     if geometrie.type == "polygone" and geometrie.trous:
-        if type_catalogue.est_zone != "permacole":
+        if type_catalogue.slug not in AVEC_TROUS:
             raise ValidationMetierError("Seule une zone permacole peut avoir des parties soustraites")
         geometrie = geometrie.model_copy(update={"trous": zones_service.trous_contenus(geometrie)})
     return geometrie.model_dump()
 
 
-def _refuser_zone_sol(type_catalogue: TypeCatalogue) -> None:
+def _verifier_posable(type_catalogue: TypeCatalogue, terrain: Terrain) -> None:
+    """Refuse dans un scénario ce qui appartient au terrain, ou à une autre échelle."""
     if type_catalogue.est_zone == ZONE_DE_SOL:
         raise ValidationMetierError("Une zone de sol appartient au terrain, pas à un scénario")
+    if type_catalogue.est_zone == ZONE_TERRAIN:
+        raise ValidationMetierError("Un terrain s'intègre au territoire, il ne se dessine pas")
+    if terrain.echelle not in type_catalogue.echelles:
+        raise ValidationMetierError(f"« {type_catalogue.libelle} » ne se pose pas sur un {terrain.echelle}")
 
 
 def creer_zone_sol(session: Session, terrain: Terrain, data: ElementCreate) -> Element:
@@ -136,7 +144,7 @@ def construire_element(session: Session, scenario_id: int, data: ElementCreate):
     """Valide et insère un Element, SANS recalcul des zones (usage : import en
     masse, où un seul recalcul est fait à la fin). Retourne (element, type)."""
     type_catalogue = catalogue_service.obtenir_type(session, data.type_catalogue)
-    _refuser_zone_sol(type_catalogue)
+    _verifier_posable(type_catalogue, obtenir_scenario(session, scenario_id).terrain)
     catalogue_service.valider_primitive(
         type_catalogue, data.primitive_geometrique, data.geometrie.type
     )
@@ -205,6 +213,10 @@ def restaurer_element(session: Session, element_id: int) -> Element:
         obtenir_scenario(session, element.scenario_id).empreinte_modele = None
     session.delete(supprime)
     session.flush()
+    if element.type_catalogue == TERRAIN_INTEGRE:  # ses limites ont pu changer depuis
+        session.refresh(element, ["terrain"])
+        actualiser(element, session.get(Terrain, reference(element)), element.terrain)
+        session.flush()
     return element
 
 
@@ -215,9 +227,19 @@ def obtenir_element(session: Session, element_id: int) -> Element:
     return element
 
 
+def _verifier_terrain_integre(element: Element, champs: dict) -> None:
+    """Nom et limites viennent du terrain lui-même ; le reste se renseigne ici."""
+    if {"geometrie", "nom", "parent_id"} & champs.keys():
+        raise ValidationMetierError("Le nom et les limites d'un terrain intégré se modifient depuis ce terrain")
+    if champs.get("attributs") is not None:
+        champs["attributs"].update({c: element.attributs[c] for c in ("terrain_id", "code")})
+
+
 def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> Element:
     element = obtenir_element(session, element_id)
     champs = data.model_dump(exclude_unset=True)
+    if element.type_catalogue == TERRAIN_INTEGRE:
+        _verifier_terrain_integre(element, champs)
 
     # Changement de type (reclassement) : la primitive de l'élément doit être
     # autorisée par le type cible ; on réinitialise les attributs (schéma
@@ -235,7 +257,7 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
                 "utilisez l'annulation (Ctrl+Z) pour revenir en arrière."
             )
         nouveau_type = catalogue_service.obtenir_type(session, data.type_catalogue)
-        _refuser_zone_sol(nouveau_type)
+        _verifier_posable(nouveau_type, element.scenario.terrain if element.scenario else element.terrain)
         catalogue_service.valider_primitive(
             nouveau_type, element.primitive_geometrique, element.geometrie["type"]
         )
@@ -256,7 +278,7 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
         element.geometrie = _geometrie(type_catalogue, data.geometrie)
     if "attributs" in champs and data.attributs is not None:
         avant = element.attributs or {}
-        element.attributs = catalogue_service.valider_attributs(type_catalogue, data.attributs)
+        element.attributs = catalogue_service.valider_attributs(type_catalogue, champs["attributs"])
         if element.type_catalogue == baissieres.ZONE_BAISSIERES:
             baissieres.propager_dimensions(session, element, avant)
     for champ in (

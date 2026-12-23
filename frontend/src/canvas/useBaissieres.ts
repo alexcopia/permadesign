@@ -9,6 +9,7 @@ import {
   creerSolLisse,
   decrireBaissiere,
 } from '../utils/baissieres'
+import { propres } from '../utils/territoire'
 import { type SignalementBaissieres, signalementsBaissieres } from '../utils/signalementsBaissieres'
 
 export interface Baissieres {
@@ -38,6 +39,8 @@ const solDuDesign = garderDernier(
   },
 )
 
+const elementsPropres = garderDernier(propres)
+
 const decrireToutes = garderDernier(
   (elements: ElementScenario[], sol: Altitude | null, terrain: Terrain): Baissieres => {
     const toutes = new Map<number, Baissiere>()
@@ -59,9 +62,9 @@ const decrireToutes = garderDernier(
 )
 
 // Repères, pentes et cascades des baissières visibles du scénario. Le relief n'est
-// chargé que s'il y en a.
+// chargé que s'il y en a. Celles d'une autre carte sont décrites sur la leur.
 export function useBaissieres(scenario: ScenarioDetail | undefined, terrain: Terrain | undefined): Baissieres {
-  const elements = scenario?.elements ?? AUCUN
+  const elements = elementsPropres(scenario?.elements ?? AUCUN)
   const actif = elements.some((e) => e.type_catalogue === BAISSIERE)
   const { data: relief } = useRelief(actif && scenario ? scenario.terrain_id : 0)
   // Version consultée : le modelé courant ne lui correspond pas.

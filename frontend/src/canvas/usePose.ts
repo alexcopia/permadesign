@@ -8,12 +8,10 @@ import { type RefObject, useCallback } from 'react'
 import type { ElementCreate, ElementScenario, TypeCatalogue } from '../api/client'
 import { useUIStore } from '../state/uiStore'
 import { arrondir, distance } from './geometrieUtils'
-import { cercleOuEllipse, geometrieTraceTerminee, RAYON_MIN_POSE, rectangle } from './poseGeometrie'
+import { cercleOuEllipse, geometrieTraceTerminee, rectangle } from './poseGeometrie'
 import type { Point2D } from './projection'
-import { accrocher } from './snapping'
+import { type Accrochage, ACCROCHAGE_TERRAIN, accrocher } from './snapping'
 
-// Distance (cellules) sous laquelle un clic près du 1er point ferme le polygone.
-const DISTANCE_FERMETURE = 0.5
 // De loin, une demi-cellule ne fait plus que quelques pixels : distance à l'écran.
 const DISTANCE_FERMETURE_PX = 10
 
@@ -24,9 +22,10 @@ interface Options {
   creer: (data: ElementCreate) => Promise<ElementScenario>
   // Monde → écran, dans la vue courante.
   projeter: (p: Point2D) => Point2D
+  accrochage?: Accrochage
 }
 
-export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, projeter }: Options) {
+export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, projeter, accrochage = ACCROCHAGE_TERRAIN }: Options) {
   const outilArme = useUIStore((s) => s.outilArme)
   const traceEnCours = useUIStore((s) => s.traceEnCours)
   const ajouterPointTrace = useUIStore((s) => s.ajouterPointTrace)
@@ -48,7 +47,7 @@ export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, proje
   const poserClic = (mondeBrut: Point2D, terminer = false) => {
     if (!outilArme) return
     // Accrochage grille + contours de zones, dérogation via Alt (spec 12.4).
-    const monde = accrocher(mondeBrut, contoursAccrochage, altRef.current)
+    const monde = accrocher(mondeBrut, contoursAccrochage, altRef.current, accrochage)
     const point: [number, number] = [arrondir(monde.x), arrondir(monde.y)]
     const base = { type_catalogue: outilArme.type, primitive_geometrique: outilArme.primitive }
     switch (outilArme.primitive) {
@@ -63,7 +62,7 @@ export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, proje
           return
         }
         const [cx, cy] = traceEnCours[0]
-        if (Math.hypot(monde.x - cx, monde.y - cy) > RAYON_MIN_POSE) {
+        if (Math.hypot(monde.x - cx, monde.y - cy) > accrochage.rayonMin) {
           void creer({ ...base, geometrie: cercleOuEllipse(outilArme.primitive, traceEnCours[0], monde, true) })
           desarmerOutil()
         }
@@ -82,7 +81,7 @@ export function usePose({ typesParSlug, contoursAccrochage, altRef, creer, proje
         const [premier] = traceEnCours.map(([x, y]) => ({ x, y }))
         if (
           traceEnCours.length >= 3 &&
-          (distance(premier, monde) < DISTANCE_FERMETURE ||
+          (distance(premier, monde) < accrochage.fermeture ||
             distance(projeter(premier), projeter(mondeBrut)) < DISTANCE_FERMETURE_PX)
         ) {
           terminerTrace()

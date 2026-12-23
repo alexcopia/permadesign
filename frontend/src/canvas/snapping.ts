@@ -6,6 +6,24 @@ import type { Point2D } from './projection'
 export const PAS_GRILLE = 0.5
 export const SEUIL_CONTOUR = 0.45 // unités de grille
 
+// Réglages d'une carte, en cellules. À l'échelle d'un territoire, une cellule fait des
+// dizaines de mètres : l'accrochage à la grille y serait bien trop grossier.
+export interface Accrochage {
+  pas: number
+  seuilContour: number
+  // Distance au premier point sous laquelle un clic ferme le polygone.
+  fermeture: number
+  rayonMin: number
+}
+export const ACCROCHAGE_TERRAIN: Accrochage = { pas: PAS_GRILLE, seuilContour: SEUIL_CONTOUR, fermeture: 0.5, rayonMin: 0.15 }
+
+const SEUIL_CONTOUR_PX = 10
+
+// Sur un territoire, la souris fait foi : distances jugées à l'écran.
+export function accrochageTerritoire(pxParCellule: number): Accrochage {
+  return { pas: 0.01, seuilContour: Math.min(SEUIL_CONTOUR, SEUIL_CONTOUR_PX / pxParCellule), fermeture: 0, rayonMin: 0.02 }
+}
+
 export function accrocherGrille(p: Point2D, pas = PAS_GRILLE): Point2D {
   return { x: Math.round(p.x / pas) * pas, y: Math.round(p.y / pas) * pas }
 }
@@ -61,9 +79,10 @@ export function accrocher(
   p: Point2D,
   contoursZones: [number, number][][],
   desactive: boolean,
+  { pas, seuilContour }: Accrochage = ACCROCHAGE_TERRAIN,
 ): Point2D {
   if (desactive) return p
-  const surContour = accrocherContours(p, contoursZones)
+  const surContour = accrocherContours(p, contoursZones, seuilContour)
   if (surContour) return surContour
-  return accrocherGrille(p)
+  return accrocherGrille(p, pas)
 }

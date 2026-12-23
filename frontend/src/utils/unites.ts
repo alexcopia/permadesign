@@ -24,6 +24,14 @@ export function formatterSurfaceM2(m2: number, unites: SystemeUnites): string {
   return `${nombre(m2, m2 < 10 ? 2 : 1)} m²`
 }
 
+// À l'échelle d'un territoire : hectares dès qu'il y en a un.
+export function formatterSurfaceTerritoire(m2: number, unites: SystemeUnites): string {
+  if (unites === 'imperial' || m2 < 10_000) return formatterSurfaceM2(m2, unites)
+  return `${nombre(m2 / 10_000, m2 < 100_000 ? 2 : 1)} ha`
+}
+
+export const formatSurface = (territoire: boolean) => (territoire ? formatterSurfaceTerritoire : formatterSurfaceM2)
+
 // La taille de cellule est un préréglage, pas une simple conversion :
 // 40 cm en métrique, 16 pouces (0,4064 m) en impérial (spec 12.9).
 export const PREREGLAGES_CELLULE: Record<SystemeUnites, { valeur_m: number; libelle: string }> = {

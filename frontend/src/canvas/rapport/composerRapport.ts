@@ -15,6 +15,9 @@ import type {
   TypeFlux,
 } from '../../api/client'
 import { analysePerspectives } from '../../state/perspectives'
+import { perspectivesTerritoire } from '../../state/perspectivesTerritoire'
+import { connecteurs, formaterQuantite, libelleRessource } from '../../utils/echanges'
+import { estTerritoire } from '../../utils/territoire'
 import { annotationsParElement, calculerDiff, type DiffScenario, type StatutDiff } from './diff'
 import { rendreFleurNotation } from './fleurNotation'
 import { pointsCadrageScenario, rendreContourTerrain, rendreVue } from './renduHorsEcran'
@@ -57,6 +60,7 @@ export interface RapportPayload {
 
 interface ChampAttribut {
   cle: string
+  type?: string
   libelle?: string
   unite?: string
   masque?: boolean
@@ -91,10 +95,17 @@ interface SectionPersp {
   flux: FluxScenario[]
 }
 
-function sectionsScenario(scenario: ScenarioDetail, catalogue: Catalogue): SectionPersp[] {
+function sectionsParDefaut(scenario: ScenarioDetail, catalogue: Catalogue, territoire: boolean): SectionPersp[] {
+  if (territoire) {
+    return [
+      ...perspectivesTerritoire(scenario, catalogue)
+        .filter((p) => p.elements.length > 0)
+        .map(({ cle, titre: intitule, elements }) => ({ cle, titre: intitule, elements, flux: [] })),
+      { cle: 'flux', titre: 'Échanges', elements: [], flux: scenario.flux },
+    ]
+  }
   const a = analysePerspectives(scenario, catalogue)
-  const parId = new Map(scenario.elements.map((e) => [e.id, e]))
-  const sections: SectionPersp[] = [
+  return [
     { cle: 'guildes', titre: 'Guildes', elements: a.guildes, flux: [] },
     { cle: 'infrastructures', titre: 'Infrastructures', elements: a.infrastructures, flux: [] },
     {
@@ -106,6 +117,11 @@ function sectionsScenario(scenario: ScenarioDetail, catalogue: Catalogue): Secti
     { cle: 'flux', titre: 'Flux', elements: [], flux: scenario.flux },
     { cle: 'topologie', titre: 'Topologie', elements: a.topologie, flux: [] },
   ]
+}
+
+function sectionsScenario(scenario: ScenarioDetail, catalogue: Catalogue, territoire: boolean): SectionPersp[] {
+  const parId = new Map(scenario.elements.map((e) => [e.id, e]))
+  const sections = sectionsParDefaut(scenario, catalogue, territoire)
   for (const p of scenario.perspectives) {
     sections.push({
       cle: `perso-${p.id}`,
@@ -124,17 +140,31 @@ function libelleElement(e: ElementScenario, catalogue: Catalogue): string {
   return nomAffiche(e, type?.libelle)
 }
 
-function proprietesElement(e: ElementScenario, type: TypeCatalogue | undefined): string[] {
+function proprietesElement(
+  e: ElementScenario,
+  type: TypeCatalogue | undefined,
+  typesFlux: TypeFlux[] | undefined,
+): string[] {
   const lignes = [`Type : ${type?.libelle ?? e.type_catalogue}`]
   const reperes = reperesBaissiere(e)
   if (reperes) lignes.push(`Repères : ${reperes.bs}, point clé ${reperes.kp}, extrémités ${reperes.klA} (A) et ${reperes.klB} (B)`)
   const champs = (type?.schema_attributs ?? []) as unknown as ChampAttribut[]
   for (const champ of champs) {
-    if (champ.masque) continue
+    if (champ.masque || champ.type === 'connecteurs') continue
     const valeur = e.attributs?.[champ.cle]
     if (valeur === undefined || valeur === null || valeur === '') continue
     const affiche = typeof valeur === 'boolean' ? (valeur ? 'oui' : 'non') : String(valeur)
     lignes.push(`${champ.libelle ?? champ.cle} : ${affiche}${champ.unite ? ` ${champ.unite}` : ''}`)
+  }
+  for (const c of connecteurs(e)) {
+    const annuelle = c.quantite != null && (c.periode ?? 'an') === 'an'
+    const quantite =
+      c.quantite == null
+        ? 'non chiffré'
+        : annuelle
+          ? formaterQuantite(c.quantite, c.unite)
+          : `${c.quantite.toLocaleString('fr-FR')} ${c.unite ?? ''}/${c.periode}`
+    lignes.push(`${c.sens === 'surplus' ? 'Surplus' : 'Besoin'} : ${libelleRessource(c.ressource, typesFlux)}, ${quantite}`)
   }
   return lignes
 }
@@ -148,6 +178,25 @@ function libelleFlux(f: FluxScenario, typesFlux: TypeFlux[] | undefined): string
   )
 }
 
+async function blocsNotation(notation: Notation | null): Promise<BlocRapport[]> {
+  const entete = titre(2, 'Notation permacole')
+  if (!notation) {
+    return [
+      entete,
+      paragraphe(
+        'Notation permacole non encore réalisée pour ce scénario (fonctionnalité disponible dans l’application, notation à générer).',
+      ),
+    ]
+  }
+  const notes = notation.notes as Record<string, { note?: string }>
+  return [
+    entete,
+    paragraphe(`Modèle « ${notation.modele} » (v${notation.version}).`),
+    image(await rendreFleurNotation(notation), 'Fleur de l’habitat permacole', 9),
+    liste(OMBELLES.map((o) => `${o.libelle} : ${notes[o.cle]?.note ?? '—'}`)),
+  ]
+}
+
 async function blocsScenario(
   scenario: ScenarioDetail,
   catalogue: Catalogue,
@@ -157,6 +206,7 @@ async function blocsScenario(
   typesFlux: TypeFlux[] | undefined,
   notation: Notation | null,
   config: RapportConfig | null,
+  territoire: boolean,
   contexte: { estVariante: boolean; principal?: ScenarioDetail; diff?: DiffScenario },
 ): Promise<BlocRapport[]> {
   const blocs: BlocRapport[] = []
@@ -183,26 +233,8 @@ async function blocsScenario(
     )
   }
 
-  // Notation permacole (préambule du scénario, même page que le titre).
-  blocs.push(titre(2, 'Notation permacole'))
-  if (notation) {
-    blocs.push(paragraphe(`Modèle « ${notation.modele} » (v${notation.version}).`))
-    blocs.push(image(await rendreFleurNotation(notation), 'Fleur de l’habitat permacole', 9))
-    blocs.push(
-      liste(
-        OMBELLES.map((o) => {
-          const n = (notation.notes as Record<string, { note?: string }>)[o.cle]
-          return `${o.libelle} : ${n?.note ?? '—'}`
-        }),
-      ),
-    )
-  } else {
-    blocs.push(
-      paragraphe(
-        'Notation permacole non encore réalisée pour ce scénario (fonctionnalité disponible dans l’application, notation à générer).',
-      ),
-    )
-  }
+  // Préambule du scénario, même page que le titre. Un territoire n'est pas noté.
+  if (!territoire) blocs.push(...(await blocsNotation(notation)))
 
   // Statut « différent » (ajouté ou modifié) pour le filtrage des variantes.
   const estDifferent = (id: number) => statut(id) === 'ajoute' || statut(id) === 'modifie'
@@ -264,6 +296,7 @@ async function blocsScenario(
       pointsCadrage,
       rotationDeg,
       tailleCelluleM,
+      territoire,
     })
     blocs.push(image(url, legende))
   }
@@ -273,9 +306,9 @@ async function blocsScenario(
   await dessinerImage(vueSection(scenario.elements, scenario.flux), 'Design complet')
 
   // 2. Une section par perspective.
-  const sections = sectionsScenario(scenario, catalogue)
+  const sections = sectionsScenario(scenario, catalogue, territoire)
   const sectionsPrincipal = contexte.principal
-    ? new Map(sectionsScenario(contexte.principal, catalogue).map((s) => [s.cle, s]))
+    ? new Map(sectionsScenario(contexte.principal, catalogue, territoire).map((s) => [s.cle, s]))
     : null
 
   // Éléments supprimés dans la variante qui relevaient de cette perspective.
@@ -324,7 +357,7 @@ async function blocsScenario(
     for (const e of elementsListe) {
       const type = catalogue.types.find((t) => t.slug === e.type_catalogue)
       blocs.push(titre(3, libelleElement(e, catalogue) + MARQUEUR[statut(e.id)]))
-      const props = proprietesElement(e, type)
+      const props = proprietesElement(e, type, typesFlux)
       const anno = ligneAnnotation(e)
       if (anno) props.push(anno)
       blocs.push(liste(props))
@@ -352,7 +385,7 @@ async function blocsTerrain(terrain: Terrain | null): Promise<BlocRapport[]> {
   blocs.push(titre(2, 'Localisation'))
   blocs.push(
     liste([
-      `Nom du terrain : ${terrain.nom}`,
+      `Nom du ${estTerritoire(terrain) ? 'territoire' : 'terrain'} : ${terrain.nom}`,
       `Coordonnées géographiques : ${formatCoord(terrain.ancrage_lat, 'N', 'S')}, ${formatCoord(terrain.ancrage_lon, 'E', 'O')}`,
       `Orientation : ${terrain.rotation_deg}° (rotation du plan par rapport au nord)`,
       `Échelle : 1 cellule de grille = ${terrain.taille_cellule_m} m`,
@@ -413,6 +446,7 @@ export async function composerRapport(opts: {
   const contour = (opts.terrain?.contour as [number, number][] | undefined) ?? null
   const rotationDeg = opts.terrain?.rotation_deg ?? 0
   const tailleCelluleM = opts.terrain?.taille_cellule_m ?? 0.4
+  const territoire = estTerritoire(opts.terrain ?? undefined)
   const corps: BlocRapport[] = []
 
   // Introduction (objet/objectif, méthode), présentation du terrain, puis scénarios.
@@ -428,6 +462,7 @@ export async function composerRapport(opts: {
       opts.typesFlux,
       opts.notations.get(opts.principal.id) ?? null,
       opts.config,
+      territoire,
       { estVariante: false },
     )),
   )
@@ -442,6 +477,7 @@ export async function composerRapport(opts: {
         opts.typesFlux,
         opts.notations.get(variante.id) ?? null,
         opts.config,
+        territoire,
         {
           estVariante: true,
           principal: opts.principal,

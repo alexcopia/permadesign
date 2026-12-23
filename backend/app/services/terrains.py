@@ -1,3 +1,5 @@
+import math
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -5,9 +7,23 @@ from ..models import Terrain
 from ..schemas.terrain import LimitesUpdate, TerrainCreate, TerrainUpdate
 from .codes import premier_libre, proposer_code
 from .erreurs import IntrouvableError, ValidationMetierError
-from .reperes import gps_vers_local, grille_vers_local, local_vers_gps, local_vers_grille
+from .reperes import decimales_grille, gps_vers_local, grille_vers_local, local_vers_gps, local_vers_grille
+from .terrains_integres import synchroniser
 
 TAILLE_CELLULE_DEFAUT = 0.4
+# Un territoire tient dans une cinquantaine de cellules : vu en entier, il reste assez
+# grand à l'écran pour être dessiné (paliers de zoom, frontend canvas/lod.ts).
+CELLULES_TERRITOIRE = 50
+
+
+def taille_cellule_territoire(contour_gps: list[tuple[float, float]]) -> float:
+    """Cellule d'un territoire, d'après son étendue : 1, 2, 5, 10, 20, 50 m…"""
+    lat0, lon0 = contour_gps[0]
+    points = [gps_vers_local(lat, lon, lat0, lon0) for lat, lon in contour_gps]
+    etendue = max(max(axe) - min(axe) for axe in zip(*points))
+    souhaitee = max(etendue / CELLULES_TERRITOIRE, 1.0)
+    puissance = 10 ** math.floor(math.log10(souhaitee))
+    return float(next(m * puissance for m in (1, 2, 5, 10) if m * puissance >= souhaitee * 0.999))
 
 
 def gps_vers_grille(
@@ -21,10 +37,11 @@ def gps_vers_grille(
     """
     lat0 = sum(p[0] for p in contour_gps) / len(contour_gps)
     lon0 = sum(p[1] for p in contour_gps) / len(contour_gps)
+    decimales = decimales_grille(taille_cellule_m)
     contour = []
     for lat, lon in contour_gps:
         x, y = local_vers_grille(*gps_vers_local(lat, lon, lat0, lon0), taille_cellule_m)
-        contour.append([round(x, 2), round(y, 2)])
+        contour.append([round(x, decimales), round(y, decimales)])
     return lat0, lon0, contour
 
 
@@ -33,7 +50,8 @@ def gps_point_vers_grille(lat: float, lon: float, terrain: Terrain) -> list[floa
     l'import d'éléments par GPS."""
     est, nord = gps_vers_local(lat, lon, terrain.ancrage_lat, terrain.ancrage_lon)
     x, y = local_vers_grille(est, nord, terrain.taille_cellule_m, terrain.rotation_deg)
-    return [round(x, 2), round(y, 2)]
+    decimales = decimales_grille(terrain.taille_cellule_m)
+    return [round(x, decimales), round(y, decimales)]
 
 
 def grille_vers_gps(x: float, y: float, terrain: Terrain) -> tuple[float, float]:
@@ -65,15 +83,18 @@ def creer_terrain(session: Session, data: TerrainCreate, owner_id: int | None = 
     if data.code:
         _verifier_code_libre(session, data.code)
     contour = None
+    taille_cellule = TAILLE_CELLULE_DEFAUT
     if data.contour_gps:
-        ancrage_lat, ancrage_lon, contour = gps_vers_grille(
-            data.contour_gps, TAILLE_CELLULE_DEFAUT
-        )
+        if data.echelle == "territoire":
+            taille_cellule = taille_cellule_territoire(data.contour_gps)
+        ancrage_lat, ancrage_lon, contour = gps_vers_grille(data.contour_gps, taille_cellule)
     else:
         ancrage_lat, ancrage_lon = data.ancrage_lat, data.ancrage_lon
     terrain = Terrain(
         nom=data.nom,
         code=data.code,
+        echelle=data.echelle,
+        taille_cellule_m=taille_cellule,
         ancrage_lat=ancrage_lat,
         ancrage_lon=ancrage_lon,
         contour=contour,
@@ -104,6 +125,7 @@ def modifier_terrain(session: Session, terrain_id: int, data: TerrainUpdate) -> 
         if valeur is not None:
             setattr(terrain, champ, valeur)
     session.flush()
+    synchroniser(session, terrain)
     return terrain
 
 
@@ -121,6 +143,8 @@ def modifier_limites(session: Session, terrain: Terrain, data: LimitesUpdate) ->
         if terrain.mnt is not None:
             terrain.mnt.origine_est_m -= de
             terrain.mnt.origine_nord_m -= dn
-    terrain.contour = [[round(x, 2), round(y, 2)] for x, y in data.contour]
+    decimales = decimales_grille(terrain.taille_cellule_m)
+    terrain.contour = [[round(x, decimales), round(y, decimales)] for x, y in data.contour]
     session.flush()
+    synchroniser(session, terrain)
     return terrain

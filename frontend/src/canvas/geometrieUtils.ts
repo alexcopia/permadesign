@@ -2,7 +2,9 @@ import type { Geometrie } from '../api/client'
 import { echantillonnerLigne } from './courbe'
 import type { Point2D } from './projection'
 
-export const arrondir = (v: number) => Math.round(v * 100) / 100
+// Au dix-millième de cellule : au mieux du millimètre sur un terrain, et sous le
+// centimètre sur un territoire, dont les cellules font des dizaines de mètres.
+export const arrondir = (v: number) => Math.round(v * 1e4) / 1e4
 
 export function pointsAffichage(geometrie: Geometrie): [number, number][] {
   // Points effectivement dessinés/calculés : la courbe est échantillonnée.

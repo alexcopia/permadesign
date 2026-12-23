@@ -26,8 +26,10 @@ import {
   COULEUR_SELECTION,
 } from "../canvas/iconRegistry";
 import type { Point2D } from "../canvas/projection";
+import { useFilTerrain, useSuffixeTerritoire } from "../state/contexteTerritoire";
 import { useUIStore } from "../state/uiStore";
 import { localVersGrille, type PointLocal } from "../utils/geo";
+import { estTerritoire } from "../utils/territoire";
 import {
   deplacerSommet,
   type EtatLimites,
@@ -70,6 +72,8 @@ type Glisser =
 export function LimitesTerrainPage() {
   const terrainId = Number(useParams().terrainId);
   const { data: terrain, isLoading, error } = useTerrain(terrainId);
+  const suffixe = useSuffixeTerritoire();
+  const fil = useFilTerrain(terrain);
   const { data: relief, isLoading: reliefEnCours } = useRelief(terrainId);
   const { data: me } = useMe();
 
@@ -91,13 +95,13 @@ export function LimitesTerrainPage() {
       <BarreApplication
         application="permadesign"
         filAriane={[
-          { libelle: "Terrains", vers: "/" },
+          ...fil,
           {
             libelle: <LibelleTerrain terrain={terrain} />,
-            vers: `/terrains/${terrainId}`,
+            vers: `/terrains/${terrainId}${suffixe}`,
             extensible: true,
           },
-          { libelle: "Limites du terrain" },
+          { libelle: estTerritoire(terrain) ? "Limites du territoire" : "Limites du terrain" },
         ]}
       />
       <div className="scenario-body">{contenu}</div>
@@ -124,6 +128,8 @@ function EditeurLimites({
   relief: ReliefTerrain | null;
 }) {
   const navigate = useNavigate();
+  const suffixe = useSuffixeTerritoire();
+  const nature = estTerritoire(terrain) ? "territoire" : "terrain";
   const enregistrer = useModifierLimites(terrain.id);
   const exageration = useUIStore((s) => s.exagerationRelief);
   const controlsRef = useRef<CameraControls>(null);
@@ -295,7 +301,7 @@ function EditeurLimites({
         translation_est_m: etat.translation.est,
         translation_nord_m: etat.translation.nord,
       },
-      { onSuccess: () => navigate(`/terrains/${terrain.id}`) },
+      { onSuccess: () => navigate(`/terrains/${terrain.id}${suffixe}`) },
     );
   };
 
@@ -382,7 +388,7 @@ function EditeurLimites({
       </div>
 
       <aside className="limites-panneau">
-        <h3>Limites du terrain</h3>
+        <h3>Limites du {nature}</h3>
         <p className="limites-info">
           Les limites sont communes à <strong>tous les scénarios</strong> du
           terrain.
@@ -401,7 +407,7 @@ function EditeurLimites({
             onClick={() => setMode("deplacer")}
             title="À éviter : déplace aussi tous les éléments de tous les scénarios"
           >
-            Déplacer le terrain ⚠
+            Déplacer le {nature} ⚠
           </button>
         </div>
         {mode === "sommets" ? (
@@ -411,13 +417,13 @@ function EditeurLimites({
           </p>
         ) : (
           <p className="limites-aide">
-            Glissez le terrain pour le déplacer (Maj + glisser : rotation de la
+            Glissez le {nature} pour le déplacer (Maj + glisser : rotation de la
             vue).
           </p>
         )}
         {(mode === "deplacer" || deplace) && (
           <p className="limites-alerte">
-            ⚠ Déplacer le terrain décale la position réelle de{" "}
+            ⚠ Déplacer le {nature} décale la position réelle de{" "}
             <strong>tous les éléments de tous les scénarios</strong>{" "}
             (coordonnées GPS, livraisons à l’ERP) : effets de bord possibles à
             l’intégration. À réserver à la correction d’une erreur de
@@ -466,7 +472,7 @@ function EditeurLimites({
           >
             Réinitialiser
           </button>
-          <button type="button" onClick={() => navigate(`/terrains/${terrain.id}`)}>
+          <button type="button" onClick={() => navigate(`/terrains/${terrain.id}${suffixe}`)}>
             {modifie ? "Abandonner" : "Fermer"}
           </button>
           <button

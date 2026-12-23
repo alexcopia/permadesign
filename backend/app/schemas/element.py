@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .flux import Periode
 from .geometrie import Geometrie
 
 PrimitiveGeometrique = Literal["point", "cercle", "ellipse", "polygone", "ligne"]
@@ -11,6 +12,19 @@ StadeGeometrie = Literal["esquisse", "verifie_terrain"]
 # #rrggbb, ou "" pour la retirer. Format strict : la valeur est insérée dans le
 # SVG des textures côté client.
 Couleur = Annotated[str, Field(pattern=r"^(#[0-9a-fA-F]{6})?$")]
+
+
+class Connecteur(BaseModel):
+    """Ressource qu'un lieu du territoire peut céder ou dont il a besoin (attribut
+    `connecteurs`) : ce que les flux d'échanges relient."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ressource: str = Field(min_length=1, max_length=60)  # type de flux, ou intitulé libre
+    sens: Literal["surplus", "besoin"]
+    quantite: float | None = Field(default=None, ge=0)
+    unite: str | None = Field(default=None, max_length=20)
+    periode: Periode = "an"
 
 
 class ElementCreate(BaseModel):
@@ -77,10 +91,21 @@ class ModeleTerrainResume(BaseModel):
     cote_cible_m: float | None = None
 
 
+class ProvenanceOut(BaseModel):
+    """Carte d'où vient un élément montré ici en lecture seule."""
+
+    terrain_id: int
+    code: str
+    nom: str
+    echelle: Literal["terrain", "territoire"]
+    scenario_id: int | None
+    element_id: int
+
+
 class ElementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: int  # négatif : élément d'une autre carte (`provenance`)
     scenario_id: int | None
     terrain_id: int | None
     type_catalogue: str
@@ -115,6 +140,8 @@ class ElementOut(BaseModel):
     # Dernière capture terrain, pour la bascule esquisse/vérifié terrain (spec 12.5).
     derniere_capture: GeometrieSnapshotOut | None = None
     dernier_rendement: RendementSnapshotOut | None = None
+    # Élément d'un territoire vu depuis un terrain, ou l'inverse (services/territoires.py).
+    provenance: ProvenanceOut | None = None
 
 
 class GenerationBaissieresOut(BaseModel):

@@ -154,13 +154,15 @@ export function dessinerGeometrie(
   const points = contourEcran(geometrie, camera)
   if (geometrie.type === 'ligne') {
     if (icone.pointille || traitEsquisse) {
-      tracerPolylignePointillee(g, points)
+      tracerPolylignePointillee(g, points, ...(icone.tirets ?? []))
     } else {
       tracerPolyligne(g, points)
     }
     g.stroke({
-      width: Math.max(contour, 3),
+      width: Math.max(contour, icone.epaisseur ?? 3),
       color: selectionnee ? COULEUR_SELECTION : icone.couleur,
+      alpha: selectionnee ? 1 : (icone.opacite ?? 1),
+      join: 'round',
     })
     return
   }
@@ -179,7 +181,14 @@ export function dessinerGeometrie(
 
 // Hachures obliques clippées au polygone (trame de la zone 6). N'émet que des
 // segments moveTo/lineTo ; l'appelant applique g.stroke sur ce nouveau chemin.
-export function tracerHachures(g: Graphics, anneauxEcran: Point2D[][], ecart = 9, angleDeg = 45) {
+// `vue` (px) : partie visible, au-delà de laquelle rien n'est tracé.
+export function tracerHachures(
+  g: Graphics,
+  anneauxEcran: Point2D[][],
+  ecart = 9,
+  angleDeg = 45,
+  vue?: { largeur: number; hauteur: number },
+) {
   const a = (angleDeg * Math.PI) / 180
   const dir = { x: Math.cos(a), y: Math.sin(a) } // direction des hachures
   const nor = { x: -Math.sin(a), y: Math.cos(a) } // axe de balayage (⊥)
@@ -189,6 +198,11 @@ export function tracerHachures(g: Graphics, anneauxEcran: Point2D[][], ecart = 9
     const c = p.x * nor.x + p.y * nor.y
     if (c < min) min = c
     if (c > max) max = c
+  }
+  if (vue) {
+    const coins = [0, vue.largeur].flatMap((x) => [0, vue.hauteur].map((y) => x * nor.x + y * nor.y))
+    min = Math.max(min, Math.min(...coins))
+    max = Math.min(max, Math.max(...coins))
   }
   for (let c = Math.ceil(min / ecart) * ecart; c < max; c += ecart) {
     const inters: number[] = []
@@ -257,6 +271,101 @@ export function dessinerZone(
     width: selectionnee ? 3 : 1,
     color: selectionnee ? COULEUR_SELECTION : assombrir(couleur),
   })
+}
+
+export interface OptionsContexte {
+  selectionnee: boolean
+  // Sens du vent à l'écran, pour une trame de vent.
+  vent?: Point2D | null
+  ecart: number
+  vue?: { largeur: number; hauteur: number }
+}
+
+const ECART_VENT = 34
+
+// Zone du territoire (spec 15.3) : aplat pour un terrain ou un pôle ; pour une
+// contrainte, trame sur un lavis à peine teinté, qui laisse lire ce qu'elle recouvre.
+export function dessinerZoneContexte(
+  g: Graphics,
+  geometrie: Geometrie,
+  nature: string,
+  icone: IconeRendu,
+  camera: Camera,
+  { selectionnee, vent, ecart, vue }: OptionsContexte,
+) {
+  if (geometrie.type !== 'polygone') return
+  const [points, ...trous] = anneaux(geometrie).map((a) => a.map(([x, y]) => mondeVersEcran({ x, y }, camera)))
+  const opacite = icone.trame ? 0.07 : nature === 'terrain' ? 0.62 : 0.34
+  tracerPolyligne(g, points, true)
+  g.fill({ color: icone.couleur, alpha: opacite })
+  if (trous.length > 0) {
+    for (const trou of trous) tracerPolyligne(g, trou, true)
+    g.cut()
+  }
+  const contours = [points, ...trous]
+  if (icone.trame === 'vent') {
+    const angle = vent ? (Math.atan2(vent.y, vent.x) * 180) / Math.PI : 0
+    tracerHachures(g, contours, ECART_VENT, angle, vue)
+    g.stroke({ width: 1.2, color: icone.couleur, alpha: 0.6 })
+    if (vent) dessinerFlecheVent(g, pointReference(geometrie), vent, icone.couleurContour, camera)
+  } else if (icone.trame) {
+    tracerHachures(g, contours, ecart, icone.angle ?? 45, vue)
+    if (icone.trame === 'croisees') tracerHachures(g, contours, ecart, (icone.angle ?? 45) + 90, vue)
+    g.stroke({ width: 1.2, color: icone.couleur, alpha: 0.65 })
+  }
+  for (const anneau of contours) {
+    // Contrainte : contour tireté, pour ne pas se lire comme une limite de propriété.
+    if (icone.trame) tracerPolylignePointillee(g, [...anneau, anneau[0]], 7, 5)
+    else tracerPolyligne(g, anneau, true)
+  }
+  g.stroke({
+    width: selectionnee ? 3.5 : nature === 'terrain' ? 2.2 : 1.5,
+    color: selectionnee ? COULEUR_SELECTION : icone.couleurContour,
+    join: 'round',
+  })
+}
+
+function dessinerFlecheVent(g: Graphics, centre: Point2D, vent: Point2D, couleur: number, camera: Camera) {
+  const c = mondeVersEcran(centre, camera)
+  const n = Math.hypot(vent.x, vent.y) || 1
+  const [ux, uy] = [vent.x / n, vent.y / n]
+  const bout = (d: number, l = 0) => ({ x: c.x + ux * d - uy * l, y: c.y + uy * d + ux * l })
+  tracerPolyligne(g, [bout(-30), bout(20)])
+  g.stroke({ width: 5, color: couleur, cap: 'round' })
+  tracerPolyligne(g, [bout(34), bout(14, 11), bout(14, -11)], true)
+  g.fill(couleur)
+}
+
+// Échange entre deux lieux : flèche pleine, d'autant plus épaisse que la quantité est
+// grande ; tiretée tant qu'elle n'est pas chiffrée. Liseré clair sur les fonds chargés.
+export function dessinerFlecheEchange(
+  g: Graphics,
+  points: Point2D[],
+  couleur: number,
+  epaisseur: number | undefined,
+  selectionnee: boolean,
+) {
+  if (points.length < 2) return
+  const w = epaisseur ?? 2.5
+  const col = selectionnee ? COULEUR_SELECTION : couleur
+  const fin = points[points.length - 1]
+  const tete = Math.max(11, w * 2.1)
+  // Direction prise à la base de la pointe : les derniers pas d'un arc sont courts.
+  const avant = [...points].reverse().find((p) => Math.hypot(p.x - fin.x, p.y - fin.y) >= tete) ?? points[0]
+  const angle = Math.atan2(fin.y - avant.y, fin.x - avant.x)
+  const corps = points.filter((p) => Math.hypot(p.x - fin.x, p.y - fin.y) > tete * 0.8)
+  corps.push({ x: fin.x - tete * 0.8 * Math.cos(angle), y: fin.y - tete * 0.8 * Math.sin(angle) })
+  tracerPolyligne(g, corps)
+  g.stroke({ width: w + 3, color: 0xfdfbf5, alpha: 0.85, join: 'round' })
+  if (epaisseur === undefined) tracerPolylignePointillee(g, corps, 9, 6)
+  else tracerPolyligne(g, corps)
+  g.stroke({ width: selectionnee ? w + 1.5 : w, color: col, join: 'round' })
+  g.poly([
+    fin.x, fin.y,
+    ...[0.42, -0.42].flatMap((d) => [fin.x - tete * 1.25 * Math.cos(angle + d), fin.y - tete * 1.25 * Math.sin(angle + d)]),
+  ])
+  g.fill(col)
+  g.stroke({ width: 1.2, color: 0xfdfbf5, join: 'round' })
 }
 
 // Zone de sol : teinte de sa texture, contour en points pour ne pas se confondre

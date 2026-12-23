@@ -1,6 +1,13 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .catalogue_territoire import (
+    CATEGORIES_TERRITOIRE,
+    COMMUNS_AUX_ECHELLES,
+    DEUX_ECHELLES,
+    TYPES_FLUX_TERRITOIRE,
+    TYPES_TERRITOIRE,
+)
 from .models import (
     Annotation,
     CategorieMenu,
@@ -49,6 +56,7 @@ CATEGORIES_MENU = [
     ("energie", "Énergie", 7),
     ("zone", "Zone", 8),
     ("topologie", "Topologie", 9),
+    *CATEGORIES_TERRITOIRE,
 ]
 
 # Couverture du sol d'une zone permacole → ce qu'elle recouvre (infobulle de chaque choix).
@@ -586,6 +594,9 @@ TYPES_CATALOGUE: list[dict] = [
         "categories_menu": [],
     },
 ]
+TYPES_CATALOGUE = [
+    {**t, "echelles": DEUX_ECHELLES} if t["slug"] in COMMUNS_AUX_ECHELLES else t for t in TYPES_CATALOGUE
+] + TYPES_TERRITOIRE
 
 TYPES_FLUX = [
     ("paillage", "Paillage", "kg"),
@@ -593,6 +604,7 @@ TYPES_FLUX = [
     ("aromates", "Aromates", "botte"),
     ("nourriture", "Nourriture", "kg"),
     ("transport_acces", "Transport / accès", "passage"),
+    *TYPES_FLUX_TERRITOIRE,
 ]
 
 

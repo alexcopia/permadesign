@@ -616,3 +616,52 @@ En lecture, la fiche Élément désactive les champs de conception, et le menu c
 - Stockage des points de contrôle de courbe (mode ligne courbe) : polyligne échantillonnée seule, ou conservation aussi des points de contrôle d'origine.
 - Vue de comparaison entre scénarios (12.18), différée au-delà du MVP.
 - Production des icônes définitives de catalogue, au-delà des icônes de substitution retenues pour le MVP (13.3).
+
+## 15. Territoires
+
+Échelle au-dessus du terrain, pour les grands propriétaires fonciers et les collectivités : une carte délimitée (domaine, commune, bassin versant) où figurent des terrains.
+
+### 15.1 Un terrain d'une autre échelle
+
+- Un territoire est un `Terrain` dont l'`echelle` vaut `territoire` : relief, scénarios, versions, partage, verrou d'édition et calculs d'eau sont ceux d'un terrain. L'échelle est choisie à la création et ne change plus.
+- La taille de cellule est réglée d'office sur l'étendue (environ 50 cellules de large). La carte s'ouvre en vue du dessus.
+- Chaque type du catalogue dit à quelles `echelles` il se pose.
+- Un territoire n'est ni évalué ni noté : pas d'indicateurs de design, ni de fleur permacole.
+
+### 15.2 Terrains intégrés
+
+- À la création, puis à tout moment, le logiciel propose les terrains situés dans les limites, au moins en partie, et que l'utilisateur peut lire. Ceux qu'il valide deviennent des **boîtes grises** nommées d'après le terrain (type `terrain_integre`).
+- Le nom et les limites d'une boîte suivent le terrain et ne se modifient que là. Retirer un terrain ne le supprime pas ; réintégré dans les 30 jours, il retrouve ses ressources et ses flux.
+- Le propriétaire du territoire intègre et retire ; celui d'un terrain peut en retirer le sien. Intégrer un terrain n'en donne pas l'accès : l'ouvrir demande les droits habituels.
+- On ouvre un terrain depuis la carte (double-clic, ou sa fiche). Le fil d'Ariane devient « Mes territoires › Territoire › Terrain », et cliquer sur le territoire ramène à sa carte.
+
+### 15.3 Sémiologie et perspectives
+
+| Moyen | Ce qu'il dit |
+|---|---|
+| Couleur de l'aplat | nature d'une zone (terrain en gris, pôles) |
+| Épaisseur et tireté | rang d'une voie ou d'une limite, état d'un corridor écologique |
+| Trames et hachures | contraintes superposées : une orientation par risque, plus serrée quand l'aléa est fort |
+| Flèches pondérées | échanges, d'autant plus épais que la quantité annuelle est grande |
+
+- **Secteurs** : vents dominants (orientés d'après leur origine), incendie, inondation, autre risque, ombres portées.
+- **Continuités écologiques** (trame verte et bleue) : haies, bandes boisées, mares en bordure, corridors.
+- **Franchissements d'eau** : exutoires de baissière, trop-pleins de mare, fossés à la limite d'un terrain.
+- **Communs** : retenue collinaire, plateforme de compostage, pépinière, atelier de transformation, stockage, méthanisation. **Pôles** : transformation, énergie, réservoir de biodiversité, bassin de consommation.
+- Une perspective peut être **isolée** : elle reste seule affichée, avec les terrains pour repère, et la barre de construction n'en montre que les outils. C'est ainsi que se travaillent les keylines et baissières.
+
+### 15.4 Échanges
+
+- Chaque terrain, commun ou pôle expose des **connecteurs** : ressources en surplus ou en besoin, avec quantité, unité et période.
+- Le bilan est tenu par ressource et par unité, ramené à l'année. Un besoin n'est couvert que par un flux chiffré qui y arrive.
+- Le logiciel propose de relier les surplus aux besoins, du plus proche au plus lointain.
+
+### 15.5 Ombres portées
+
+Calculées à la demande d'après le relief (territoire et 300 m autour) et la hauteur des grands bâtiments, pour une saison et une part minimale du jour à l'ombre. Le résultat est posé en zones, modifiables, et remplace le calcul précédent de la même saison.
+
+### 15.6 Éléments vus d'une carte à l'autre
+
+- Sur un **terrain**, ce que le scénario de référence du territoire pose dans ses limites apparaît dans un calque à part, découpé à ces limites. Sur un **territoire**, chaque terrain montre ses interfaces : sorties d'eau, haies et mares en bordure.
+- Ces éléments ne se modifient que sur leur carte d'origine, ne sont jamais enregistrés avec l'autre, et n'apparaissent pas dans ses versions.
+- Ils sont informatifs : ils n'entrent ni dans l'évaluation, ni dans le terrassement, ni dans les calculs d'eau du terrain.

@@ -17,6 +17,7 @@ export function FicheSurvol({
   elements,
   tailleCelluleM,
   unites,
+  territoire,
   baissiere,
 }: {
   element: ElementScenario
@@ -27,6 +28,8 @@ export function FicheSurvol({
   elements: ElementScenario[]
   tailleCelluleM: number
   unites: SystemeUnites
+  // Sur un territoire, il n'y a pas de zone permacole à situer.
+  territoire: boolean
   baissiere?: Baissiere
 }) {
   const mesure = mesureGeometrie(e.geometrie)
@@ -69,11 +72,19 @@ export function FicheSurvol({
           ⚠ {textePenteInversee(p)}
         </div>
       ))}
-      <div className="survol-ligne">
-        {estSol
-          ? `Sol : ${etiquetteSol(e)}`
-          : `Zone permacole : ${numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}`}
-      </div>
+      {e.provenance ? (
+        <div className="survol-ligne">
+          {e.provenance.echelle === 'territoire' ? 'Territoire' : 'Terrain'} : {e.provenance.nom}
+        </div>
+      ) : (
+        (estSol || !territoire) && (
+          <div className="survol-ligne">
+            {estSol
+              ? `Sol : ${etiquetteSol(e)}`
+              : `Zone permacole : ${numZone != null ? `Z${numZone.toLocaleString('fr-FR')}` : '—'}`}
+          </div>
+        )
+      )}
       {e.description && <div className="survol-desc">{e.description}</div>}
     </div>
   )

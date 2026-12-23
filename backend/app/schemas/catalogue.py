@@ -24,6 +24,7 @@ class TypeCatalogueOut(BaseModel):
     fixe_toolbar: bool
     masque_toolbar: bool
     categories_menu: list[str]
+    echelles: list[str]
 
 
 class CatalogueOut(BaseModel):

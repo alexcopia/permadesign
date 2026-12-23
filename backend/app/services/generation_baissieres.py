@@ -10,7 +10,7 @@ from . import avancement, baissieres, trace_baissieres
 from . import elements as elements_service
 from .erreurs import ConflitError, ValidationMetierError
 from .modele_terrain import LINEAIRES, TERRASSEMENT, Patch, calculer_element, forme_locale, ouvrages, surface
-from .reperes import local_vers_grille
+from .reperes import decimales_grille, local_vers_grille
 
 # Ce qu'une baissière ne traverse pas, outre les ouvrages déjà creusés.
 EMPRISES = {"mare", "serre", "poulailler"}
@@ -86,9 +86,10 @@ def generer(session: Session, zone_id: int, ecraser_retouches: bool) -> dict:
         elements_service.supprimer_element(session, id_)
     session.expire(zone.scenario, ["elements"])
     creees = []
+    decimales = decimales_grille(terrain.taille_cellule_m)
     for trace in resultat.traces:
         points = [
-            [round(c, 2) for c in local_vers_grille(float(e), float(n), terrain.taille_cellule_m, terrain.rotation_deg)]
+            [round(c, decimales) for c in local_vers_grille(float(e), float(n), terrain.taille_cellule_m, terrain.rotation_deg)]
             for e, n in trace.points
         ]
         element = elements_service.creer_element(

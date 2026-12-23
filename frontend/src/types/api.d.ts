@@ -333,6 +333,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terrains/{terrain_id}/terrains-candidats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister Candidats
+         * @description Terrains intégrés au territoire, et ceux situés dans ses limites.
+         */
+        get: operations["lister_candidats_terrains__terrain_id__terrains_candidats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/terrains-integres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Integrer Terrains */
+        post: operations["integrer_terrains_terrains__terrain_id__terrains_integres_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/terrains-integres/{terrain_integre_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retirer Terrain
+         * @description Par le propriétaire du territoire, ou par celui du terrain, qui reprend le sien.
+         */
+        delete: operations["retirer_terrain_terrains__terrain_id__terrains_integres__terrain_integre_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/territoires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Territoires Du Terrain */
+        get: operations["territoires_du_terrain_terrains__terrain_id__territoires_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terrains/{terrain_id}/elements-associes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elements Associes
+         * @description Éléments d'autres cartes, en lecture seule (ids négatifs) : sur un terrain, ceux
+         *     de ses territoires ; sur un territoire, les interfaces de ses terrains.
+         */
+        get: operations["elements_associes_terrains__terrain_id__elements_associes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scenarios/{scenario_id}/ombres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculer Ombres
+         * @description Pose les ombres portées par le relief et les grands bâtiments.
+         */
+        post: operations["calculer_ombres_scenarios__scenario_id__ombres_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/terrains/{terrain_id}/scenarios": {
         parameters: {
             query?: never;
@@ -1877,6 +1992,7 @@ export interface components {
             couleur_secondaire?: string | null;
             derniere_capture?: components["schemas"]["GeometrieSnapshotOut"] | null;
             dernier_rendement?: components["schemas"]["RendementSnapshotOut"] | null;
+            provenance?: components["schemas"]["ProvenanceOut"] | null;
         };
         /** ElementUpdate */
         ElementUpdate: {
@@ -2398,6 +2514,11 @@ export interface components {
             /** Sequence */
             sequence: number;
         };
+        /** IntegrationRequest */
+        IntegrationRequest: {
+            /** Terrain Ids */
+            terrain_ids: number[];
+        };
         /** JetonIntegrationCreate */
         JetonIntegrationCreate: {
             /** Nom */
@@ -2610,6 +2731,30 @@ export interface components {
             /** Points Negatifs */
             points_negatifs: string[];
         };
+        /**
+         * OmbresOut
+         * @description De quoi annuler le calcul.
+         */
+        OmbresOut: {
+            /** Creees */
+            creees: number[];
+            /** Supprimees */
+            supprimees: number[];
+        };
+        /** OmbresRequest */
+        OmbresRequest: {
+            /**
+             * Saison
+             * @default Hiver
+             * @enum {string}
+             */
+            saison: "Hiver" | "Équinoxe" | "Été";
+            /**
+             * Part Jour Pct
+             * @default 50
+             */
+            part_jour_pct: number;
+        };
         /** PartageIn */
         PartageIn: {
             /** Email */
@@ -2805,6 +2950,27 @@ export interface components {
             version: string;
             /** Inchangee Depuis */
             inchangee_depuis: string | null;
+        };
+        /**
+         * ProvenanceOut
+         * @description Carte d'où vient un élément montré ici en lecture seule.
+         */
+        ProvenanceOut: {
+            /** Terrain Id */
+            terrain_id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Echelle
+             * @enum {string}
+             */
+            echelle: "terrain" | "territoire";
+            /** Scenario Id */
+            scenario_id: number | null;
+            /** Element Id */
+            element_id: number;
         };
         /**
          * RapportConfigOut
@@ -3125,10 +3291,40 @@ export interface components {
             /** General */
             general: boolean;
         };
+        /**
+         * TerrainCandidatOut
+         * @description Terrain intégré au territoire, ou qui peut l'être.
+         */
+        TerrainCandidatOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Surface M2 */
+            surface_m2: number;
+            /** Mien */
+            mien: boolean;
+            /** Proprietaire */
+            proprietaire: string | null;
+            /** Part Incluse */
+            part_incluse: number;
+            /** Entier */
+            entier: boolean;
+            /** Integre */
+            integre: boolean;
+        };
         /** TerrainCreate */
         TerrainCreate: {
             /** Nom */
             nom: string;
+            /**
+             * Echelle
+             * @default terrain
+             * @enum {string}
+             */
+            echelle: "terrain" | "territoire";
             /** Code */
             code?: string | null;
             /** Ancrage Lat */
@@ -3149,6 +3345,11 @@ export interface components {
             nom: string;
             /** Code */
             code: string;
+            /**
+             * Echelle
+             * @enum {string}
+             */
+            echelle: "terrain" | "territoire";
             /** Ancrage Lat */
             ancrage_lat: number;
             /** Ancrage Lon */
@@ -3175,6 +3376,23 @@ export interface components {
             taille_cellule_m?: number | null;
             /** Rotation Deg */
             rotation_deg?: number | null;
+        };
+        /** TerritoireDuTerrainOut */
+        TerritoireDuTerrainOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Nom */
+            nom: string;
+            /** Surface M2 */
+            surface_m2: number;
+            /** Mien */
+            mien: boolean;
+            /** Proprietaire */
+            proprietaire: string | null;
+            /** Accessible */
+            accessible: boolean;
         };
         /** TokenOut */
         TokenOut: {
@@ -3212,6 +3430,8 @@ export interface components {
             masque_toolbar: boolean;
             /** Categories Menu */
             categories_menu: string[];
+            /** Echelles */
+            echelles: string[];
         };
         /** TypeFluxOut */
         TypeFluxOut: {
@@ -4162,6 +4382,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PedologieOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lister_candidats_terrains__terrain_id__terrains_candidats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerrainCandidatOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    integrer_terrains_terrains__terrain_id__terrains_integres_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerrainCandidatOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retirer_terrain_terrains__terrain_id__terrains_integres__terrain_integre_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+                terrain_integre_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    territoires_du_terrain_terrains__terrain_id__territoires_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerritoireDuTerrainOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    elements_associes_terrains__terrain_id__elements_associes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terrain_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElementOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculer_ombres_scenarios__scenario_id__ombres_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmbresRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmbresOut"];
                 };
             };
             /** @description Validation Error */

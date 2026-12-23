@@ -1,9 +1,11 @@
 """Catalogue de types en base (extensible en back-office, pas dans l'UI — spec 12.13)."""
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import CategorieMenu, TypeCatalogue
+from ..schemas.element import Connecteur
 from .erreurs import IntrouvableError, ValidationMetierError
 
 
@@ -68,7 +70,18 @@ def valider_attributs(type_catalogue: TypeCatalogue, attributs: dict) -> dict:
             )
         if type_champ == "reference" and not isinstance(valeur, (str, int)):
             raise ValidationMetierError(f"Attribut '{cle}' : référence (identifiant) attendue")
+        if type_champ == "connecteurs":
+            normalises[cle] = _connecteurs(cle, valeur)
     return normalises
+
+
+def _connecteurs(cle: str, valeur) -> list[dict]:
+    if not isinstance(valeur, list):
+        raise ValidationMetierError(f"Attribut '{cle}' : liste attendue")
+    try:
+        return [Connecteur.model_validate(c).model_dump() for c in valeur]
+    except ValidationError as exc:
+        raise ValidationMetierError(f"Attribut '{cle}' : ressource échangeable invalide") from exc
 
 
 def normaliser_nombre(valeur: float, champ: dict) -> float:

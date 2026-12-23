@@ -18,7 +18,9 @@ export function MenuElement({
   raisonLecture,
   raisonElement,
   raisonPlan,
+  raisonCopie,
   commentable,
+  raisonCommentaire,
   onCommenter,
   onCopier,
   onColler,
@@ -45,10 +47,14 @@ export function MenuElement({
   raisonLecture: string | null
   // Pourquoi cet élément-ci ne peut être supprimé, stylo tenu ou non ; null sinon.
   raisonElement: string | null
-  // Pourquoi on ne peut pas éditer à la souris sur le plan (coller) ; null sinon.
+  // Pourquoi on ne peut pas coller à cet endroit du plan ; null sinon.
   raisonPlan: string | null
+  // Pourquoi l'élément ne se copie pas (il vient d'une autre carte) ; null sinon.
+  raisonCopie: string | null
   // Faux en consultation d'une version : les commentaires visent le scénario vivant.
   commentable: boolean
+  // Pourquoi il ne se commente pas, version consultée mise à part.
+  raisonCommentaire: string | null
   onCommenter: () => void
   onCopier: () => void
   onColler: () => void
@@ -67,7 +73,6 @@ export function MenuElement({
   onFermer: () => void
 }) {
   const lecture = raisonLecture !== null
-  const raisonCollage = raisonLecture ?? raisonPlan
   const [sous, setSous] = useState<'ajouter' | 'retirer' | null>(null)
 
   useEffect(() => {
@@ -121,6 +126,8 @@ export function MenuElement({
         <button
           type="button"
           className="menu-action"
+          disabled={raisonCopie !== null}
+          title={raisonCopie ?? undefined}
           onMouseEnter={() => setSous(null)}
           onClick={() => {
             onCopier()
@@ -134,8 +141,8 @@ export function MenuElement({
       <button
         type="button"
         className="menu-action"
-        disabled={pressePapierVide || raisonCollage !== null}
-        title={raisonCollage ?? undefined}
+        disabled={pressePapierVide || raisonPlan !== null}
+        title={raisonPlan ?? undefined}
         onMouseEnter={() => setSous(null)}
         onClick={() => {
           onColler()
@@ -169,7 +176,7 @@ export function MenuElement({
             title={
               commentable
                 ? 'Commentaire signé à l’intention des designers (possible en lecture)'
-                : 'Version consultée : commentez le scénario lui-même'
+                : (raisonCommentaire ?? 'Version consultée : commentez le scénario lui-même')
             }
             onMouseEnter={() => setSous(null)}
             onClick={() => {

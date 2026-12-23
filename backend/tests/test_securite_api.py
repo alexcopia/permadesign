@@ -85,6 +85,7 @@ CORPS = {
         "geometrie": {"type": "polygone", "points": [[0, 0], [1, 0], [1, 1]]},
     },
     ("POST", "/terrains/{terrain_id}/scenarios"): {"nom": "S"},
+    ("POST", "/terrains/{terrain_id}/terrains-integres"): {"terrain_ids": [1]},
     ("PUT", "/terrains/{terrain_id}/limites"): {"contour": [[0, 0], [1, 0], [1, 1]]},
     ("PUT", "/terrains/{terrain_id}/climat"): {
         "zone": "Océanique", "code_koppen": "Cfb", "rusticite_usda": "8b",
@@ -127,7 +128,7 @@ def test_chaque_ressource_privee_refuse_un_intrus(api, fabrique):
             "signalement_id": premier(Signalement),
             "commentaire_id": premier(Commentaire),
             # Sous-ressources : la garde du parent s'applique avant leur recherche.
-            "version_id": 1, "jeton_id": 1, "user_id": 1,
+            "version_id": 1, "jeton_id": 1, "user_id": 1, "terrain_integre_id": 1,
         }
         element_terrain = premier(Element, Element.terrain_id == 1)
         # Suppressions à annuler : un élément du scénario, un du terrain.

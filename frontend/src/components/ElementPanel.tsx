@@ -24,10 +24,14 @@ import { useSupprimerElements } from '../state/suppressionElements'
 import { useUIStore } from '../state/uiStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BAISSIERE, nomAffiche, REGLAGES_TRACE, ZONE_BAISSIERES } from '../utils/baissieres'
+import { connecteurs } from '../utils/echanges'
 import { ZONE_SOL } from '../utils/sols'
+import { estContexte, estTerritoire, posableA, TERRAIN_INTEGRE } from '../utils/territoire'
 import { Aide } from './Aide'
 import { BoutonCommentairesElement, CommentairesElement } from './Commentaires'
+import { ChampConnecteurs } from './ChampConnecteurs'
 import { FicheBaissiere, FicheZoneBaissieres } from './FicheBaissiere'
+import { EnteteTerrainIntegre, FicheAssocie } from './FicheTerritoire'
 import { HydrauliqueDeBaissiere, HydrauliqueDeZone } from './HydrauliqueBaissieres'
 import { RessourcesLiees } from './RessourcesLiees'
 import { TextureModal } from './TextureModal'
@@ -48,7 +52,7 @@ const LIBELLES_ERP: Record<CategorieErp, string> = {
 interface ChampAttribut {
   cle: string
   libelle?: string
-  type: 'texte' | 'nombre' | 'booleen' | 'liste' | 'reference'
+  type: 'texte' | 'nombre' | 'booleen' | 'liste' | 'reference' | 'connecteurs'
   unite?: string
   choix?: string[]
   // Ce que recouvre chaque choix, en infobulle sur sa ligne.
@@ -206,6 +210,7 @@ export function ElementPanel({
       </div>
     )
   }
+  if (element.provenance) return <FicheAssocie scenario={scenario} catalogue={catalogue} element={element} />
   const commentable = scenario.version_consultee == null
   if (commentable && commentairesDe === element.id) {
     return <CommentairesElement scenario={scenario} element={element} onFermer={() => setCommentairesDe(null)} />
@@ -276,6 +281,8 @@ function DetailElement({
   // Zone : repère, toujours GNR. Sa catégorie ERP n'apprend rien, on la tait.
   const estZone = type?.est_zone != null
   const estSol = element.type_catalogue === ZONE_SOL
+  const terrainIntegre = element.type_catalogue === TERRAIN_INTEGRE
+  const territoire = estTerritoire(terrain)
 
   const [nom, setNom] = useState(element.nom ?? '')
   const [description, setDescription] = useState(element.description ?? '')
@@ -288,9 +295,10 @@ function DetailElement({
   const demandeTexture = useUIStore((s) => s.demandeTexture)
   const setDemandeTexture = useUIStore((s) => s.setDemandeTexture)
   const [texModal, setTexModal] = useState<null | 'primaire' | 'secondaire'>(null)
-  // La couleur d'une zone de sol dit sa texture.
+  // La couleur d'une zone de sol dit sa texture ; celle d'une zone de contexte, sa nature.
   const estSurface =
     !estSol &&
+    !estContexte(type) &&
     (element.geometrie.type === 'polygone' ||
       element.geometrie.type === 'cercle' ||
       element.geometrie.type === 'ellipse')
@@ -347,6 +355,15 @@ function DetailElement({
     const valeur = attributs[champ.cle]
     const libelle = champ.libelle ?? champ.cle
     const grise = enCalcul(`attributs.${champ.cle}`)
+    if (champ.type === 'connecteurs') {
+      return (
+        <ChampConnecteurs
+          key={champ.cle}
+          valeur={connecteurs(element)}
+          onChange={(c) => enregistrerAttributs({ ...attributs, [champ.cle]: c })}
+        />
+      )
+    }
     if (champ.type === 'booleen') {
       return (
         <label key={champ.cle} className="champ-booleen">
@@ -457,6 +474,9 @@ function DetailElement({
   return (
     <div>
       {/* Portrait de l'élément, façon fiche d'unité. */}
+      {terrainIntegre ? (
+        <EnteteTerrainIntegre scenario={scenario} catalogue={catalogue} element={element} />
+      ) : (
       <div className="fiche-portrait">
         <VignetteType type={type} taille={72} />
         <div className="fiche-identite">
@@ -477,10 +497,11 @@ function DetailElement({
           </span>
         </div>
       </div>
+      )}
       {messageEdition && (
         <p className={`hint${peutEditer ? '' : ' lecture-seule'}`}>{messageEdition}</p>
       )}
-      {mesure && (
+      {mesure && !terrainIntegre && (
         <p>
           {mesure.type === 'aire' ? 'Surface' : 'Longueur'} :{' '}
           <strong>
@@ -491,7 +512,7 @@ function DetailElement({
       <FicheBaissiere scenario={scenario} element={element} />
       {/* Le tracé en place, pas celui qui se calcule. */}
       {estZoneBaissieres && <FicheZoneBaissieres scenario={scenario} zone={elementServeur} peutEditer={peutEditer} />}
-      {!estSol && (
+      {!estSol && !territoire && (
         <p className="hint">
           Zone permacole : {zoneNumero != null ? `Z${zoneNumero.toLocaleString('fr-FR')}` : '—'}
           {element.zones_fonctionnelles_ids.length > 0 &&
@@ -543,6 +564,7 @@ function DetailElement({
         </p>
       )}
       <fieldset className={`fieldset-edition${enRetrace ? ' en-calcul' : ''}`} disabled={!peutEditer || enRetrace}>
+        {!terrainIntegre && (
         <label>
           Nom
           <input
@@ -556,6 +578,7 @@ function DetailElement({
             }
           />
         </label>
+        )}
         <label>
           Description
           <textarea
@@ -592,7 +615,9 @@ function DetailElement({
                 .filter(
                   (t) =>
                     t.slug === 'element_libre' ||
-                    (!t.masque_toolbar && t.slug !== ZONE_SOL && t.primitives.includes(element.primitive_geometrique)),
+                    (!t.masque_toolbar &&
+                      t.slug !== ZONE_SOL &&
+                      posableA(t, terrain?.echelle ?? 'terrain') && t.primitives.includes(element.primitive_geometrique)),
                 )
                 .map((t) => (
                   <option key={t.slug} value={t.slug}>
@@ -625,16 +650,16 @@ function DetailElement({
             </select>
           </label>
         )}
-        {!estZone && <EvaluationRegroupement element={element} elements={scenario.elements} />}
+        {!estZone && !territoire && <EvaluationRegroupement element={element} elements={scenario.elements} />}
 
         {schema.length > 0 && (
           <>
-            <h3>Attributs</h3>
+            <h3>{terrainIntegre ? 'Ressources échangeables' : 'Attributs'}</h3>
             {schema.map((c) => rendreChamp(c))}
           </>
         )}
 
-        {!estSol && element.geometrie.type === 'polygone' && (
+        {!estSol && !terrainIntegre && element.geometrie.type === 'polygone' && (
           <ArrondiAngles scenario={scenario} element={element} />
         )}
         <PartiesSoustraites scenario={scenario} element={element} />
@@ -769,9 +794,9 @@ function DetailElement({
         />
       )}
 
-      <RessourcesLiees scenario={scenario} element={element} />
+      {!terrainIntegre && <RessourcesLiees scenario={scenario} element={element} />}
 
-      {!estSol && (
+      {!estSol && !territoire && (
         <>
           <h3>Capture terrain</h3>
           {element.derniere_capture ? (
@@ -806,12 +831,13 @@ function DetailElement({
           <button
             type="button"
             className="danger"
+            title={terrainIntegre ? 'Le terrain n’est pas supprimé : il n’apparaît plus sur cette carte' : undefined}
             onClick={() => {
               supprimer.mutate([element.id])
               setSelection([])
             }}
           >
-            Supprimer
+            {terrainIntegre ? 'Retirer du territoire' : 'Supprimer'}
           </button>
         </>
       )}

@@ -32,6 +32,7 @@ import { useUIStore } from '../state/uiStore'
 import { ZONE_BAISSIERES } from '../utils/baissieres'
 import { DECALAGE_COPIE, proprietesCopie } from '../utils/copie'
 import { ZONE_SOL } from '../utils/sols'
+import { type Cible, propres, raisonProtection, TERRAIN_INTEGRE } from '../utils/territoire'
 import { cleAnnotation } from '../utils/visibiliteLocale'
 import { arrondir, pointReference } from './geometrieUtils'
 import { vueTropLoin } from './lod'
@@ -53,11 +54,10 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   const enregistrer = useHistoriqueStore((s) => s.enregistrer)
   const queryClient = useQueryClient()
   const solsModifiables = useSolsModifiables(scenario.terrain_id)
-  // Stylo mis à part : les zones de sol sont réservées au propriétaire du terrain.
-  const peutModifier = useCallback(
-    (typeCatalogue: string) => typeCatalogue !== ZONE_SOL || solsModifiables,
-    [solsModifiables],
-  )
+  // Stylo mis à part : zones de sol réservées au propriétaire du terrain, terrains
+  // intégrés et éléments d'une autre carte intouchables d'ici.
+  const protection = useCallback((cible: Cible) => raisonProtection(cible, solsModifiables), [solsModifiables])
+  const peutModifier = useCallback((cible: Cible) => protection(cible) === null, [protection])
 
   // Historise un lot d'éléments créés (annuler = suppression, refaire =
   // restauration avec les mêmes ids).
@@ -109,13 +109,20 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
 
   // Supprime des éléments (annuler = restauration).
   const supprimer = useCallback(
-    (ids: number[]) => {
+    (ids: number[]): boolean => {
       const existants = ids.filter((id) =>
-        scenario.elements.some((e) => e.id === id && peutModifier(e.type_catalogue)),
+        scenario.elements.some((e) => e.id === id && peutModifier(e)),
       )
-      if (existants.length > 0) supprimerLot(existants)
+      if (existants.length > 0) {
+        supprimerLot(existants)
+        return true
+      }
+      const refuse = scenario.elements.find((e) => ids.includes(e.id))
+      const raison = refuse && protection(refuse)
+      if (raison) useUIStore.getState().afficherBulle(raison, null)
+      return !raison
     },
-    [scenario.elements, supprimerLot, peutModifier],
+    [scenario.elements, supprimerLot, peutModifier, protection],
   )
 
   // Supprime un flux (annuler = restauration).
@@ -179,14 +186,14 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   // Copie la sélection courante dans le presse-papier (snapshots de propriétés).
   const copierSelection = useCallback(() => {
     const ids = useUIStore.getState().selectionIds
-    const aCopier = scenario.elements.filter((e) => ids.includes(e.id))
+    const aCopier = propres(scenario.elements).filter((e) => ids.includes(e.id) && e.type_catalogue !== TERRAIN_INTEGRE)
     if (aCopier.length > 0) useUIStore.getState().copier(aCopier)
   }, [scenario.elements])
 
   // Colle le presse-papier avec un décalage (dx, dy) et sélectionne les copies.
   const collerAvecDecalage = useCallback(
     async (dx: number, dy: number) => {
-      const presse = useUIStore.getState().pressePapier.filter((e) => peutModifier(e.type_catalogue))
+      const presse = useUIStore.getState().pressePapier.filter(peutModifier)
       if (presse.length === 0) return
       const crees: ElementScenario[] = []
       const ids: number[] = []
@@ -306,6 +313,7 @@ export function useActionsCanvas(scenario: ScenarioDetail, editable: boolean) {
   }
 
   return {
+    protection,
     peutModifier,
     creer,
     supprimer,

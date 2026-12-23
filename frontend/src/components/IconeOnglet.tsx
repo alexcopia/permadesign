@@ -26,6 +26,12 @@ const TRACES: Record<PanneauLateral, ReactNode> = {
       <path d="m3 13.5 9 5 9-5" {...trait} />
     </>
   ),
+  echanges: (
+    <>
+      <path d="M4 8.5h13M14 5 17.5 8.5 14 12" {...trait} />
+      <path d="M20 15.5H7M10 12 6.5 15.5 10 19" {...trait} />
+    </>
+  ),
   signalements: (
     <>
       <path d="M12 4 21 19H3z" {...trait} />

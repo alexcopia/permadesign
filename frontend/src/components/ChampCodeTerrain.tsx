@@ -41,7 +41,7 @@ export function ChampCodeTerrain({
   const valide = codeTerrainValide(code)
   return (
     <label>
-      Code du terrain
+      Code
       <div className="champ-code">
         <input
           value={code}

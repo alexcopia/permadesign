@@ -8,6 +8,13 @@ export interface IconeRendu {
   couleurContour: number
   forme: 'cercle' | 'goutte' | 'carre' | 'trait' | 'losange' | 'etoile'
   pointille: boolean
+  // Trait des lignes (px) ; à défaut, celui du plan. Voir utils/semiologie.ts.
+  epaisseur?: number
+  tirets?: [number, number]
+  opacite?: number
+  // Trame d'une zone de contrainte, et son orientation (degrés).
+  trame?: 'hachures' | 'croisees' | 'vent'
+  angle?: number
 }
 
 const DEFAUT: IconeRendu = {
@@ -31,6 +38,9 @@ export function iconeDuType(type: TypeCatalogue | undefined): IconeRendu {
     couleurContour: hexVersNombre(icone.couleur_contour, DEFAUT.couleurContour),
     forme: (icone.forme as IconeRendu['forme']) ?? DEFAUT.forme,
     pointille: Boolean(icone.pointille),
+    ...(typeof icone.epaisseur === 'number' && { epaisseur: icone.epaisseur }),
+    ...(typeof icone.trame === 'string' && { trame: icone.trame as IconeRendu['trame'] }),
+    ...(typeof icone.angle === 'number' && { angle: icone.angle }),
   }
 }
 

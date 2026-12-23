@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css'
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CircleMarker,
@@ -12,8 +12,10 @@ import {
 } from 'react-leaflet'
 
 import { api, type ResultatGeocodage, type TerrainCreate } from '../api/client'
-import { useCreerTerrain } from '../api/hooks'
+import { useCreerTerrain, useTerrains } from '../api/hooks'
 import { codeTerrainValide } from '../utils/codeTerrain'
+import { grilleVersGps } from '../utils/geo'
+import { type Echelle, estTerritoire } from '../utils/territoire'
 import { ChampCodeTerrain } from './ChampCodeTerrain'
 
 type Mode = 'point' | 'parcelle'
@@ -39,8 +41,43 @@ function RecentrerCarte({ cible }: { cible: PositionCible | null }) {
   return null
 }
 
-export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
+// Contours des terrains existants, sur lesquels la carte s'ouvre, pour délimiter un territoire autour d'eux.
+function TerrainsExistants() {
+  const { data: terrains } = useTerrains()
+  const map = useMap()
+  const contours = useMemo(
+    () =>
+      (terrains ?? [])
+        .filter((t) => !estTerritoire(t) && (t.contour?.length ?? 0) >= 3)
+        .map((t) => ({
+          id: t.id,
+          points: t.contour!.map(([x, y]) => {
+            const { lat, lon } = grilleVersGps({ x, y }, t)
+            return [lat, lon] as [number, number]
+          }),
+        })),
+    [terrains],
+  )
+  useEffect(() => {
+    const points = contours.flatMap((c) => c.points)
+    if (points.length > 0) map.fitBounds(points, { padding: [30, 30], maxZoom: 15 })
+  }, [contours, map])
+  return contours.map(({ id, points }) => (
+    <Fragment key={id}>
+      <Polygon
+        positions={points}
+        pathOptions={{ color: '#4d4b45', weight: 1.5, fillColor: '#a7a59c', fillOpacity: 0.5 }}
+        interactive={false}
+      />
+      {/* De loin, un terrain n'est plus qu'un point. */}
+      <CircleMarker center={points[0]} radius={4} pathOptions={{ color: '#4d4b45', fillOpacity: 0.8 }} interactive={false} />
+    </Fragment>
+  ))
+}
+
+export function TerrainCreateModal({ echelle, onClose }: { echelle: Echelle; onClose: () => void }) {
   const creerTerrain = useCreerTerrain()
+  const territoire = echelle === 'territoire'
   const navigate = useNavigate()
 
   const [nom, setNom] = useState('')
@@ -95,13 +132,20 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
     if (!nom.trim()) return
     const data: TerrainCreate =
       mode === 'parcelle'
-        ? { nom: nom.trim(), code: code || null, contour_gps: sommets }
-        : { nom: nom.trim(), code: code || null, ancrage_lat: lat, ancrage_lon: lon }
+        ? { nom: nom.trim(), code: code || null, echelle, contour_gps: sommets }
+        : { nom: nom.trim(), echelle, code: code || null, ancrage_lat: lat, ancrage_lon: lon }
     creerTerrain.mutate(data, {
       // Terrain créé (relief importé) : ajustement des limites sur la 3D.
-      onSuccess: (terrain) => {
+      // Territoire : sa carte s'ouvre sur le choix des terrains à y intégrer.
+      onSuccess: async (terrain) => {
+        if (!territoire) {
+          onClose()
+          navigate(`/terrains/${terrain.id}/limites`)
+          return
+        }
+        const carte = await api.creerScenario(terrain.id, { nom: 'Carte du territoire' }).catch(() => null)
         onClose()
-        navigate(`/terrains/${terrain.id}/limites`)
+        navigate(carte ? `/scenarios/${carte.id}?integrer=1` : `/terrains/${terrain.id}?integrer=1`)
       },
       onError: (e) => setErreur(e instanceof Error ? e.message : 'Erreur de création'),
     })
@@ -116,14 +160,15 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Nouveau terrain</h2>
+        <h2>{territoire ? 'Nouveau territoire' : 'Nouveau terrain'}</h2>
 
         <label>
-          Nom du terrain
-          <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Mon terrain" />
+          {territoire ? 'Nom du territoire' : 'Nom du terrain'}
+          <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder={territoire ? 'Domaine, commune, bassin versant…' : 'Mon terrain'} />
         </label>
         <ChampCodeTerrain nom={nom} code={code} onChange={setCode} suivreNom />
 
+        {!territoire && (
         <div className="bascule mode-terrain">
           <button
             type="button"
@@ -140,6 +185,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
             Point d'ancrage
           </button>
         </div>
+        )}
 
         <div className="geocode-row">
           <input
@@ -177,7 +223,11 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
         )}
 
         <p className="hint">
-          {mode === 'parcelle'
+          {territoire
+            ? `Cliquez sur la carte pour délimiter le territoire (${sommets.length} sommet${
+                sommets.length > 1 ? 's' : ''
+              }, 3 minimum). Vos terrains figurent en gris : ceux que la limite englobe vous seront proposés.`
+            : mode === 'parcelle'
             ? `Cliquez sur la carte pour poser les sommets de la parcelle (${sommets.length} posé${
                 sommets.length > 1 ? 's' : ''
               }, 3 minimum). La grille du terrain épousera cette forme.`
@@ -189,6 +239,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
             attribution='&copy; les contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          {territoire && <TerrainsExistants />}
           <ClicCarte onClic={clicCarte} />
           <RecentrerCarte cible={cible} />
           {mode === 'point' && pointValide && (
@@ -263,7 +314,7 @@ export function TerrainCreateModal({ onClose }: { onClose: () => void }) {
             Annuler
           </button>
           <button type="button" className="primaire" onClick={creer} disabled={!peutCreer}>
-            Créer le terrain
+            {creerTerrain.isPending ? 'Création…' : territoire ? 'Créer le territoire' : 'Créer le terrain'}
           </button>
         </div>
       </div>

@@ -2,7 +2,7 @@ import 'leaflet/dist/leaflet.css'
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CircleMarker, MapContainer, Polygon, TileLayer, useMap } from 'react-leaflet'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import type { ClimatSaisie, PedologieSaisie, Scenario, Terrain } from '../api/client'
 import {
@@ -19,6 +19,7 @@ import {
 } from '../api/hooks'
 import { BarreApplication } from '../cadre/BarreApplication'
 import { CadreApplication } from '../cadre/CadreApplication'
+import { useFilTerrain, useSuffixeTerritoire } from '../state/contexteTerritoire'
 import { useUIStore } from '../state/uiStore'
 import { formatterGps, grilleVersGps, localVersGps, type PointLocal } from '../utils/geo'
 import {
@@ -31,9 +32,11 @@ import {
   perimetre,
 } from '../utils/mesuresTerrain'
 import type { SystemeUnites } from '../state/uiStore'
-import { formatterLongueurM, formatterSurfaceM2 } from '../utils/unites'
-import { trait, urlVue, useEntreesMenuTerrains } from './menuTerrains'
+import { estTerritoire } from '../utils/territoire'
+import { formatSurface, formatterLongueurM } from '../utils/unites'
+import { trait, useEntreesMenuTerrains } from './menuTerrains'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
+import { IntegrationTerrainsModal } from './IntegrationTerrainsModal'
 import { LibelleTerrain } from './LibelleTerrain'
 import { NouveauScenarioModal } from './NouveauScenarioModal'
 import { OrigineCaracterisation } from './OrigineCaracterisation'
@@ -41,6 +44,7 @@ import { PartageModal } from './PartageModal'
 import { PaysageTerrain } from './PaysageTerrain'
 import { Precipitations } from './Precipitations'
 import { TerrainSettingsModal } from './TerrainSettingsModal'
+import { TerrainsDuTerritoire, TerritoiresDuTerrain } from './TerrainsDuTerritoire'
 
 // Fiche d'un terrain : vue intermédiaire entre l'accueil (cartes des terrains)
 // et l'édition d'un scénario. Délimitation, situation sur photo aérienne,
@@ -265,7 +269,7 @@ function FicheInformations({ terrain }: { terrain: Terrain }) {
     <dl className="fiche-infos">
       <Info
         libelle="Surface"
-        valeur={contour ? formatterSurfaceM2(aire(contour), unites) : '—'}
+        valeur={contour ? formatSurface(estTerritoire(terrain))(aire(contour), unites) : '—'}
         detail={contour ? `${nombre(aire(contour) / 10000, 2)} ha` : 'Parcelle non délimitée'}
       />
       <Info
@@ -535,11 +539,12 @@ function TuileScenario({
   onDeriver: () => void
   onDecrire: () => void
 }) {
+  const suffixe = useSuffixeTerritoire()
   const definirReference = useDefinirScenarioReference()
   return (
     <li className={`tuile-scenario${scenario.est_reference ? ' reference' : ''}`}>
       <Link
-        to={`/scenarios/${scenario.id}`}
+        to={`/scenarios/${scenario.id}${suffixe}`}
         className="tuile-scenario-corps"
         title={`Ouvrir « ${scenario.nom} »`}
       >
@@ -567,7 +572,7 @@ function TuileScenario({
         </span>
       </Link>
       <div className="tuile-scenario-actions">
-        <Link to={`/scenarios/${scenario.id}`} className="bouton-lien primaire">
+        <Link to={`/scenarios/${scenario.id}${suffixe}`} className="bouton-lien primaire">
           Ouvrir
         </Link>
         <button
@@ -631,6 +636,11 @@ export function TerrainPage() {
   const [aDecrire, setADecrire] = useState<Scenario | null>(null)
   const [parametresOuverts, setParametresOuverts] = useState(false)
   const menuTerrains = useEntreesMenuTerrains(null)
+  const suffixe = useSuffixeTerritoire()
+  const fil = useFilTerrain(terrain)
+  const territoire = estTerritoire(terrain)
+  const [params, setParams] = useSearchParams()
+  const integration = params.get('integrer') === '1'
 
   const monTerrain = terrain != null && terrain.owner_id === me?.id
   const contour = useMemo(() => (terrain ? contourLocal(terrain) : null), [terrain])
@@ -646,18 +656,18 @@ export function TerrainPage() {
     ...menuTerrains,
     {
       cle: 'fiche',
-      libelle: 'Fiche du terrain',
+      libelle: territoire ? 'Fiche du territoire' : 'Fiche du terrain',
       icone: ICONE_FICHE,
       actif: true,
-      vers: `/terrains/${terrainId}`,
+      vers: `/terrains/${terrainId}${suffixe}`,
     },
     ...(monTerrain
       ? [
           {
             cle: 'limites',
-            libelle: 'Limites du terrain',
+            libelle: territoire ? 'Limites du territoire' : 'Limites du terrain',
             icone: ICONE_LIMITES,
-            vers: `/terrains/${terrainId}/limites`,
+            vers: `/terrains/${terrainId}/limites${suffixe}`,
           },
         ]
       : []),
@@ -674,7 +684,7 @@ export function TerrainPage() {
           onMenu={basculerMenu}
           titreMenu={menuDeplie ? 'Réduire le menu' : 'Déplier le menu'}
           filAriane={[
-            { libelle: monTerrain ? 'Mes terrains' : 'Terrains', vers: urlVue(monTerrain ? 'mes' : 'tous') },
+            ...fil,
             {
               libelle: <LibelleTerrain terrain={terrain} />,
               titre: terrain ? `${terrain.code} — ${terrain.nom}` : undefined,
@@ -691,13 +701,13 @@ export function TerrainPage() {
           <header className="fiche-terrain-entete">
             <PaysageTerrain id={terrain.id} />
             <div className="fiche-terrain-titre">
-              <span className="carte-domaine-proprio">{monTerrain ? 'Mon terrain' : 'Partagé'}</span>
+              <span className="carte-domaine-proprio">{monTerrain ? (territoire ? 'Mon territoire' : 'Mon terrain') : 'Partagé'}</span>
               <h1>
                 <span className="code-terrain grand">{terrain.code}</span>
                 {terrain.nom}
               </h1>
               <p>
-                {contour ? formatterSurfaceM2(aire(contour), unites) : 'Parcelle non délimitée'} ·{' '}
+                {contour ? formatSurface(territoire)(aire(contour), unites) : 'Parcelle non délimitée'} ·{' '}
                 {scenarios?.length ?? 0} scénario{(scenarios?.length ?? 0) > 1 ? 's' : ''}
               </p>
             </div>
@@ -707,23 +717,30 @@ export function TerrainPage() {
                   <button type="button" onClick={() => setParametresOuverts(true)}>
                     Paramètres
                   </button>
-                  <Link to={`/terrains/${terrain.id}/limites`} className="bouton-lien">
-                    Limites du terrain
+                  <Link to={`/terrains/${terrain.id}/limites${suffixe}`} className="bouton-lien">
+                    {territoire ? 'Limites du territoire' : 'Limites du terrain'}
                   </Link>
                 </>
               )}
               {reference && (
                 <Link
-                  to={`/scenarios/${reference.id}`}
+                  to={`/scenarios/${reference.id}${suffixe}`}
                   className="bouton-lien primaire"
                   title={`Ouvrir « ${reference.nom} »`}
                 >
-                  Ouvrir {reference.est_reference ? 'la référence' : 'le scénario'}
+                  Ouvrir {territoire ? 'la carte' : reference.est_reference ? 'la référence' : 'le scénario'}
                 </Link>
               )}
             </div>
           </header>
 
+          {territoire && monTerrain && (
+            <TerrainsDuTerritoire
+              territoire={terrain}
+              carteId={reference?.id ?? null}
+              onChoisir={() => setParams({ integrer: '1' })}
+            />
+          )}
           <div className="fiche-terrain-grille">
             <section className="fiche-carte plan">
               <h2>Délimitation</h2>
@@ -735,7 +752,7 @@ export function TerrainPage() {
                   {monTerrain && (
                     <>
                       {' '}
-                      <Link to={`/terrains/${terrain.id}/limites`}>Tracer les limites</Link>
+                      <Link to={`/terrains/${terrain.id}/limites${suffixe}`}>Tracer les limites</Link>
                     </>
                   )}
                 </p>
@@ -757,6 +774,8 @@ export function TerrainPage() {
               <FichePedologie terrainId={terrain.id} modifiable={monTerrain} />
             </section>
           </div>
+
+          {!territoire && <TerritoiresDuTerrain terrain={terrain} monTerrain={monTerrain} />}
 
           <section className="fiche-terrain-scenarios">
             <h2>Scénarios</h2>
@@ -781,6 +800,9 @@ export function TerrainPage() {
             <FicheInformations terrain={terrain} />
           </section>
         </div>
+      )}
+      {integration && territoire && monTerrain && terrain && (
+        <IntegrationTerrainsModal territoire={terrain} onFermer={() => setParams({}, { replace: true })} />
       )}
       {partage && <PartageModal scenario={partage} onFermer={() => setPartage(null)} />}
       {nouveauDepuis !== undefined && terrain && (

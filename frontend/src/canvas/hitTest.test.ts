@@ -86,7 +86,7 @@ describe('hitTest', () => {
       { x: 0, y: 1 },
     ])
     const tournee = appliquerPoignee(ellipse, { type: 'rayon_x' }, { x: 0, y: 5 })
-    expect(tournee).toMatchObject({ rayon_x: 5, rotation: 1.57 })
+    expect(tournee).toMatchObject({ rayon_x: 5, rotation: expect.closeTo(Math.PI / 2, 3) })
     const cercle = appliquerPoignee({ type: 'cercle', centre_x: 0, centre_y: 0, rayon: 2 }, { type: 'rayon' }, { x: 0.01, y: 0 })
     expect(cercle).toMatchObject({ rayon: 0.15 }) // rayon minimal
   })
