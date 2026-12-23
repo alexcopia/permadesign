@@ -20,6 +20,7 @@ import {
   type ScenarioCreate,
   type ScenarioDetail,
   type ScenarioUpdate,
+  type SolutionChevauchement,
   type TerrainCreate,
   type TerrainUpdate,
   type VersionCreate,
@@ -642,8 +643,8 @@ export function useSupprimerAnnotation(scenarioId: number) {
 export function useResoudreSignalement(scenarioId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, action }: { id: number; action: 'appliquer' | 'ignorer' }) =>
-      api.resoudreSignalement(id, action),
+    mutationFn: (choix: { id: number; action: 'appliquer' | 'ignorer'; solution?: SolutionChevauchement }) =>
+      api.resoudreSignalement(choix.id, choix.action, choix.solution),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenarios', scenarioId] }),
   })
 }

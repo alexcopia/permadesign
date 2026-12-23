@@ -47,12 +47,12 @@ Créés au démarrage **sauf en production** (`seed_initial`).
 ```bash
 # Frontend (depuis frontend/)
 npx tsc -b            # typecheck (doit être silencieux)
-npx vitest run        # 235 tests
+npx vitest run        # 240 tests
 npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 418 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 435 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -205,6 +205,12 @@ cd frontend && npm run generate:types                       # → src/types/api.
   prairie supposée ailleurs. `occupation` (mêmes choix, migration 0023), saisie sur
   la baissière ou sa zone, est prioritaire. `aides_choix` d'un champ `liste` :
   infobulle de chaque ligne.
+- **Chevauchement de zones permacoles** (spec 5.3 ; `services/decoupe_zones.py`, pur ;
+  `zones.conflit`) : solutions `soustraire` / `intermediaire` / `abouter`, déduites des
+  géométries actuelles à chaque lecture (`SignalementOut.solutions`), jamais
+  enregistrées. `GeometriePolygone.trous` : zones permacoles seulement, omis du JSON
+  s'il n'y en a pas (empreintes inchangées). Tout nouveau code qui lit `points` d'une
+  zone doit en tenir compte (`forme_shapely` ; front : `geometrieUtils.anneaux`).
 - **Baissières** (spec 6.6 ; migration 0020) : à la main, ou par zone
   (`zone_baissieres`, choisie depuis la tuile « Baissière », `VARIANTES`).
   - Backend : `services/trace_baissieres.py` (pur : lignes de niveau, cascade

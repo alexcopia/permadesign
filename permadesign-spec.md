@@ -138,7 +138,14 @@ Deux types distincts au sein de la catégorie Zone :
 
 **Les zones ne sont pas des éléments du design** : ce sont des repères pour lire le terrain (charge de travail, placement des éléments). Leur surface est un indicateur propre, transmis à l'évaluation (`est_zone`), mais elle ne s'additionne jamais à la surface des éléments qu'elles recouvrent (surface totale, ratios).
 
-**Chevauchement entre zones permacoles numérotées** : signalé par un avertissement non bloquant (cohérent avec le principe de détection de divergence retenu ailleurs dans le modèle, jamais de blocage dur de l'interaction). À l'enregistrement, si un chevauchement persiste, le système **propose** la création d'une zone intermédiaire couvrant l'intersection, avec un numéro par défaut égal à la moyenne des zones concernées (valeur décimale possible). Cette création **découpe géométriquement** les zones d'origine par intersection et différence (opération de géométrie booléenne, portée par PostGIS côté serveur), de sorte que le chevauchement soit réellement résolu et non simplement superposé par une zone supplémentaire.
+**Chevauchement entre zones permacoles numérotées** : signalé par un avertissement non bloquant (cohérent avec le principe de détection de divergence retenu ailleurs dans le modèle, jamais de blocage dur de l'interaction), un par couple de zones. Le signalement propose la ou les solutions qui conviennent aux zones telles qu'elles sont alors ; toutes **découpent géométriquement** les zones, de sorte que le chevauchement soit réellement résolu :
+
+- une zone **à l'intérieur** d'une autre : **soustraire** la petite de la grande (différence ensembliste). La petite ne change pas ; la grande perd, comme sous un masque, la partie recouverte (surface, appartenance, couverture du sol et clic compris) ;
+- un chevauchement **partiel**, au choix :
+  - **zone intermédiaire** couvrant l'intersection, au numéro moyen des deux zones (valeur décimale possible) ;
+  - **aboutement** : chaque zone perd la moitié du chevauchement, de son côté ; elles se touchent sans se recouvrir. Impossible quand deux zones se croisent de part en part, ce qui les couperait en morceaux.
+
+La partie soustraite se déplace avec sa zone. Si la petite zone est déplacée ou supprimée, elle reste en place : la fiche de la grande permet de la **restituer**, et soustraire à nouveau l'ajuste à la petite zone. Une partie soustraite qui n'est plus entièrement dans sa zone est restituée.
 
 *Point ouvert (UX) : un accrochage du tracé en cours aux contours des zones déjà présentes, pour éviter le chevauchement dès la saisie, est une aide de dessin à spécifier lors du chantier UX — elle réduit la fréquence du problème sans dispenser du mécanisme de résolution ci-dessus, qui reste nécessaire (ex. après déplacement d'une zone existante).*
 

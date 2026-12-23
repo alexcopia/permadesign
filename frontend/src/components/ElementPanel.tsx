@@ -637,6 +637,7 @@ function DetailElement({
         {!estSol && element.geometrie.type === 'polygone' && (
           <ArrondiAngles scenario={scenario} element={element} />
         )}
+        <PartiesSoustraites scenario={scenario} element={element} />
         {element.geometrie.type === 'ligne' && (
           <label className="champ-booleen">
             <input
@@ -820,6 +821,36 @@ function DetailElement({
         <BoutonCommentairesElement scenario={scenario} element={element} onOuvrir={onOuvrirCommentaires} />
       )}
     </div>
+  )
+}
+
+// Parties soustraites d'une zone (une autre y est imbriquée) : elles le restent si
+// celle-ci est déplacée ou supprimée, on les restitue ici.
+function PartiesSoustraites({ scenario, element }: { scenario: ScenarioDetail; element: ElementScenario }) {
+  const modifier = useModifierElement(scenario.id)
+  const enregistrerHist = useHistoriqueStore((s) => s.enregistrer)
+  const avant = element.geometrie
+  if (avant.type !== 'polygone' || !avant.trous?.length) return null
+  const nb = avant.trous.length
+  const restituer = () => {
+    const apres = { ...avant, trous: null }
+    modifier.mutate({ elementId: element.id, data: { geometrie: apres } })
+    enregistrerHist(
+      commandeModif(
+        'Restituer les parties soustraites',
+        (g: Geometrie) => api.modifierElement(element.id, { geometrie: g }),
+        avant,
+        apres,
+      ),
+    )
+  }
+  return (
+    <p className="hint">
+      {nb > 1 ? `${nb} parties soustraites` : 'Une partie soustraite'} (autre zone à l'intérieur).{' '}
+      <button type="button" className="lien-reset" onClick={restituer}>
+        Restituer
+      </button>
+    </p>
   )
 }
 

@@ -97,6 +97,15 @@ def _categorie_erp(type_catalogue: TypeCatalogue, demandee: str | None) -> str:
     return demandee or type_catalogue.categorie_erp_defaut
 
 
+def _geometrie(type_catalogue: TypeCatalogue, geometrie: Geometrie) -> dict:
+    """Géométrie à enregistrer. Un trou qui n'est plus dans sa zone est abandonné."""
+    if geometrie.type == "polygone" and geometrie.trous:
+        if type_catalogue.est_zone != "permacole":
+            raise ValidationMetierError("Seule une zone permacole peut avoir des parties soustraites")
+        geometrie = geometrie.model_copy(update={"trous": zones_service.trous_contenus(geometrie)})
+    return geometrie.model_dump()
+
+
 def _refuser_zone_sol(type_catalogue: TypeCatalogue) -> None:
     if type_catalogue.est_zone == ZONE_DE_SOL:
         raise ValidationMetierError("Une zone de sol appartient au terrain, pas à un scénario")
@@ -113,7 +122,7 @@ def creer_zone_sol(session: Session, terrain: Terrain, data: ElementCreate) -> E
         type_catalogue=data.type_catalogue,
         categorie_erp=type_catalogue.categorie_erp_defaut,
         primitive_geometrique=data.primitive_geometrique,
-        geometrie=data.geometrie.model_dump(),
+        geometrie=_geometrie(type_catalogue, data.geometrie),
         attributs=catalogue_service.valider_attributs(type_catalogue, data.attributs),
         nom=data.nom,
         description=data.description,
@@ -137,7 +146,7 @@ def construire_element(session: Session, scenario_id: int, data: ElementCreate):
         type_catalogue=data.type_catalogue,
         categorie_erp=_categorie_erp(type_catalogue, data.categorie_erp),
         primitive_geometrique=data.primitive_geometrique,
-        geometrie=data.geometrie.model_dump(),
+        geometrie=_geometrie(type_catalogue, data.geometrie),
         attributs=attributs,
         nom=data.nom,
         description=data.description,
@@ -244,7 +253,7 @@ def modifier_element(session: Session, element_id: int, data: ElementUpdate) -> 
                 f"La nouvelle géométrie '{data.geometrie.type}' ne correspond pas "
                 f"à la primitive de l'élément '{element.primitive_geometrique}'"
             )
-        element.geometrie = data.geometrie.model_dump()
+        element.geometrie = _geometrie(type_catalogue, data.geometrie)
     if "attributs" in champs and data.attributs is not None:
         avant = element.attributs or {}
         element.attributs = catalogue_service.valider_attributs(type_catalogue, data.attributs)

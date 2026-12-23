@@ -53,6 +53,22 @@ describe('drapage', () => {
     for (const [x, y] of sommets(p)) expect(y).toBeCloseTo(x + 0.03, 4)
   })
 
+  it('surface trouée : rien dans le trou', () => {
+    const trou = [
+      { x: 4, y: -16 },
+      { x: 8, y: -16 },
+      { x: 8, y: -12 },
+      { x: 4, y: -12 },
+    ]
+    const s = sommets(draperSurface(carre, null, RS, 0, 0.5, [trou]))
+    let aire = 0
+    for (let i = 0; i < s.length; i += 3) {
+      const [a, b, c] = [s[i], s[i + 1], s[i + 2]]
+      aire += Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2
+    }
+    expect(aire).toBeCloseTo(64 - 16)
+  })
+
   it('ruban : largeur réelle et drapé le long de la ligne', () => {
     const p = draperRuban(
       [

@@ -131,15 +131,19 @@ function Surface({ rendu, selectionne }: { rendu: RenduSurface; selectionne: boo
           />
         </mesh>
       )}
-      {rendu.contour.length >= 2 && (
-        <Line
-          points={rendu.contour}
-          color={selectionne ? COULEUR_SELECTION : rendu.couleurContour}
-          lineWidth={selectionne ? 3 : 1.4}
-          dashed={rendu.pointille}
-          dashSize={0.4}
-          gapSize={0.25}
-        />
+      {[rendu.contour, ...(rendu.trous ?? [])].map(
+        (contour, i) =>
+          contour.length >= 2 && (
+            <Line
+              key={i}
+              points={contour}
+              color={selectionne ? COULEUR_SELECTION : rendu.couleurContour}
+              lineWidth={selectionne ? 3 : 1.4}
+              dashed={rendu.pointille}
+              dashSize={0.4}
+              gapSize={0.25}
+            />
+          ),
       )}
     </>
   )

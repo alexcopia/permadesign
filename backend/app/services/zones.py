@@ -5,18 +5,23 @@ Les zones sont des éléments dont le type de catalogue porte `est_zone`
 Aucun recalcul silencieux : les divergences produisent des signalements.
 """
 
+from dataclasses import dataclass
+
 from pydantic import TypeAdapter
+from shapely.geometry import Point, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Element, Signalement, TypeCatalogue
-from ..schemas.geometrie import Geometrie
+from ..schemas.geometrie import Geometrie, GeometriePolygone
 from .baissieres import ZONE_BAISSIERES
+from .decoupe_zones import TOLERANCE, aboutables, chevauchement, imbriquee, morceaux, partager
+from .erreurs import ValidationMetierError
 from .geometrie import forme_shapely, point_reference
 
 _adapter = TypeAdapter(Geometrie)
-
-SEUIL_CHEVAUCHEMENT = 1e-6
 
 
 def _geo(element: Element) -> Geometrie:
@@ -46,8 +51,6 @@ def calculer_appartenance(
     element: Element, permacoles: list[Element], fonctionnelles: list[Element]
 ) -> tuple[int | None, list[int]]:
     """Confinement spatial du point de référence, sur deux axes indépendants (spec 6.1)."""
-    from shapely.geometry import Point
-
     ref = Point(*point_reference(_geo(element)))
     zone_permacole = None
     for zone in permacoles:
@@ -128,107 +131,159 @@ def numero_zone(zone: Element) -> float | None:
     return float(valeur) if valeur is not None else None
 
 
+def trous_contenus(geometrie: GeometriePolygone) -> list:
+    contour = Polygon(geometrie.points).buffer(TOLERANCE)
+    return [trou for trou in geometrie.trous or [] if contour.contains(Polygon(trou))]
+
+
+def _en_geometrie(polygone: Polygon) -> dict:
+    def points(anneau) -> list:
+        arrondis = [[round(x, 3), round(y, 3)] for x, y in anneau.coords[:-1]]
+        return [p for i, p in enumerate(arrondis) if p != arrondis[i - 1]]  # sans sommets confondus
+
+    trous = [points(trou) for trou in polygone.interiors if morceaux(Polygon(trou))]
+    return GeometriePolygone(type="polygone", points=points(polygone.exterior), trous=trous).model_dump()
+
+
 def detecter_chevauchements(session: Session, scenario_id: int, zone: Element) -> None:
-    """Chevauchement entre zones permacoles numérotées : avertissement non bloquant
-    avec proposition de zone intermédiaire (spec 5.3)."""
+    """Chevauchement entre zones permacoles numérotées : avertissement non bloquant,
+    aux solutions proposées (spec 5.3)."""
     permacoles, _ = zones_du_scenario(session, scenario_id)
     forme = forme_shapely(_geo(zone))
+    signales = {
+        frozenset((s.proposition.get("zone_a_id"), s.proposition.get("zone_b_id")))
+        for s in session.scalars(
+            select(Signalement).where(
+                Signalement.scenario_id == scenario_id,
+                Signalement.type == "chevauchement_zones",
+                Signalement.statut == "en_attente",
+            )
+        )
+    }
     for autre in permacoles:
-        if autre.id == zone.id:
+        if autre.id == zone.id or frozenset((zone.id, autre.id)) in signales:
             continue
-        intersection = forme.intersection(forme_shapely(_geo(autre)))
-        if intersection.area <= SEUIL_CHEVAUCHEMENT:
-            continue
-        if _signalement_existant(session, zone.id, "chevauchement_zones"):
+        if not chevauchement(forme, forme_shapely(_geo(autre))):
             continue
         n1, n2 = numero_zone(zone), numero_zone(autre)
-        numero_propose = round((n1 + n2) / 2, 2) if n1 is not None and n2 is not None else None
         session.add(
             Signalement(
                 scenario_id=scenario_id,
                 element_id=zone.id,
                 type="chevauchement_zones",
-                message=(
-                    f"Les zones « {zone.nom or zone.id} » et « {autre.nom or autre.id} » se "
-                    "chevauchent. Une zone intermédiaire peut résoudre l'intersection."
-                ),
+                message=f"Les zones « {zone.nom or zone.id} » et « {autre.nom or autre.id} » se chevauchent.",
                 proposition={
                     "zone_a_id": zone.id,
                     "zone_b_id": autre.id,
-                    "numero_propose": numero_propose,
+                    "numero_propose": round((n1 + n2) / 2, 2) if n1 is not None and n2 is not None else None,
                 },
             )
         )
 
 
-def resoudre_chevauchement(session: Session, signalement: Signalement) -> None:
-    """Crée la zone intermédiaire et découpe géométriquement les zones d'origine
-    par intersection et différence (spec 5.3)."""
-    from shapely.geometry import MultiPolygon, Polygon
+@dataclass
+class Conflit:
+    """Chevauchement signalé, d'après les géométries actuelles."""
 
-    proposition = signalement.proposition
-    zone_a = session.get(Element, proposition["zone_a_id"])
-    zone_b = session.get(Element, proposition["zone_b_id"])
-    if zone_a is None or zone_b is None:
+    zone_a: Element
+    zone_b: Element
+    solutions: list[str]  # la première est celle par défaut ; vide : plus de chevauchement
+    englobante: Element | None = None
+
+
+def conflit(session: Session, signalement: Signalement) -> Conflit | None:
+    """None si l'une des zones n'existe plus."""
+    zones = [session.get(Element, signalement.proposition.get(c)) for c in ("zone_a_id", "zone_b_id")]
+    if None in zones:
+        return None
+    a, b = (forme_shapely(_geo(z)) for z in zones)
+    if not chevauchement(a, b):
+        return Conflit(*zones, solutions=[])
+    contour_a, contour_b = (Polygon(_geo(z).points).buffer(0) for z in zones)
+    for grande, petite, contour in ((zones[0], b, contour_a), (zones[1], a, contour_b)):
+        if imbriquee(petite, contour):
+            return Conflit(*zones, solutions=["soustraire"], englobante=grande)
+    return Conflit(*zones, solutions=["intermediaire", "abouter"] if aboutables(a, b) else ["intermediaire"])
+
+
+def resoudre_chevauchement(session: Session, signalement: Signalement, solution: str | None = None) -> None:
+    """Applique la solution choisie (à défaut, la première proposée)."""
+    c = conflit(session, signalement)
+    if c is None or not c.solutions:
         return
-    forme_a = forme_shapely(_geo(zone_a))
-    forme_b = forme_shapely(_geo(zone_b))
-    intersection = forme_a.intersection(forme_b)
-    if intersection.area <= SEUIL_CHEVAUCHEMENT:
-        return
+    solution = solution or c.solutions[0]
+    if solution not in c.solutions:
+        raise ValidationMetierError("Cette solution ne convient pas à ce chevauchement")
+    connues = {z.id for z in zones_du_scenario(session, signalement.scenario_id)[0]}
+    a, b = (forme_shapely(_geo(z)) for z in (c.zone_a, c.zone_b))
+    if solution == "soustraire":
+        _soustraire(session, c.englobante, c.zone_b if c.englobante is c.zone_a else c.zone_a)
+    elif solution == "abouter":
+        for zone, forme in zip((c.zone_a, c.zone_b), partager(a, b)):
+            _redecouper(session, zone, forme)
+    else:
+        _creer_intermediaires(session, signalement, c, a.intersection(b))
+        _redecouper(session, c.zone_a, a.difference(b))
+        _redecouper(session, c.zone_b, b.difference(a))
+    session.flush()
+    # Une zone née de la découpe peut en recouvrir une troisième.
+    for zone in zones_du_scenario(session, signalement.scenario_id)[0]:
+        if zone.id not in connues:
+            detecter_chevauchements(session, signalement.scenario_id, zone)
+    verifier_toutes_appartenances(session, signalement.scenario_id)
 
-    def parties(geom) -> list[Polygon]:
-        if isinstance(geom, Polygon):
-            return [geom]
-        if isinstance(geom, MultiPolygon):
-            return [g for g in geom.geoms if g.area > SEUIL_CHEVAUCHEMENT]
-        return []
 
-    def en_geometrie(polygone: Polygon) -> dict:
-        points = [[round(x, 3), round(y, 3)] for x, y in polygone.exterior.coords[:-1]]
-        return {"type": "polygone", "points": points, "rayon_angles": 0}
+def _soustraire(session: Session, grande: Element, petite: Element) -> None:
+    """Le trou suit la petite zone : celui qu'elle recouvre en partie est repris, sauf là
+    où se trouve une autre zone."""
+    geo, masque = _geo(grande), forme_shapely(_geo(petite))
+    permacoles, _ = zones_du_scenario(session, grande.scenario_id)
+    autres = [forme_shapely(_geo(z)) for z in permacoles if z.id not in (grande.id, petite.id)]
+    forme = Polygon(geo.points).buffer(0).difference(masque)
+    for trou in (Polygon(t).buffer(0) for t in geo.trous or []):
+        if chevauchement(trou, masque):
+            trou = trou.intersection(unary_union(autres))
+        forme = forme.difference(trou)
+    _redecouper(session, grande, forme)
 
+
+def _creer_intermediaires(session: Session, signalement: Signalement, c: Conflit, commun: BaseGeometry) -> None:
+    """Une zone par partie de l'intersection, au numéro moyen des deux."""
+    numero = signalement.proposition.get("numero_propose")
     # Même couverture du sol des deux côtés : la zone intermédiaire l'a aussi. Sinon, à dire.
-    couvertures = {(zone.attributs or {}).get("couverture_sol") for zone in (zone_a, zone_b)}
+    couvertures = {(zone.attributs or {}).get("couverture_sol") for zone in (c.zone_a, c.zone_b)}
     commune = couvertures.pop() if len(couvertures) == 1 else None
-
-    # Une zone intermédiaire par partie de l'intersection.
-    for i, partie in enumerate(parties(intersection)):
+    for i, partie in enumerate(morceaux(commun)):
         session.add(
             Element(
                 scenario_id=signalement.scenario_id,
-                type_catalogue=zone_a.type_catalogue,
-                categorie_erp=zone_a.categorie_erp,
+                type_catalogue=c.zone_a.type_catalogue,
+                categorie_erp=c.zone_a.categorie_erp,
                 primitive_geometrique="polygone",
-                geometrie=en_geometrie(partie),
-                attributs={
-                    "numero_zone": proposition.get("numero_propose"),
-                    **({"couverture_sol": commune} if commune else {}),
-                },
-                nom=f"Zone {proposition.get('numero_propose')}"
-                + (f" ({i + 1})" if i > 0 else ""),
+                geometrie=_en_geometrie(partie),
+                attributs={"numero_zone": numero, **({"couverture_sol": commune} if commune else {})},
+                nom=f"Zone {numero if numero is not None else 'intermédiaire'}" + (f" ({i + 1})" if i > 0 else ""),
             )
         )
 
-    # Découpe des zones d'origine (la plus grande partie garde l'élément, les
-    # autres parties deviennent de nouvelles zones de même numéro).
-    for zone, forme in ((zone_a, forme_a.difference(forme_b)), (zone_b, forme_b.difference(forme_a))):
-        morceaux = sorted(parties(forme), key=lambda g: g.area, reverse=True)
-        if not morceaux:
-            session.delete(zone)
-            continue
-        zone.geometrie = en_geometrie(morceaux[0])
-        for i, morceau in enumerate(morceaux[1:]):
-            session.add(
-                Element(
-                    scenario_id=signalement.scenario_id,
-                    type_catalogue=zone.type_catalogue,
-                    categorie_erp=zone.categorie_erp,
-                    primitive_geometrique="polygone",
-                    geometrie=en_geometrie(morceau),
-                    attributs=dict(zone.attributs or {}),
-                    nom=f"{zone.nom or 'Zone'} ({i + 2})",
-                )
+
+def _redecouper(session: Session, zone: Element, forme: BaseGeometry) -> None:
+    """La plus grande partie garde l'élément, les autres deviennent de nouvelles zones
+    de même numéro."""
+    parties = morceaux(forme)
+    if not parties:
+        session.delete(zone)
+        return
+    zone.geometrie = _en_geometrie(parties[0])
+    for i, partie in enumerate(parties[1:]):
+        session.add(
+            Element(
+                scenario_id=zone.scenario_id,
+                type_catalogue=zone.type_catalogue,
+                categorie_erp=zone.categorie_erp,
+                primitive_geometrique="polygone",
+                geometrie=_en_geometrie(partie),
+                attributs=dict(zone.attributs or {}),
+                nom=f"{zone.nom or 'Zone'} ({i + 2})",
             )
-    session.flush()
-    verifier_toutes_appartenances(session, signalement.scenario_id)
+        )

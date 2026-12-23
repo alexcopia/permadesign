@@ -54,7 +54,10 @@ def forme_shapely(geometrie: Geometrie) -> BaseGeometry:
         etire = scale(cercle, xfact=geometrie.rayon_x, yfact=geometrie.rayon_y)
         return rotate(etire, math.degrees(geometrie.rotation), origin="centroid")
     if geometrie.type == "polygone":
-        return Polygon(geometrie.points).buffer(0)
+        forme = Polygon(geometrie.points).buffer(0)
+        for trou in geometrie.trous or []:
+            forme = forme.difference(Polygon(trou).buffer(0))
+        return forme
     return LineString(echantillonner_ligne(geometrie.points, geometrie.mode))
 
 

@@ -7386,6 +7386,34 @@
             "minItems": 3,
             "title": "Points"
           },
+          "trous": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array",
+                    "maxItems": 2,
+                    "minItems": 2
+                  },
+                  "type": "array",
+                  "minItems": 3
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trous"
+          },
           "rayon_angles": {
             "type": "number",
             "minimum": 0.0,
@@ -9446,6 +9474,22 @@
               "ignorer"
             ],
             "title": "Action"
+          },
+          "solution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "intermediaire",
+                  "abouter",
+                  "soustraire"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solution"
           }
         },
         "type": "object",
@@ -9989,6 +10033,30 @@
             "type": "string",
             "format": "date-time",
             "title": "Timestamp"
+          },
+          "solutions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "intermediaire",
+                "abouter",
+                "soustraire"
+              ]
+            },
+            "type": "array",
+            "title": "Solutions",
+            "default": []
+          },
+          "zone_englobante_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Englobante Id"
           }
         },
         "type": "object",

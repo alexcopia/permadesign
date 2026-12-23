@@ -42,6 +42,7 @@ export type FluxUpdate = components['schemas']['FluxUpdate']
 export type TypeFlux = components['schemas']['TypeFluxOut']
 export type Avancement = components['schemas']['AvancementOut']
 export type SignalementScenario = components['schemas']['SignalementOut']
+export type SolutionChevauchement = SignalementScenario['solutions'][number]
 export type Indicateurs = components['schemas']['IndicateursOut']
 export type Notation = components['schemas']['NotationOut']
 export type GuildeModele = components['schemas']['GuildeModeleOut']
@@ -370,8 +371,8 @@ export const api = {
 
   listerSignalements: (scenarioId: number) =>
     request<SignalementScenario[]>(`/scenarios/${scenarioId}/signalements`),
-  resoudreSignalement: (signalementId: number, action: 'appliquer' | 'ignorer') =>
-    request<SignalementScenario>(`/signalements/${signalementId}/resoudre`, post({ action })),
+  resoudreSignalement: (signalementId: number, action: 'appliquer' | 'ignorer', solution?: SolutionChevauchement) =>
+    request<SignalementScenario>(`/signalements/${signalementId}/resoudre`, post({ action, solution })),
 
   indicateurs: (scenarioId: number, sequence: number) =>
     request<Indicateurs>(`/scenarios/${scenarioId}/indicateurs`, post({ sequence })),

@@ -77,19 +77,20 @@ export function draperSurface(
   rs: RepereScene,
   decalage = 0.03,
   pasM = 0.5,
+  trous: Point2D[][] = [],
 ): Float32Array {
   const locaux = contour.map((p) => grilleVersLocalScene(p, rs))
   if (locaux.length > 3 && distance(locaux[0], locaux[locaux.length - 1]) < 1e-9) locaux.pop()
   if (locaux.length < 3) return new Float32Array()
-  const triangles = ShapeUtils.triangulateShape(
-    locaux.map((p) => new Vector2(p.est, p.nord)),
-    [],
-  )
+  const trousLocaux = trous.map((t) => t.map((p) => grilleVersLocalScene(p, rs)))
+  const vecteurs = (points: PointLocal[]) => points.map((p) => new Vector2(p.est, p.nord))
+  const triangles = ShapeUtils.triangulateShape(vecteurs(locaux), trousLocaux.map(vecteurs))
+  const sommets = [...locaux, ...trousLocaux.flat()]
   // Sans relief, le sol est plat : inutile de subdiviser.
   const pas = relief ? Math.max(pasM, Math.sqrt((2 * aireLocale(locaux)) / TRIANGLES_MAX)) : Infinity
   const sortie: number[] = []
   for (const [i, j, k] of triangles) {
-    subdiviser(locaux[i], locaux[j], locaux[k], pas, 0, (a, b, c) => {
+    subdiviser(sommets[i], sommets[j], sommets[k], pas, 0, (a, b, c) => {
       versScene(a, relief, rs, decalage, sortie)
       versScene(b, relief, rs, decalage, sortie)
       versScene(c, relief, rs, decalage, sortie)

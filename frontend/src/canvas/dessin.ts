@@ -3,7 +3,7 @@ import { type Graphics, Matrix } from 'pixi.js'
 import type { ElementScenario, Geometrie } from '../api/client'
 import type { EtatCommentairesElement } from '../utils/commentaires'
 import { COULEUR_CONTOUR_SOL, couleurSol } from '../utils/sols'
-import { contourEllipse, contourMonde, pointReference, pointsAffichage } from './geometrieUtils'
+import { anneaux, contourEllipse, contourMonde, pointReference, pointsAffichage } from './geometrieUtils'
 import { texturePixi } from './textures/registreTextures'
 import { texture as definitionTexture } from './textures/textures'
 import {
@@ -179,31 +179,32 @@ export function dessinerGeometrie(
 
 // Hachures obliques clippées au polygone (trame de la zone 6). N'émet que des
 // segments moveTo/lineTo ; l'appelant applique g.stroke sur ce nouveau chemin.
-export function tracerHachures(g: Graphics, points: Point2D[], ecart = 9, angleDeg = 45) {
-  if (points.length < 3) return
+export function tracerHachures(g: Graphics, anneauxEcran: Point2D[][], ecart = 9, angleDeg = 45) {
   const a = (angleDeg * Math.PI) / 180
   const dir = { x: Math.cos(a), y: Math.sin(a) } // direction des hachures
   const nor = { x: -Math.sin(a), y: Math.cos(a) } // axe de balayage (⊥)
   let min = Infinity
   let max = -Infinity
-  for (const p of points) {
+  for (const p of anneauxEcran.flat()) {
     const c = p.x * nor.x + p.y * nor.y
     if (c < min) min = c
     if (c > max) max = c
   }
   for (let c = Math.ceil(min / ecart) * ecart; c < max; c += ecart) {
     const inters: number[] = []
-    for (let i = 0; i < points.length; i++) {
-      const p0 = points[i]
-      const p1 = points[(i + 1) % points.length]
-      const f0 = p0.x * nor.x + p0.y * nor.y - c
-      const f1 = p1.x * nor.x + p1.y * nor.y - c
-      if (f0 === f1) continue
-      const t = f0 / (f0 - f1)
-      if (t < 0 || t >= 1) continue // demi-ouvert : chaque sommet compté une fois
-      const px = p0.x + t * (p1.x - p0.x)
-      const py = p0.y + t * (p1.y - p0.y)
-      inters.push(px * dir.x + py * dir.y)
+    for (const points of anneauxEcran) {
+      for (let i = 0; i < points.length; i++) {
+        const p0 = points[i]
+        const p1 = points[(i + 1) % points.length]
+        const f0 = p0.x * nor.x + p0.y * nor.y - c
+        const f1 = p1.x * nor.x + p1.y * nor.y - c
+        if (f0 === f1) continue
+        const t = f0 / (f0 - f1)
+        if (t < 0 || t >= 1) continue // demi-ouvert : chaque sommet compté une fois
+        const px = p0.x + t * (p1.x - p0.x)
+        const py = p0.y + t * (p1.y - p0.y)
+        inters.push(px * dir.x + py * dir.y)
+      }
     }
     inters.sort((u, v) => u - v)
     for (let k = 0; k + 1 < inters.length; k += 2) {
@@ -223,11 +224,18 @@ export function dessinerZone(
   selectionnee: boolean,
 ) {
   if (geometrie.type !== 'polygone') return
-  const points = geometrie.points.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  const [points, ...trous] = anneaux(geometrie).map((a) => a.map(([x, y]) => mondeVersEcran({ x, y }, camera)))
+  const remplir = (couleur: number, alpha: number) => {
+    tracerPolyligne(g, points, true)
+    g.fill({ color: couleur, alpha })
+    if (trous.length === 0) return
+    // Tous d'un coup : `cut` ne découpe que le dernier remplissage.
+    for (const trou of trous) tracerPolyligne(g, trou, true)
+    g.cut()
+  }
   if (estFonctionnelle) {
     // Famille de teinte distincte + trait tireté pour ne jamais se confondre.
-    tracerPolyligne(g, points, true)
-    g.fill({ color: COULEUR_ZONE_FONCTIONNELLE, alpha: 0.3 })
+    remplir(COULEUR_ZONE_FONCTIONNELLE, 0.3)
     tracerPolylignePointillee(g, [...points, points[0]], 10, 6)
     g.stroke({
       width: selectionnee ? 3 : 1.5,
@@ -238,15 +246,13 @@ export function dessinerZone(
   const couleur = couleurZonePermacole(numero)
   if (numero != null && numero >= 6) {
     // Zone 6, nature à part : lavis léger + trame de hachures obliques.
-    tracerPolyligne(g, points, true)
-    g.fill({ color: couleur, alpha: 0.14 })
-    tracerHachures(g, points, 9, 45)
+    remplir(couleur, 0.14)
+    tracerHachures(g, [points, ...trous], 9, 45)
     g.stroke({ width: 1, color: couleur, alpha: 0.7 })
   } else {
-    tracerPolyligne(g, points, true)
-    g.fill({ color: couleur, alpha: 0.45 })
+    remplir(couleur, 0.45)
   }
-  tracerPolyligne(g, points, true)
+  for (const anneau of [points, ...trous]) tracerPolyligne(g, anneau, true)
   g.stroke({
     width: selectionnee ? 3 : 1,
     color: selectionnee ? COULEUR_SELECTION : assombrir(couleur),

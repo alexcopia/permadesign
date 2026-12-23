@@ -2139,6 +2139,11 @@ export interface components {
                 number,
                 number
             ][];
+            /** Trous */
+            trous?: [
+                number,
+                number
+            ][][] | null;
             /**
              * Rayon Angles
              * @default 0
@@ -2930,6 +2935,8 @@ export interface components {
              * @enum {string}
              */
             action: "appliquer" | "ignorer";
+            /** Solution */
+            solution?: ("intermediaire" | "abouter" | "soustraire") | null;
         };
         /**
          * RessourceLieeOut
@@ -3098,6 +3105,13 @@ export interface components {
              * Format: date-time
              */
             timestamp: string;
+            /**
+             * Solutions
+             * @default []
+             */
+            solutions: ("intermediaire" | "abouter" | "soustraire")[];
+            /** Zone Englobante Id */
+            zone_englobante_id?: number | null;
         };
         /**
          * SolOut

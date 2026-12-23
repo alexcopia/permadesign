@@ -36,7 +36,7 @@ import type {
 } from '../api/client'
 import { ZONE_SOL } from '../utils/sols'
 import { trierParEtendue } from '../canvas/depthSort'
-import { contourMonde, ajouterSommet, arrondir, pointReference, pointsAffichage, supprimerSommet, translater } from '../canvas/geometrieUtils'
+import { anneaux, contourMonde, ajouterSommet, arrondir, pointReference, pointsAffichage, supprimerSommet, translater } from '../canvas/geometrieUtils'
 import {
   appliquerPoignee,
   areteSousCurseur,
@@ -160,7 +160,7 @@ export function useInteractions3D({
     .filter((e) => e.visible && ['permacole', 'sol'].includes(typesParSlug.get(e.type_catalogue)?.est_zone ?? ''))
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
-    .map((g) => g.points)
+    .flatMap(anneaux)
 
   const selectionPrincipale = selectionIds.length === 1 ? (elementsParId.get(selectionIds[0]) ?? null) : null
 

@@ -6,7 +6,10 @@ import {
   formatterMesure,
   longueurPolyligne,
   mesureGeometrie,
+  pointReference,
+  translater,
 } from './geometrieUtils'
+import { geometrieTouchee } from './hitTest'
 
 const TRIANGLE: [number, number][] = [
   [0, 0],
@@ -110,5 +113,34 @@ describe('contourMonde', () => {
     const pts = contourMonde({ type: 'ellipse', centre_x: 0, centre_y: 0, rayon_x: 3, rayon_y: 1, rotation: Math.PI / 2 })
     expect(pts[0].x).toBeCloseTo(0, 9)
     expect(pts[0].y).toBeCloseTo(3, 9)
+  })
+})
+
+describe('zone trouée', () => {
+  const carre = (x: number, y: number, c: number): [number, number][] => [
+    [x, y],
+    [x + c, y],
+    [x + c, y + c],
+    [x, y + c],
+  ]
+  const zone = { type: 'polygone' as const, points: carre(0, 0, 10), trous: [carre(3, 3, 5)], rayon_angles: 0 }
+
+  it('le trou ne compte pas dans la surface', () => {
+    expect(mesureGeometrie(zone)).toEqual({ type: 'aire', valeur: 75 })
+  })
+
+  it('le trou suit le déplacement', () => {
+    expect(translater(zone, 2, 1)).toMatchObject({ points: carre(2, 1, 10), trous: [carre(5, 4, 5)] })
+  })
+
+  it('le repère (étiquette, flux) reste sur la zone', () => {
+    expect(pointReference(zone)).toEqual({ x: 1.5, y: 5 })
+    expect(pointReference({ ...zone, trous: [carre(1, 1, 2)] })).toEqual({ x: 5, y: 5 })
+  })
+
+  it('un clic dans le trou ne touche pas la zone', () => {
+    const touchee = (x: number, y: number) => geometrieTouchee(zone, { x, y }, { x, y }, (p) => p)
+    expect(touchee(5, 5)).toBe(false)
+    expect(touchee(1, 5)).toBe(true)
   })
 })

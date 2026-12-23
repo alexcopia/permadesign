@@ -59,6 +59,7 @@ import { ElementSprite } from './ElementSprite'
 import { calculerEmprise, contourParcelle, dansEmprise, empriseVisible } from './emprise'
 import { FicheSurvol } from './FicheSurvol'
 import {
+  anneaux,
   ajouterSommet,
   arrondir,
   contourMonde,
@@ -250,7 +251,7 @@ export function IsoCanvas({
   const contoursAccrochage = [...zonesPermacoles, ...zonesSol]
     .map((z) => z.geometrie)
     .filter((g): g is Extract<Geometrie, { type: 'polygone' }> => g.type === 'polygone')
-    .map((g) => g.points)
+    .flatMap(anneaux)
 
   const vueCamera = useCameraCanvas({
     wrapperRef,

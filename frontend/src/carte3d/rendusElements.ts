@@ -38,6 +38,7 @@ export interface RenduSurface extends RenduBase {
   couleur: number | string
   opacite: number
   contour: Tuple3[]
+  trous?: Tuple3[][] // contours des trous d'une zone
   couleurContour: number
   pointille: boolean
   ordre: number // empilement : zones (0) < surfaces (1) < rubans (2)
@@ -203,13 +204,18 @@ export function construireRendus(
       couleurContour = assombrir(couleurZonePermacole(numero))
       opacite = numero != null && numero >= 6 ? 0.16 : 0.4
     }
+    const trous = (geometrie.type === 'polygone' && geometrie.trous ? geometrie.trous : []).map((trou) =>
+      trou.map(([x, y]) => ({ x, y })),
+    )
+    const cerner = (points: Point2D[]) => tuples(draperPolyligne(points, relief, rs, true, 0.5, natureZone ? 0.04 : 0.06))
     rendus.push({
       genre: 'surface',
       id: element.id,
-      positions: draperSurface(contour, relief, rs, natureZone ? 0.02 : 0.035),
+      positions: draperSurface(contour, relief, rs, natureZone ? 0.02 : 0.035, 0.5, trous),
       couleur,
       opacite,
-      contour: tuples(draperPolyligne(contour, relief, rs, true, 0.5, natureZone ? 0.04 : 0.06)),
+      contour: cerner(contour),
+      trous: trous.map(cerner),
       couleurContour,
       pointille,
       ordre: natureZone ? 0 : 1,

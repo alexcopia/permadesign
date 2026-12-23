@@ -28,6 +28,12 @@ class GeometrieEllipse(BaseModel):
 class GeometriePolygone(BaseModel):
     type: Literal["polygone"]
     points: Annotated[list[tuple[float, float]], Field(min_length=3)]
+    # Parties retirées de la surface (zones permacoles seulement, spec 5.3).
+    # Omis s'il n'y en a pas : les empreintes des géométries sans trou ne changent pas.
+    trous: Annotated[
+        list[Annotated[list[tuple[float, float]], Field(min_length=3)]] | None,
+        Field(exclude_if=lambda trous: not trous),
+    ] = None
     # Rayon d'arrondi des angles en unités de grille (0 = angles vifs).
     rayon_angles: Annotated[float, Field(ge=0)] = 0.0
 

@@ -15,7 +15,7 @@ router = APIRouter(tags=["signalements"])
     dependencies=[Depends(exiger_lecture_scenario)],
 )
 def lister_signalements(scenario_id: int, session: Session = SESSION):
-    return service.lister(session, scenario_id)
+    return [service.decrire(session, s) for s in service.lister(session, scenario_id)]
 
 
 @router.post(
@@ -26,4 +26,4 @@ def lister_signalements(scenario_id: int, session: Session = SESSION):
 def resoudre_signalement(
     signalement_id: int, data: ResolutionRequest, session: Session = SESSION
 ):
-    return service.resoudre(session, signalement_id, data.action)
+    return service.decrire(session, service.resoudre(session, signalement_id, data.action, data.solution))

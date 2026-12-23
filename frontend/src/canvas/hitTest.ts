@@ -55,7 +55,10 @@ export function geometrieTouchee(
       return (lx / geometrie.rayon_x) ** 2 + (ly / geometrie.rayon_y) ** 2 <= 1
     }
     case 'polygone':
-      return pointDansPolygone(monde, geometrie.points)
+      return (
+        pointDansPolygone(monde, geometrie.points) &&
+        !geometrie.trous?.some((trou) => pointDansPolygone(monde, trou))
+      )
     case 'ligne': {
       if (demiLargeur && distancePolyligne(monde, pointsAffichage(geometrie)) <= demiLargeur) {
         return true

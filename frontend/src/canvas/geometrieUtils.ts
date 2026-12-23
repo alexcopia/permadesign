@@ -13,6 +13,33 @@ export function pointsAffichage(geometrie: Geometrie): [number, number][] {
   return []
 }
 
+type Anneau = [number, number][]
+
+// Contour d'un polygone, puis ses trous.
+export function anneaux(geometrie: Extract<Geometrie, { type: 'polygone' }>): Anneau[] {
+  return [geometrie.points, ...(geometrie.trous ?? [])]
+}
+
+// Point de la surface le plus proche du milieu, à la hauteur de `p` : `p` s'il n'est
+// pas dans un trou, sinon le milieu du plus large passage à côté.
+function horsDesTrous(p: Point2D, bords: Anneau[]): Point2D {
+  const croisements = bords
+    .flatMap((points) =>
+      points.flatMap(([x, y], i) => {
+        const [xp, yp] = points[(i + points.length - 1) % points.length]
+        return y > p.y !== yp > p.y ? [x + ((xp - x) * (p.y - y)) / (yp - y)] : []
+      }),
+    )
+    .sort((a, b) => a - b)
+  let choisi: [number, number] | null = null
+  for (let i = 0; i + 1 < croisements.length; i += 2) {
+    const [a, b] = [croisements[i], croisements[i + 1]]
+    if (a <= p.x && p.x <= b) return p
+    if (!choisi || b - a > choisi[1] - choisi[0]) choisi = [a, b]
+  }
+  return choisi ? { x: (choisi[0] + choisi[1]) / 2, y: p.y } : p
+}
+
 export function pointReference(geometrie: Geometrie): Point2D {
   switch (geometrie.type) {
     case 'point':
@@ -23,7 +50,8 @@ export function pointReference(geometrie: Geometrie): Point2D {
     case 'polygone': {
       const points = geometrie.points
       const somme = points.reduce((acc, [x, y]) => ({ x: acc.x + x, y: acc.y + y }), { x: 0, y: 0 })
-      return { x: somme.x / points.length, y: somme.y / points.length }
+      const milieu = { x: somme.x / points.length, y: somme.y / points.length }
+      return geometrie.trous?.length ? horsDesTrous(milieu, anneaux(geometrie)) : milieu
     }
     case 'ligne': {
       // Milieu à mi-longueur de la polyligne échantillonnée (spec 7.1).
@@ -54,11 +82,13 @@ export function translater(geometrie: Geometrie, dx: number, dy: number): Geomet
     case 'ellipse':
       return { ...geometrie, centre_x: geometrie.centre_x + dx, centre_y: geometrie.centre_y + dy }
     case 'polygone':
-    case 'ligne':
-      return {
-        ...geometrie,
-        points: geometrie.points.map(([x, y]) => [x + dx, y + dy] as [number, number]),
-      }
+    case 'ligne': {
+      const decaler = (points: Anneau) => points.map(([x, y]) => [x + dx, y + dy] as [number, number])
+      const points = decaler(geometrie.points)
+      return geometrie.type === 'polygone' && geometrie.trous
+        ? { ...geometrie, points, trous: geometrie.trous.map(decaler) }
+        : { ...geometrie, points }
+    }
   }
 }
 
@@ -119,7 +149,10 @@ export function mesureGeometrie(geometrie: Geometrie): Mesure | null {
     case 'polygone':
       return {
         type: 'aire',
-        valeur: airePolygone(contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0)),
+        valeur: (geometrie.trous ?? []).reduce(
+          (aire, trou) => aire - airePolygone(trou.map(([x, y]) => ({ x, y }))),
+          airePolygone(contourPolygoneArrondi(geometrie.points, geometrie.rayon_angles ?? 0)),
+        ),
       }
     case 'ligne':
       return { type: 'longueur', valeur: longueurPolyligne(pointsAffichage(geometrie)) }
