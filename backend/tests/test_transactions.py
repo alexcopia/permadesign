@@ -1,5 +1,5 @@
-"""Transactions : enregistrement validé avant la réponse, et base jamais
-verrouillée pendant un appel réseau. Base SQLite sur fichier : ces défauts sont
+"""Transactions : enregistrement validé avant la réponse, base jamais verrouillée
+pendant un appel réseau, écritures simultanées sans blocage du serveur. Base SQLite sur fichier : ces défauts sont
 invisibles en mémoire (connexion unique partagée)."""
 
 import asyncio
@@ -10,11 +10,14 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.altimetrie_mock import AltimetrieMock
+from app.adapters.climat_mock import ClimatMock
 from app.db import get_session
 from app.dependencies import get_altimetrie_port
 from app.main import app
 from app.models import Base, Terrain, User
 from app.ports.altimetrie import AltimetrieErreur
+from app.schemas.climat import ClimatSaisie
+from app.services import caracterisations
 from app.services import mnt as service_mnt
 from app.services import securite
 
@@ -172,3 +175,67 @@ def test_relief_perime_non_enregistre(base):
     asyncio.run(scenario())
     with base() as s:
         assert s.scalars(select(Terrain)).one().mnt is None
+
+
+def test_premieres_estimations_simultanees(base):
+    """Première ouverture d'une fiche de terrain : climat, pluies et sol sont estimés
+    et enregistrés en même temps, sans se bloquer ni se doubler."""
+    _brancher(base)
+    natures = ["climat", "precipitations", "pedologie", "climat"]
+    with base() as s:
+        s.add_all(Terrain(nom=f"T{i}", ancrage_lat=47.0, ancrage_lon=-0.8, owner_id=1) for i in range(5))
+        s.commit()
+        ids = list(s.scalars(select(Terrain.id)))
+
+    async def scenario():
+        async with _client() as c:
+            for tid in ids:
+                reponses = await asyncio.gather(*(c.get(f"/terrains/{tid}/{n}") for n in natures))
+                assert [r.status_code for r in reponses] == [200] * len(natures)
+
+    asyncio.run(scenario())
+    with base() as s:
+        for tid in ids:
+            assert sorted(c.nature for c in s.get(Terrain, tid).caracterisations) == ["climat", "pedologie"]
+
+
+class ClimatEnAttente(ClimatMock):
+    """Fournisseur suspendu jusqu'à `liberer`."""
+
+    def __init__(self):
+        self.appele, self.liberer = asyncio.Event(), asyncio.Event()
+
+    async def caracteriser(self, *args):
+        self.appele.set()
+        await self.liberer.wait()
+        return await super().caracteriser(*args)
+
+
+SAISIE = ClimatSaisie(
+    zone="Local", code_koppen="Cfb", rusticite_usda="8a", temperature_moyenne_c=12, precipitations_mm=700, jours_de_gel=30
+)
+
+
+@pytest.mark.parametrize("operation, attendu", [("obtenir", "Local"), ("reestimer", "Océanique altéré")])
+def test_saisie_enregistree_pendant_l_estimation(base, operation, attendu):
+    """La saisie faite pendant l'appel au fournisseur prime sur l'estimation qui en
+    revient, sauf réestimation demandée."""
+    with base() as s:
+        s.add(Terrain(nom="T", ancrage_lat=47.0, ancrage_lon=-0.8))
+        s.commit()
+
+    async def scenario():
+        port = ClimatEnAttente()
+        with base() as s, base() as autre:
+            terrain = s.scalars(select(Terrain)).one()
+            en_cours = asyncio.create_task(getattr(caracterisations, operation)(s, terrain, "climat", port))
+            await port.appele.wait()
+            caracterisations.saisir(autre, autre.scalars(select(Terrain)).one(), "climat", SAISIE)
+            autre.commit()
+            port.liberer.set()
+            assert (await en_cours).zone == attendu
+            s.commit()
+
+    asyncio.run(scenario())
+    with base() as s:
+        assert s.scalars(select(Terrain)).one().caracterisations[0].valeurs["zone"] == attendu

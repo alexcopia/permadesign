@@ -6,6 +6,7 @@ os.environ["PERMADESIGN_ALTIMETRIE"] = "mock"
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.models import Base
 from app.seed import seed_catalogue
@@ -29,7 +30,10 @@ def limiteur_neuf():
 
 @pytest.fixture
 def session():
-    engine = create_engine("sqlite://")
+    # Une seule connexion, utilisable hors de son fil (`run_in_threadpool`), comme en service.
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as session:

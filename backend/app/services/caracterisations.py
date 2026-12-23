@@ -8,11 +8,17 @@ explicite de réestimation.
 
 Les pluies mensuelles estimées découlent du climat : elles ne sont pas enregistrées.
 Saisies, elles donnent à leur tour la pluie annuelle du climat.
+
+Une fiche de terrain demande tout à la fois : les écritures se font hors de la boucle
+asyncio (`run_in_threadpool`). Sur la boucle, attendre le verrou de SQLite empêcherait
+la requête qui le tient de valider, et bloquerait tout le serveur jusqu'au délai.
 """
 
 from datetime import datetime, timezone
 
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from ..models import CaracterisationTerrain, Terrain
@@ -59,21 +65,58 @@ async def obtenir(
     """Valeur en cache si elle est à jour (ou saisie à la main), sinon estimée et
     enregistrée."""
     cache = _cache(terrain, nature)
-    empreinte = _empreinte(terrain)
-    if cache is not None and (cache.origine == "manuel" or cache.empreinte == empreinte):
+    if cache is not None and (cache.origine == "manuel" or cache.empreinte == _empreinte(terrain)):
         return _sortie(terrain, cache)
+    return await _estimer(session, terrain, nature, port)
+
+
+async def _estimer(
+    session: Session,
+    terrain: Terrain,
+    nature: str,
+    port: ClimatPort | PedologiePort,
+    ecraser_saisie: bool = False,
+):
+    empreinte = _empreinte(terrain)
     estimation = await port.caracteriser(terrain.ancrage_lat, terrain.ancrage_lon, _altitude(terrain))
-    valeurs = estimation.model_dump(mode="json", exclude=CHAMPS_META)
-    if cache is None:
-        cache = CaracterisationTerrain(terrain_id=terrain.id, nature=nature)
-        terrain.caracterisations.append(cache)
-    cache.valeurs = valeurs
-    cache.origine = "estimation"
-    cache.source = estimation.source
-    cache.empreinte = empreinte
-    cache.maj_le = datetime.now(timezone.utc)
-    session.flush()
+    cache = await run_in_threadpool(
+        _enregistrer, session, terrain, nature, estimation, empreinte, ecraser_saisie
+    )
     return _sortie(terrain, cache)
+
+
+def _enregistrer(
+    session: Session,
+    terrain: Terrain,
+    nature: str,
+    estimation: BaseModel,
+    empreinte: str,
+    ecraser_saisie: bool,
+) -> CaracterisationTerrain:
+    """Enregistre l'estimation et rend la valeur en vigueur. Une autre requête a pu
+    écrire entre-temps : sa ligne est remplacée, sauf si c'est une saisie."""
+    session.flush()
+    valeurs = {
+        "valeurs": estimation.model_dump(mode="json", exclude=CHAMPS_META),
+        "origine": "estimation",
+        "source": estimation.source,
+        "empreinte": empreinte,
+        "maj_le": datetime.now(timezone.utc),
+    }
+    session.execute(
+        insert(CaracterisationTerrain)
+        .values(terrain_id=terrain.id, nature=nature, **valeurs)
+        .on_conflict_do_update(
+            index_elements=["terrain_id", "nature"],
+            set_=valeurs,
+            where=None if ecraser_saisie else CaracterisationTerrain.origine != "manuel",
+        )
+    )
+    # Relu en base : la ligne en vigueur n'est pas forcément celle proposée ici.
+    for c in terrain.caracterisations:
+        session.expire(c)
+    session.expire(terrain, ["caracterisations"])
+    return _cache(terrain, nature)
 
 
 def saisir(session: Session, terrain: Terrain, nature: str, valeurs: BaseModel):
@@ -97,12 +140,8 @@ def saisir(session: Session, terrain: Terrain, nature: str, valeurs: BaseModel):
 async def reestimer(
     session: Session, terrain: Terrain, nature: str, port: ClimatPort | PedologiePort
 ):
-    """Abandonne la valeur en cache (saisie comprise) et redemande l'estimation."""
-    cache = _cache(terrain, nature)
-    if cache is not None:
-        terrain.caracterisations.remove(cache)
-        session.flush()
-    return await obtenir(session, terrain, nature, port)
+    """Redemande l'estimation, qui remplace la valeur en cache (saisie comprise)."""
+    return await _estimer(session, terrain, nature, port, ecraser_saisie=True)
 
 
 async def obtenir_precipitations(session: Session, terrain: Terrain, port: ClimatPort) -> PrecipitationsOut:
@@ -122,5 +161,6 @@ async def reestimer_precipitations(session: Session, terrain: Terrain, port: Cli
     cache = _cache(terrain, "precipitations")
     if cache is not None:
         terrain.caracterisations.remove(cache)
-        session.flush()
-    return await obtenir_precipitations(session, terrain, port)
+    estimees = await obtenir_precipitations(session, terrain, port)
+    await run_in_threadpool(session.flush)
+    return estimees

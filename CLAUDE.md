@@ -52,7 +52,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 460 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 463 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la
@@ -165,6 +165,10 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `session.commit()` avant l'appel, et le service relit ses entrées au retour
   (cf. `creer_terrain`, `importer_mnt`). À appliquer aux ports encore mockés
   (climat, pédologie, rendement, livraison ERP) quand ils deviendront réels.
+- **Pas d'écriture sur la boucle asyncio** quand d'autres requêtes écrivent en même
+  temps : attendre le verrou y empêche celle qui le tient de valider (500 après 5 s).
+  Dans un service `async`, écrire par `run_in_threadpool` et tolérer qu'une autre
+  requête ait écrit la même ligne (cf. `caracterisations._enregistrer`).
 - **Catégorie ERP** (spec 4) : éléments naturels du terrain (source, ruisseau,
   relief) CMP par défaut ; zones toujours GNR, imposé par le serveur
   (`_categorie_erp`) et tu dans la fiche Élément. `seed_catalogue` n'ajoute que
