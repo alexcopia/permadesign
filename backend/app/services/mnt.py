@@ -8,13 +8,15 @@ WGS84 du fournisseur vers la grille locale est séparable (bilinéaire).
 """
 
 import math
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import numpy as np
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from ..models import MntTerrain, Terrain
-from ..ports.altimetrie import AltimetrieErreur, AltimetriePort, BboxWgs84
+from ..ports.altimetrie import AltimetrieErreur, AltimetriePort, BboxWgs84, GrilleAltitudes
 from .reperes import M_PAR_DEG_LAT, grille_vers_local, m_par_deg_lon
 
 MARGE_CONTEXTE_M = 30.0
@@ -56,13 +58,35 @@ def _repere(terrain: Terrain) -> tuple:
     )
 
 
+@dataclass(frozen=True)
+class _Demande:
+    """Relief demandé au fournisseur, et grille locale où il sera rééchantillonné."""
+
+    repere: tuple
+    lat0: float
+    lon0: float
+    est_min: float
+    nord_max: float
+    pas: float
+    nb_col: int
+    nb_lig: int
+    bbox: BboxWgs84
+    largeur_px: int
+    hauteur_px: int
+
+
 async def importer_mnt(session: Session, terrain: Terrain, port: AltimetriePort) -> MntTerrain:
     """Importe (ou réimporte) le MNT du terrain depuis le fournisseur.
 
     L'appel réseau peut durer : l'appelant valide (commit) ses écritures AVANT,
-    sinon SQLite garde le verrou d'écriture et bloque toutes les autres. Le
-    terrain peut donc changer entre-temps : il est relu avant d'enregistrer."""
-    repere = _repere(terrain)
+    sinon SQLite garde le verrou d'écriture et bloque toutes les autres. Calcul et
+    enregistrement se font hors de la boucle asyncio, qu'ils bloqueraient."""
+    demande = _preparer(terrain)
+    grille = await port.grille(demande.bbox, demande.largeur_px, demande.hauteur_px)
+    return await run_in_threadpool(_enregistrer, session, terrain, demande, grille)
+
+
+def _preparer(terrain: Terrain) -> _Demande:
     est_min, est_max, nord_min, nord_max = emprise_locale(terrain)
     pas = choisir_pas(est_max - est_min, nord_max - nord_min)
     nb_col = int(math.floor((est_max - est_min) / pas)) + 1
@@ -78,38 +102,36 @@ async def importer_mnt(session: Session, terrain: Terrain, port: AltimetriePort)
         lat_max=lat0 + (nord_max + pas) / M_PAR_DEG_LAT,
         lon_max=lon0 + (est_max + pas) / mpdl,
     )
-    largeur_px = nb_col + 2
-    hauteur_px = nb_lig + 2
-    grille = await port.grille(bbox, largeur_px, hauteur_px)
+    return _Demande(
+        repere=_repere(terrain),
+        lat0=lat0,
+        lon0=lon0,
+        est_min=est_min,
+        nord_max=nord_max,
+        pas=pas,
+        nb_col=nb_col,
+        nb_lig=nb_lig,
+        bbox=bbox,
+        largeur_px=nb_col + 2,
+        hauteur_px=nb_lig + 2,
+    )
+
+
+def _enregistrer(session: Session, terrain: Terrain, demande: _Demande, grille: GrilleAltitudes) -> MntTerrain:
+    """Enregistre le relief reçu, si le terrain n'a pas changé pendant l'appel."""
     session.refresh(terrain)
-    if _repere(terrain) != repere:
+    if _repere(terrain) != demande.repere:
         # Limites modifiées pendant l'appel : ce relief ne correspond plus.
         raise AltimetrieErreur("Le terrain a été modifié pendant l'import du relief")
-    source = grille.valeurs.astype(np.float64)
-    if np.isnan(source).all():
-        raise AltimetrieErreur("Aucune donnée d'altitude disponible sur l'emprise du terrain")
-    # Trous résiduels (rares) : comblés par l'altitude moyenne pour ne pas
-    # propager de NaN au maillage.
-    source = np.where(np.isnan(source), np.nanmean(source), source)
-
-    # Nœuds de la grille locale → indices fractionnaires de pixels (centres).
-    est = est_min + np.arange(nb_col) * pas
-    nord = nord_max - np.arange(nb_lig) * pas
-    lon = lon0 + est / mpdl
-    lat = lat0 + nord / M_PAR_DEG_LAT
-    dlon = (bbox.lon_max - bbox.lon_min) / largeur_px
-    dlat = (bbox.lat_max - bbox.lat_min) / hauteur_px
-    fj = (lon - bbox.lon_min) / dlon - 0.5
-    fi = (bbox.lat_max - lat) / dlat - 0.5
-    altitudes = bilineaire_separable(source, fi, fj).astype("<f4")
+    altitudes = _reechantillonner(demande, grille.valeurs)
 
     mnt = terrain.mnt or MntTerrain(terrain_id=terrain.id)
     mnt.source = grille.source
-    mnt.pas_m = pas
-    mnt.origine_est_m = est_min
-    mnt.origine_nord_m = nord_max
-    mnt.nb_colonnes = nb_col
-    mnt.nb_lignes = nb_lig
+    mnt.pas_m = demande.pas
+    mnt.origine_est_m = demande.est_min
+    mnt.origine_nord_m = demande.nord_max
+    mnt.nb_colonnes = demande.nb_col
+    mnt.nb_lignes = demande.nb_lig
     mnt.altitudes = altitudes.tobytes()
     mnt.alt_min = float(altitudes.min())
     mnt.alt_max = float(altitudes.max())
@@ -117,6 +139,28 @@ async def importer_mnt(session: Session, terrain: Terrain, port: AltimetriePort)
     terrain.mnt = mnt
     session.flush()
     return mnt
+
+
+def _reechantillonner(demande: _Demande, valeurs: np.ndarray) -> np.ndarray:
+    """Altitudes du fournisseur, ramenées aux nœuds de la grille locale."""
+    source = valeurs.astype(np.float64)
+    if np.isnan(source).all():
+        raise AltimetrieErreur("Aucune donnée d'altitude disponible sur l'emprise du terrain")
+    # Trous résiduels (rares) : comblés par l'altitude moyenne pour ne pas
+    # propager de NaN au maillage.
+    source = np.where(np.isnan(source), np.nanmean(source), source)
+
+    # Nœuds de la grille locale → indices fractionnaires de pixels (centres).
+    bbox = demande.bbox
+    est = demande.est_min + np.arange(demande.nb_col) * demande.pas
+    nord = demande.nord_max - np.arange(demande.nb_lig) * demande.pas
+    lon = demande.lon0 + est / m_par_deg_lon(demande.lat0)
+    lat = demande.lat0 + nord / M_PAR_DEG_LAT
+    dlon = (bbox.lon_max - bbox.lon_min) / demande.largeur_px
+    dlat = (bbox.lat_max - bbox.lat_min) / demande.hauteur_px
+    fj = (lon - bbox.lon_min) / dlon - 0.5
+    fi = (bbox.lat_max - lat) / dlat - 0.5
+    return bilineaire_separable(source, fi, fj).astype("<f4")
 
 
 def bilineaire_separable(valeurs: np.ndarray, fi: np.ndarray, fj: np.ndarray) -> np.ndarray:

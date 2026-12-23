@@ -152,6 +152,26 @@ def test_ecriture_possible_pendant_l_import_du_relief(base, operation):
     asyncio.run(scenario())
 
 
+def test_imports_de_relief_simultanes(base):
+    """Des reliefs reçus en même temps s'enregistrent sans se bloquer."""
+    _brancher(base)
+    with base() as s:
+        s.add_all(Terrain(nom=f"T{i}", ancrage_lat=47.0, ancrage_lon=-0.8, owner_id=1) for i in range(4))
+        s.commit()
+        ids = list(s.scalars(select(Terrain.id)))
+
+    async def scenario():
+        port = AltimetrieEnAttente()
+        app.dependency_overrides[get_altimetrie_port] = lambda: port
+        async with _client() as c:
+            imports = asyncio.gather(*(c.post(f"/terrains/{tid}/mnt") for tid in ids))
+            await asyncio.wait_for(port.appele.wait(), 5)
+            port.liberer.set()
+            assert [r.status_code for r in await imports] == [200] * len(ids)
+
+    asyncio.run(scenario())
+
+
 def test_relief_perime_non_enregistre(base):
     """Limites modifiées pendant l'appel : le relief reçu, calculé pour l'ancienne
     emprise, n'écrase pas l'état courant."""
