@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from ..models import CaracterisationTerrain, Terrain
 from ..ports.climat import ClimatPort
 from ..ports.pedologie import PedologiePort
+from ..schemas.caracterisation import SOURCE_SECOURS
 from ..schemas.climat import ClimatOut
 from ..schemas.pedologie import PedologieOut
 from ..schemas.precipitations import PrecipitationsOut, PrecipitationsSaisie
@@ -41,9 +42,10 @@ def _altitude(terrain: Terrain) -> float | None:
     return None if terrain.mnt is None else (terrain.mnt.alt_min + terrain.mnt.alt_max) / 2
 
 
-def _empreinte(terrain: Terrain) -> str:
+def _empreinte(terrain: Terrain, port: ClimatPort | PedologiePort) -> str:
     alt = _altitude(terrain)
-    return f"{terrain.ancrage_lat:.5f},{terrain.ancrage_lon:.5f},{'-' if alt is None else round(alt)}"
+    entrees = f"{terrain.ancrage_lat:.5f},{terrain.ancrage_lon:.5f},{'-' if alt is None else round(alt)}"
+    return f"{entrees},{port.fournisseur}" if port.fournisseur else entrees
 
 
 def _cache(terrain: Terrain, nature: str) -> CaracterisationTerrain | None:
@@ -65,7 +67,7 @@ async def obtenir(
     """Valeur en cache si elle est à jour (ou saisie à la main), sinon estimée et
     enregistrée."""
     cache = _cache(terrain, nature)
-    if cache is not None and (cache.origine == "manuel" or cache.empreinte == _empreinte(terrain)):
+    if cache is not None and (cache.origine == "manuel" or cache.empreinte == _empreinte(terrain, port)):
         return _sortie(terrain, cache)
     return await _estimer(session, terrain, nature, port)
 
@@ -77,8 +79,10 @@ async def _estimer(
     port: ClimatPort | PedologiePort,
     ecraser_saisie: bool = False,
 ):
-    empreinte = _empreinte(terrain)
+    empreinte = _empreinte(terrain, port)
     estimation = await port.caracteriser(terrain.ancrage_lat, terrain.ancrage_lon, _altitude(terrain))
+    if estimation.source == SOURCE_SECOURS:
+        empreinte = None
     cache = await run_in_threadpool(
         _enregistrer, session, terrain, nature, estimation, empreinte, ecraser_saisie
     )
@@ -90,7 +94,7 @@ def _enregistrer(
     terrain: Terrain,
     nature: str,
     estimation: BaseModel,
-    empreinte: str,
+    empreinte: str | None,
     ecraser_saisie: bool,
 ) -> CaracterisationTerrain:
     """Enregistre l'estimation et rend la valeur en vigueur. Une autre requête a pu

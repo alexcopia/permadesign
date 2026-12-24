@@ -2,6 +2,9 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel, field_validator
 
+# Le fournisseur n'a pas répondu : valeur provisoire, redemandée à la lecture suivante.
+SOURCE_SECOURS = "estimation de secours"
+
 
 class CaracterisationMeta(BaseModel):
     """Mise en cache d'une caractérisation sur le terrain (climat, pédologie ;

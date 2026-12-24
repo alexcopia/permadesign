@@ -8,7 +8,7 @@ export function OrigineCaracterisation({
   onModifier,
   onReestimer,
 }: {
-  valeur: { origine?: string; maj_le?: string | null }
+  valeur: { origine?: string; source?: string; maj_le?: string | null }
   estimation: string
   modifiable: boolean
   enCours: boolean
@@ -17,10 +17,12 @@ export function OrigineCaracterisation({
 }) {
   const date = valeur.maj_le ? new Date(valeur.maj_le).toLocaleDateString('fr-FR') : null
   const manuel = valeur.origine === 'manuel'
+  // Un vrai fournisseur se nomme lui-même ; l'estimation locale garde le texte de la carte.
+  const provenance = valeur.source?.startsWith('PermaGuild') ? `D’après ${valeur.source}` : estimation
   return (
     <div className="caracterisation-pied">
       <p className="hint climat-source">
-        {manuel ? `Saisi à la main${date ? ` le ${date}` : ''}.` : `${estimation}${date ? ` (le ${date})` : ''}.`}
+        {manuel ? `Saisi à la main${date ? ` le ${date}` : ''}.` : `${provenance}${date ? ` (le ${date})` : ''}.`}
       </p>
       {modifiable && (
         <span className="caracterisation-actions">

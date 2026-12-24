@@ -9,7 +9,11 @@ Les intégrations externes passent par des ports (`backend/app/ports/` →
 `backend/app/adapters/`). **Réelles** : géocodage (Nominatim / OpenStreetMap) et
 altimétrie (IGN ; `PERMADESIGN_ALTIMETRIE=mock` hors ligne). **Mockées**
 (`*_mock.py`) : évaluation permacole, référentiel de guildes, rendement, livraison
-et ressources ERP, capture PermaGuild, climat, pédologie.
+et ressources ERP, capture PermaGuild. **Au choix** : climat et pédologie, mockés
+par défaut, relus dans PermaGuild (`lieu_permaguild.py`) si
+`PERMADESIGN_PERMAGUILD_URL`, `_COMPTE` et `_MOT_DE_PASSE` sont définis
+(`_RAYON_KM` : 5 par défaut). Prendre un compte de service dédié : tout ce qu'il voit
+devient lisible par les utilisateurs de PermaDesign.
 
 ## Stack
 
@@ -52,7 +56,7 @@ npm run build         # tsc -b && vite build
 npm run lint          # oxlint (optionnel)
 
 # Backend (depuis backend/)
-.venv/bin/python -m pytest -q     # 464 tests (dont alignement migrations ↔ modèles)
+.venv/bin/python -m pytest -q     # 471 tests (dont alignement migrations ↔ modèles)
 ```
 
 ⚠️ **Toujours `cd` dans le bon dossier** : les commandes npm/tsc depuis la

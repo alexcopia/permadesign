@@ -7,5 +7,8 @@ from ..schemas.pedologie import PedologieOut
 
 
 class PedologiePort(ABC):
+    # Un fournisseur nommé refait les estimations gardées d'un autre.
+    fournisseur = ""
+
     @abstractmethod
     async def caracteriser(self, lat: float, lon: float, altitude_m: float | None) -> PedologieOut: ...

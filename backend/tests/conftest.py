@@ -1,7 +1,8 @@
 import os
 
-# Jamais d'appel réseau au fournisseur d'altimétrie IGN dans les tests.
+# Jamais d'appel réseau au fournisseur d'altimétrie IGN ni à PermaGuild dans les tests.
 os.environ["PERMADESIGN_ALTIMETRIE"] = "mock"
+os.environ.pop("PERMADESIGN_PERMAGUILD_URL", None)
 
 import pytest
 from sqlalchemy import create_engine

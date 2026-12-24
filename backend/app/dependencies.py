@@ -9,6 +9,7 @@ from .adapters.altimetrie_ign import AltimetrieIgnAdapter
 from .adapters.altimetrie_mock import AltimetrieMock
 from .adapters.climat_mock import ClimatMock
 from .adapters.evaluation_mock import EvaluationServiceMock
+from .adapters.lieu_permaguild import ClimatPermaGuild, LieuxPermaGuild, PedologiePermaGuild
 from .adapters.livraison_erp_mock import LivraisonErpMock
 from .adapters.ressources_erp_mock import RessourcesErpMock
 from .adapters.import_permaguild_mock import PermaguildImportMock
@@ -264,13 +265,29 @@ def get_import_permaguild_port() -> PermaguildImportPort:
 
 
 @lru_cache
+def _lieux_permaguild() -> LieuxPermaGuild | None:
+    # Conditions des lieux relues dans PermaGuild, avec un compte de service.
+    url = os.environ.get("PERMADESIGN_PERMAGUILD_URL")
+    if not url:
+        return None
+    return LieuxPermaGuild(
+        url,
+        os.environ["PERMADESIGN_PERMAGUILD_COMPTE"],
+        os.environ["PERMADESIGN_PERMAGUILD_MOT_DE_PASSE"],
+        float(os.environ.get("PERMADESIGN_PERMAGUILD_RAYON_KM", "5")),
+    )
+
+
+@lru_cache
 def get_climat_port() -> ClimatPort:
-    return ClimatMock()
+    lieux = _lieux_permaguild()
+    return ClimatPermaGuild(lieux) if lieux else ClimatMock()
 
 
 @lru_cache
 def get_pedologie_port() -> PedologiePort:
-    return PedologieMock()
+    lieux = _lieux_permaguild()
+    return PedologiePermaGuild(lieux) if lieux else PedologieMock()
 
 
 @lru_cache
