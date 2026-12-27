@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .adapters.altimetrie_ign import AltimetrieIgnAdapter
 from .adapters.altimetrie_mock import AltimetrieMock
 from .adapters.climat_mock import ClimatMock
+from .adapters.erp_http import ClientErp, LivraisonErpHttp, ReferentielGuildesErp, RessourcesErpAbsentes
 from .adapters.evaluation_mock import EvaluationServiceMock
 from .adapters.lieu_permaguild import ClimatPermaGuild, LieuxPermaGuild, PedologiePermaGuild
 from .adapters.livraison_erp_mock import LivraisonErpMock
@@ -245,18 +246,43 @@ def get_rendement_port() -> RendementPort:
 
 
 @lru_cache
+def _client_erp() -> ClientErp | None:
+    url = os.environ.get("PERMADESIGN_ERP_URL")
+    if not url:
+        return None
+    return ClientErp(url, os.environ["PERMADESIGN_ERP_COMPTE"], os.environ["PERMADESIGN_ERP_MOT_DE_PASSE"])
+
+
+def compte_erp_relie(user: User) -> bool:
+    """L'ERP n'est relié qu'à un compte, celui du designer (PERMADESIGN_ERP_UTILISATEUR,
+    son adresse dans PermaDesign) : sans cela, n'importe quel inscrit agirait en son nom.
+    Avec le mock, tout le monde peut essayer."""
+    if not os.environ.get("PERMADESIGN_ERP_URL"):
+        return True
+    relie = os.environ.get("PERMADESIGN_ERP_UTILISATEUR", "").strip().lower()
+    return bool(relie) and user.email.lower() == relie
+
+
+def exiger_compte_erp(user: User = Depends(get_current_user)) -> None:
+    if not compte_erp_relie(user):
+        raise HTTPException(status_code=403, detail="Votre compte n'est pas relié à l'ERP : seul le designer livre")
+
+
+@lru_cache
 def get_referentiel_guildes_port() -> ReferentielGuildesPort:
-    return ReferentielGuildesMock()
+    client = _client_erp()
+    return ReferentielGuildesErp(client) if client else ReferentielGuildesMock()
 
 
 @lru_cache
 def get_livraison_erp_port() -> LivraisonErpPort:
-    return LivraisonErpMock()
+    client = _client_erp()
+    return LivraisonErpHttp(client) if client else LivraisonErpMock()
 
 
 @lru_cache
 def get_ressources_erp_port() -> RessourcesErpPort:
-    return RessourcesErpMock()
+    return RessourcesErpAbsentes() if _client_erp() else RessourcesErpMock()
 
 
 @lru_cache

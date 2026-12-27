@@ -94,7 +94,7 @@ GUILDES_MODELES = [
 
 
 class ReferentielGuildesMock(ReferentielGuildesPort):
-    async def rechercher(self, zone_permacole: float | None) -> list[dict]:
+    async def rechercher(self, zone_permacole: float | None, publiques: bool = False) -> list[dict]:
         if zone_permacole is None:
             return GUILDES_MODELES
         return [

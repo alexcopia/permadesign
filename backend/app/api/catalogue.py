@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..db import SESSION
-from ..dependencies import get_referentiel_guildes_port
+from ..dependencies import compte_erp_relie, get_current_user, get_referentiel_guildes_port
+from ..models import User
 from ..ports.referentiel_guildes import ReferentielGuildesPort
 from ..schemas.catalogue import CatalogueOut
 from ..schemas.flux import TypeFluxOut
@@ -28,5 +29,7 @@ def lister_types_flux(session: Session = SESSION):
 async def rechercher_guildes(
     zone: float | None = Query(default=None),
     port: ReferentielGuildesPort = Depends(get_referentiel_guildes_port),
+    user: User = Depends(get_current_user),
 ):
-    return await port.rechercher(zone)
+    # Les guildes privées du compte relié ne sont montrées qu'à lui.
+    return await port.rechercher(zone, publiques=not compte_erp_relie(user))

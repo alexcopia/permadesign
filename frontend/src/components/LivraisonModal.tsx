@@ -20,7 +20,10 @@ export function LivraisonModal({
   const { data: versions } = useVersions(scenario.id)
   const livrer = useLivrer(scenario.id, scenario.terrain_id)
   const [etapeSaisie, setEtapeSaisie] = useState<string | null>(null)
-  const etape = etapeSaisie ?? etapes?.[0]?.id ?? ''
+  // L'ERP propose les étapes de tous les projets : reprendre celle de la dernière
+  // livraison, sinon laisser choisir, pour ne pas livrer chez un autre client.
+  const derniere = (versions ?? []).flatMap((v) => v.livraisons).sort((a, b) => a.id - b.id).at(-1)?.etape_id
+  const etape = etapeSaisie ?? etapes?.find((et) => et.id === derniere)?.id ?? ''
   const [versionId, setVersionId] = useState<number | null>(versionInitiale)
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -37,7 +40,10 @@ export function LivraisonModal({
               (r.livraison.indice ? `, indice ${r.livraison.indice}` : '') +
               (r.version_creee ? ' (version prise d’office)' : '') +
               (refs ? ` — ${refs} élément(s) référencé(s) dans l’ERP` : '') +
-              '.',
+              '.' +
+              (r.guildes_sans_modele
+                ? ` ${r.guildes_sans_modele} guilde(s) dessinée(s) sans guilde choisie : aucune implantation créée dans PermaGuild. Choisissez-la dans leur fiche, puis livrez à nouveau.`
+                : ''),
           )
         },
         onError: (e) => setErreur(e instanceof Error ? e.message : 'Livraison impossible'),
@@ -66,6 +72,7 @@ export function LivraisonModal({
             <label>
               Étape (fournie par l’ERP)
               <select value={etape} onChange={(e) => setEtapeSaisie(e.target.value)} disabled={!etapes}>
+                <option value="">Choisir l’étape…</option>
                 {(etapes ?? []).map((et) => (
                   <option key={et.id} value={et.id}>
                     {et.libelle}
@@ -87,7 +94,7 @@ export function LivraisonModal({
                 ))}
               </select>
             </label>
-            {erreurEtapes && <p className="erreur">ERP injoignable : étapes indisponibles.</p>}
+            {erreurEtapes && <p className="erreur">Étapes indisponibles. {erreurEtapes.message}</p>}
             {erreur && <p className="erreur">{erreur}</p>}
             <div className="modal-actions">
               <button type="submit" className="primaire" disabled={!etape || livrer.isPending}>

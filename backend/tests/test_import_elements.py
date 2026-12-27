@@ -210,7 +210,11 @@ def test_livraison_guildes_importees_gardent_leur_reference(session, scenario):
 
     service.importer(session, scenario.id, PermaguildImportMock().recuperer(scenario.id))
     references = {e.id: e.reference_externe for e in scenario.elements}
-    res = livraison_service.livrer(session, scenario.id, LivraisonErpMock(), "APS")
+    port = LivraisonErpMock()
+    version, _ = livraison_service.preparer(session, scenario.id, port, "APS")
+    res = livraison_service.enregistrer(
+        session, version, port.livrer(livraison_service.livrable(session, version, "APS"))
+    )
     guildes = {eid for eid, ref in references.items() if (ref or "").startswith("guild_implantation:")}
     assert guildes
     assert not {str(g) for g in guildes} & set(res["references_attribuees"])

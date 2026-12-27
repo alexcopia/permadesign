@@ -11,6 +11,7 @@ class LivraisonErpPort(ABC):
 
     @abstractmethod
     def livrer(self, livrable: dict) -> dict:
-        """Publie un livrable (immuable côté ERP).
+        """Publie un livrable (immuable côté ERP). `livrable["implantations"]` : les
+        guildes dessinées, que l'ERP crée dans PermaGuild si elles n'y sont pas encore.
         -> {livrable_id, etape_id, etape_libelle, indice, references: {element_id: reference_externe}}
-        (références attribuées aux éléments livrés pour la première fois)."""
+        (références nouvelles : premier passage, ou objet recréé)."""

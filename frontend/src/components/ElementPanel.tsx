@@ -408,7 +408,9 @@ function DetailElement({
       return (
         <label key={champ.cle}>
           {libelle}
-          {zoneNumero != null && <span className="hint"> (compatibles zone {zoneNumero})</span>}
+          {zoneNumero != null && guildesModeles?.some((g) => g.zones_compatibles.length > 0) && (
+            <span className="hint"> (compatibles zone {zoneNumero})</span>
+          )}
           <EnCalcul actif={grise}>
             <select
               value={String(valeur ?? '')}
@@ -416,14 +418,15 @@ function DetailElement({
               onChange={(e) =>
                 enregistrerAttributs({
                   ...attributs,
-                  [champ.cle]: e.target.value ? Number(e.target.value) : null,
+                  [champ.cle]: guildesModeles?.find((g) => String(g.id) === e.target.value)?.id ?? null,
                 })
               }
             >
               <option value="">—</option>
               {(guildesModeles ?? []).map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.name} ({g.categorie})
+                  {g.name}
+                  {g.categorie && ` (${g.categorie})`}
                 </option>
               ))}
             </select>

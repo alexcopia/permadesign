@@ -171,6 +171,8 @@ class LivraisonResultatOut(BaseModel):
     version: VersionOut
     version_creee: bool
     references_attribuees: dict[str, str]  # element_id -> reference_externe
+    # Guildes dessinées sans guilde choisie : l'ERP n'a rien pu implanter.
+    guildes_sans_modele: int
 
 
 class RessourceLieeOut(BaseModel):

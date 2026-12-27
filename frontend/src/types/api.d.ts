@@ -2290,7 +2290,7 @@ export interface components {
         /** GuildeModeleOut */
         GuildeModeleOut: {
             /** Id */
-            id: number;
+            id: number | string;
             /** Name */
             name: string;
             /** Shortname */
@@ -2631,6 +2631,8 @@ export interface components {
             references_attribuees: {
                 [key: string]: string;
             };
+            /** Guildes Sans Modele */
+            guildes_sans_modele: number;
         };
         /** LoginRequest */
         LoginRequest: {

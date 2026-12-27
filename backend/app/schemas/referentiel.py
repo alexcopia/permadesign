@@ -11,11 +11,11 @@ class PlantInGuildOut(BaseModel):
 
 
 class GuildeModeleOut(BaseModel):
-    id: int
+    id: int | str  # « guild:42 » dans l'ERP ; un simple numéro dans le référentiel fictif
     name: str
     shortname: str
     description: str
     guild_type: str  # ESTABLISHMENT|SUPPORT|PERMA|ORNAMENTAL... (GuildTypeEnum)
-    categorie: str  # etablissement|nourriciere|biodiversite|paysagere (glossaire §7)
-    zones_compatibles: list[float]
+    categorie: str  # etablissement|nourriciere|biodiversite|paysagere (glossaire §7), ou vide
+    zones_compatibles: list[float]  # vide : non précisé
     plants: list[PlantInGuildOut]

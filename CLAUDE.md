@@ -8,12 +8,15 @@ référence : `permadesign-spec.md` (+ `01_synthese_methodologique_glossaire.md`
 Les intégrations externes passent par des ports (`backend/app/ports/` →
 `backend/app/adapters/`). **Réelles** : géocodage (Nominatim / OpenStreetMap) et
 altimétrie (IGN ; `PERMADESIGN_ALTIMETRIE=mock` hors ligne). **Mockées**
-(`*_mock.py`) : évaluation permacole, référentiel de guildes, rendement, livraison
-et ressources ERP, capture PermaGuild. **Au choix** : climat et pédologie, mockés
-par défaut, relus dans PermaGuild (`lieu_permaguild.py`) si
-`PERMADESIGN_PERMAGUILD_URL`, `_COMPTE` et `_MOT_DE_PASSE` sont définis
-(`_RAYON_KM` : 5 par défaut). Prendre un compte de service dédié : tout ce qu'il voit
-devient lisible par les utilisateurs de PermaDesign.
+(`*_mock.py`) : évaluation permacole, rendement, ressources liées par l'ERP, capture
+PermaGuild. **Au choix**, mockées par défaut :
+- climat et pédologie, relus dans PermaGuild (`lieu_permaguild.py`) si
+  `PERMADESIGN_PERMAGUILD_URL`, `_COMPTE` et `_MOT_DE_PASSE` sont définis (`_RAYON_KM` :
+  5 par défaut). Prendre un compte de service dédié : tout ce qu'il voit devient lisible
+  par les utilisateurs de PermaDesign ;
+- référentiel de guildes et livraison à l'ERP (`erp_http.py`) si `PERMADESIGN_ERP_URL`,
+  `_COMPTE`, `_MOT_DE_PASSE` (le compte du designer dans l'ERP) et `_UTILISATEUR` sont
+  définis. Les ressources liées ne sont alors plus simulées : il n'y en a pas.
 
 ## Stack
 
@@ -104,6 +107,17 @@ cd frontend && npm run generate:types                       # → src/types/api.
   conception : exclues de l'empreinte des versions. Historique : les points de
   contrôle git puis l'export par comparaison (versions `export_erp`) ont été
   remplacés (migrations 0010-0011).
+- **Guilde ou implantation** : on choisit une guilde (`guilde_modele`, « guild:42 » dans
+  l'ERP, un simple numéro dans le référentiel fictif), mais ce qu'on **dessine est
+  toujours une implantation de guilde**. La livraison les envoie à part
+  (`implantations` : élément, guilde, position GPS, contour) ; l'ERP crée dans
+  PermaGuild celles qui n'existent pas, au premier des statuts, et rend leur
+  référence. Il ne déplace ni ne modifie celles qui existent. Une guilde dessinée sans
+  guilde choisie n'est pas implantée (`guildes_sans_modele`, dit à l'écran).
+- **Compte de l'ERP** (`dependencies.exiger_compte_erp`) : un seul est relié, celui du
+  designer ; seul le compte PermaDesign dont l'adresse est `PERMADESIGN_ERP_UTILISATEUR`
+  livre (créer ce compte avant de définir la variable : l'inscription est ouverte), les
+  autres ne voient que les guildes publiques. À remplacer par les comptes communs.
 - **Ressources liées par l'ERP** (spec §10.5 ; `services/ressources.py`, port
   `ressources_erp`) : résumé en **cache** par référence ERP (`RessourceLiee`,
   `SynchroRessources`, rafraîchi au-delà de 10 min ou sur demande), **détail

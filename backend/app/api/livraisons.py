@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SESSION
 from ..dependencies import (
+    exiger_compte_erp,
     exiger_lecture_scenario,
     exiger_role_editeur_scenario,
     get_current_user,
@@ -26,7 +27,11 @@ from .scenarios import _version_out
 router = APIRouter(tags=["erp"])
 
 
-@router.get("/scenarios/{scenario_id}/livraisons/etapes", response_model=list[EtapeOut])
+@router.get(
+    "/scenarios/{scenario_id}/livraisons/etapes",
+    response_model=list[EtapeOut],
+    dependencies=[Depends(exiger_compte_erp)],
+)
 def etapes(
     session: Session = SESSION,
     scenario: Scenario = Depends(exiger_lecture_scenario),
@@ -40,7 +45,7 @@ def etapes(
     "/scenarios/{scenario_id}/livraisons",
     response_model=LivraisonResultatOut,
     status_code=201,
-    dependencies=[Depends(exiger_role_editeur_scenario)],
+    dependencies=[Depends(exiger_role_editeur_scenario), Depends(exiger_compte_erp)],
 )
 def livrer(
     scenario_id: int,
@@ -50,7 +55,14 @@ def livrer(
     user: User = Depends(get_current_user),
 ):
     """Livre une version à l'ERP (l'état actuel par défaut)."""
-    resultat = service.livrer(session, scenario_id, port, data.etape_id, data.version_id, user.id)
+    version, version_creee = service.preparer(
+        session, scenario_id, port, data.etape_id, data.version_id, user.id
+    )
+    livrable = service.livrable(session, version, data.etape_id)
+    # L'ERP est lent à répondre : ne pas garder le verrou d'écriture de SQLite.
+    session.commit()
+    resultat = service.enregistrer(session, version, port.livrer(livrable), user.id)
+    resultat["version_creee"] = version_creee
     version = _version_out(resultat["version"])
     livraison = next(l for l in version["livraisons"] if l["id"] == resultat["livraison"].id)
     return {**resultat, "version": version, "livraison": livraison}

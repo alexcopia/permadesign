@@ -7846,7 +7846,14 @@
       "GuildeModeleOut": {
         "properties": {
           "id": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
             "title": "Id"
           },
           "name": {
@@ -8761,6 +8768,10 @@
             },
             "type": "object",
             "title": "References Attribuees"
+          },
+          "guildes_sans_modele": {
+            "type": "integer",
+            "title": "Guildes Sans Modele"
           }
         },
         "type": "object",
@@ -8768,7 +8779,8 @@
           "livraison",
           "version",
           "version_creee",
-          "references_attribuees"
+          "references_attribuees",
+          "guildes_sans_modele"
         ],
         "title": "LivraisonResultatOut"
       },
