@@ -5,14 +5,16 @@
 import { CameraControls, CameraControlsImpl } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { type ReactNode, type RefObject, useEffect, useMemo } from 'react'
-import type { Mesh } from 'three'
+import { type Mesh, Texture } from 'three'
 
 import type { ReliefTerrain, Terrain } from '../api/client'
 import { COULEUR_FOND } from '../canvas/iconRegistry'
 import type { Point2D } from '../canvas/projection'
+import { useImageCadastre } from '../state/imageCadastre'
 import { useUIStore } from '../state/uiStore'
+import { demandeCadastre, elargir, empriseLocale } from '../utils/cadastre'
 import { grilleVersLocal } from '../utils/geo'
-import { creerMateriauSol } from './materiauSol'
+import { creerMateriauSol, poserCadastre } from './materiauSol'
 import { maillagePlat, maillageRelief, type RepereScene } from './relief'
 
 // Inclinaison par défaut de la caméra (angle depuis la verticale).
@@ -20,6 +22,10 @@ export const INCLINAISON_DEFAUT = 0.85
 export const ACTION = CameraControlsImpl.ACTION
 // Marge d'emprise du sol plat affiché sans relief importé.
 const MARGE_SOL_PLAT_M = 20
+// Image du cadastre posée sur le sol : 20 cm par pixel (plus fin, les traits, de largeur
+// fixe en pixels, se perdraient vus de loin), et moins sur un grand terrain.
+const PX_PAR_M_CADASTRE = 5
+const COTE_MAX_CADASTRE = 4096
 
 export interface TailleCanvas {
   largeur: number
@@ -111,23 +117,25 @@ export function SolRelief({
   deltas?: Float32Array // Δz du modelé par nœud du MNT (teinte)
   deblaiRemblai?: boolean
 }) {
+  // Rectangle couvert : celui du MNT ou, sans relief, les abords des sommets.
+  const emprise = useMemo(() => {
+    if (!relief) return elargir(empriseLocale(sommets.map((p) => grilleVersLocal(p, rs.repere))), MARGE_SOL_PLAT_M)
+    const { origine_est_m, origine_nord_m, pas_m, nb_colonnes, nb_lignes } = relief.mnt
+    return {
+      estMin: origine_est_m,
+      estMax: origine_est_m + (nb_colonnes - 1) * pas_m,
+      nordMin: origine_nord_m - (nb_lignes - 1) * pas_m,
+      nordMax: origine_nord_m,
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [relief?.mnt, rs.repere, relief ? null : JSON.stringify(sommets)])
+
   const geometrie = useMemo(() => {
     if (relief) return maillageRelief(relief, rs, masque, undefined, deltas)
-    const locaux = sommets.map((p) => grilleVersLocal(p, rs.repere))
-    return maillagePlat(
-      {
-        estMin: Math.min(...locaux.map((p) => p.est)) - MARGE_SOL_PLAT_M,
-        estMax: Math.max(...locaux.map((p) => p.est)) + MARGE_SOL_PLAT_M,
-        nordMin: Math.min(...locaux.map((p) => p.nord)) - MARGE_SOL_PLAT_M,
-        nordMax: Math.max(...locaux.map((p) => p.nord)) + MARGE_SOL_PLAT_M,
-      },
-      rs,
-      masque,
-      0.5,
-    )
+    return maillagePlat(emprise, rs, masque, 0.5)
     // Les sommets ne comptent que pour le sol plat : recalcul sur leur contenu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [relief, rs, masque, deltas, relief ? null : JSON.stringify(sommets)])
+  }, [relief, rs, masque, deltas, relief ? null : emprise])
   useEffect(() => () => geometrie.dispose(), [geometrie])
 
   const materiau = useMemo(
@@ -144,6 +152,26 @@ export function SolRelief({
     [terrain.taille_cellule_m, terrain.rotation_deg, rs, relief, grille, deblaiRemblai, deltas],
   )
   useEffect(() => () => materiau.dispose(), [materiau])
+
+  const afficherCadastre = useUIStore((s) => s.afficherCadastre)
+  const opaciteCadastre = useUIStore((s) => s.opaciteCadastre)
+  const demande = useMemo(
+    () => (afficherCadastre ? demandeCadastre(emprise, PX_PAR_M_CADASTRE, COTE_MAX_CADASTRE) : null),
+    [afficherCadastre, emprise],
+  )
+  const cadastre = useImageCadastre(terrain, demande)
+  const texture = useMemo(() => {
+    if (!cadastre) return null
+    const t = new Texture(cadastre.image)
+    t.anisotropy = 8
+    t.needsUpdate = true
+    return t
+  }, [cadastre])
+  useEffect(() => () => texture?.dispose(), [texture])
+  useEffect(
+    () => poserCadastre(materiau, texture, cadastre?.demande.emprise ?? null, opaciteCadastre),
+    [materiau, texture, cadastre, opaciteCadastre],
+  )
 
   return <mesh ref={meshRef} geometry={geometrie} material={materiau} />
 }

@@ -20,6 +20,7 @@ PermaDesign se branche sur des API externes pour ses fonctionnalités avancées 
 
 - Relief réel intégré via le port d'altimétrie (IGN LiDAR HD / RGE ALTI, mock pour les tests) : MNT du terrain, préexistant ; modelé des ouvrages en 6.5.
 - MVP : carte plate avec un repère GPS (point d'ancrage, échelle, éventuellement rotation). Suffisant pour valider l'ergonomie et le moteur d'évaluation.
+- Parcelles cadastrales (DGFiP / IGN, France) : calque facultatif, d'opacité réglable, par-dessus le fond des cartes de situation, le plan, la 3D et l'éditeur de limites. Repère visuel indicatif, sans valeur de limite de propriété ; il n'est ni enregistré ni pris en compte dans l'évaluation.
 - L'import de données topographiques réelles (IGN : RGE ALTI pour l'altimétrie, BD ORTHO pour l'imagerie, cadastre pour les parcelles) est un domaine technique distinct. Recommandation : traiter cela comme un service séparé de fourniture de fond de carte, consommé par PermaDesign via une interface abstraite, plutôt que de l'intégrer nativement. Permet de changer de fournisseur sans toucher au cœur applicatif.
 
 ## 3. Modèle géométrique
@@ -514,7 +515,7 @@ Le point d'ancrage GPS est **obligatoire** à la création d'un Terrain — un t
 
 **Flux de création** : un sélecteur de carte mondiale, à la manière d'OpenStreetMap ou Google Maps — pan, zoom, clic pour poser le point de référence — couplé à un champ de saisie de coordonnées GPS directes, synchronisé dans les deux sens (saisir des coordonnées recentre la carte et pose le point ; cliquer sur la carte remplit le champ). Une **recherche par adresse ou nom de lieu** (géocodage) est nécessaire dès le MVP pour accélérer la localisation, en complément du pan/zoom manuel.
 
-Ce sélecteur mondial est une pièce d'interface distincte du canvas de conception : il travaille en coordonnées géographiques réelles à l'échelle du monde, alors que le canvas travaille en coordonnées de grille locale (3.2). **OpenStreetMap** suffit comme fond de carte pour ce sélecteur au MVP — besoin plus léger que l'import topographique IGN déjà différé (section 2), puisqu'il s'agit seulement de pointer un lieu, pas d'importer des données d'altimétrie ou de cadastre.
+Ce sélecteur mondial est une pièce d'interface distincte du canvas de conception : il travaille en coordonnées géographiques réelles à l'échelle du monde, alors que le canvas travaille en coordonnées de grille locale (3.2). **OpenStreetMap** suffit comme fond de carte pour ce sélecteur au MVP (le plan IGN, la photo aérienne et le calque du cadastre, section 2, sont proposés en plus) — besoin plus léger que l'import topographique IGN déjà différé (section 2), puisqu'il s'agit seulement de pointer un lieu, pas d'importer des données d'altimétrie ou de cadastre.
 
 Seul le point GPS bloque la création. L'échelle (mètres par cellule de grille) et la rotation restent à une valeur par défaut, modifiables ensuite depuis les paramètres du terrain, sans étape supplémentaire obligatoire à la création.
 

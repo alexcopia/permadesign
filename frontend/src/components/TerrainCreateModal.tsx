@@ -6,7 +6,6 @@ import {
   CircleMarker,
   MapContainer,
   Polygon,
-  TileLayer,
   useMap,
   useMapEvents,
 } from 'react-leaflet'
@@ -17,6 +16,7 @@ import { codeTerrainValide } from '../utils/codeTerrain'
 import { grilleVersGps } from '../utils/geo'
 import { type Echelle, estTerritoire } from '../utils/territoire'
 import { ChampCodeTerrain } from './ChampCodeTerrain'
+import { ChoixFond, CouchesFond, useFond, ZOOM_MAX_CARTE } from './FondsCarte'
 
 type Mode = 'point' | 'parcelle'
 
@@ -92,6 +92,7 @@ export function TerrainCreateModal({ echelle, onClose }: { echelle: Echelle; onC
   const [resultats, setResultats] = useState<ResultatGeocodage[] | null>(null)
   const [rechercheEnCours, setRechercheEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  const [fond, setFond] = useFond('creation', 'osm')
 
   const lat = Number.parseFloat(latStr)
   const lon = Number.parseFloat(lonStr)
@@ -234,11 +235,10 @@ export function TerrainCreateModal({ echelle, onClose }: { echelle: Echelle; onC
             : 'Cliquez sur la carte, saisissez des coordonnées, ou recherchez un lieu.'}
         </p>
 
-        <MapContainer center={[46.6, 2.4]} zoom={5} className="map-picker">
-          <TileLayer
-            attribution='&copy; les contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+        <div className="carte-choix">
+        <ChoixFond fond={fond} onChange={setFond} />
+        <MapContainer center={[46.6, 2.4]} zoom={5} maxZoom={ZOOM_MAX_CARTE} className="map-picker">
+          <CouchesFond fond={fond} />
           {territoire && <TerrainsExistants />}
           <ClicCarte onClic={clicCarte} />
           <RecentrerCarte cible={cible} />
@@ -266,6 +266,7 @@ export function TerrainCreateModal({ echelle, onClose }: { echelle: Echelle; onC
             </>
           )}
         </MapContainer>
+        </div>
 
         {mode === 'parcelle' ? (
           <div className="parcelle-actions">

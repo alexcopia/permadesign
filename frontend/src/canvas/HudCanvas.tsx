@@ -5,6 +5,7 @@ import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeAssocies } from './BasculeAssocies'
 import { BasculeAlertes } from './BasculeAlertes'
 import { BasculeRessources } from './BasculeRessources'
+import { BasculeCadastre } from './BasculeCadastre'
 import { BasculeSols } from './BasculeSols'
 import { MenuVue } from './MenuVue'
 import type { Point2D } from './projection'
@@ -113,6 +114,7 @@ export function HudCanvas({
         <BasculeCommentaires />
         <BasculeAlertes />
         <BasculeSols />
+        <BasculeCadastre />
         <BasculeAssocies territoire={territoire} nb={nbAssocies} />
         <button
           type="button"

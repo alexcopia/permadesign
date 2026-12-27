@@ -2,9 +2,11 @@
 // pose, rectangle de sélection, repère de clic). Fonctions pures sur un
 // Graphics Pixi : IsoCanvas les enveloppe dans des callbacks `draw`.
 
-import type { Graphics } from 'pixi.js'
+import type { Graphics, Texture } from 'pixi.js'
 
-import type { Geometrie } from '../api/client'
+import type { Geometrie, Terrain } from '../api/client'
+import type { EmpriseLocale } from '../utils/cadastre'
+import { localVersGrille } from '../utils/geo'
 import { dessinerFleche, projeterCercle, projeterEllipse, tracerPolyligne } from './dessin'
 import { type Contour, type Emprise, sommetsSol } from './emprise'
 import { contourPolygoneArrondi } from './geometrieUtils'
@@ -70,6 +72,24 @@ export function dessinerSolEtGrille(
     g.closePath()
     g.stroke({ width: 2, color: COULEUR_CONTOUR_ZONE })
   }
+}
+
+// Image du cadastre posée sur le sol : la projection étant affine, trois coins suffisent.
+export function dessinerCadastre(
+  g: Graphics,
+  texture: Texture,
+  { estMin, estMax, nordMin, nordMax }: EmpriseLocale,
+  terrain: Pick<Terrain, 'taille_cellule_m' | 'rotation_deg'>,
+  camera: Camera,
+) {
+  const { width: l, height: h } = texture
+  const coin = (est: number, nord: number) => mondeVersEcran(localVersGrille({ est, nord }, terrain), camera)
+  const no = coin(estMin, nordMax)
+  const ne = coin(estMax, nordMax)
+  const so = coin(estMin, nordMin)
+  g.clear()
+  g.setTransform((ne.x - no.x) / l, (ne.y - no.y) / l, (so.x - no.x) / h, (so.y - no.y) / h, no.x, no.y)
+  g.texture(texture, 0xffffff, 0, 0, l, h)
 }
 
 // Poignées d'édition (sommets, centre, axes…) de la géométrie sélectionnée.

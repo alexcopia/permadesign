@@ -13,6 +13,7 @@ import {
   useRelief,
   useTerrain,
 } from '../api/hooks'
+import { BasculeCadastre, SourceCadastre } from '../canvas/BasculeCadastre'
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
 import { BasculeAssocies } from '../canvas/BasculeAssocies'
 import { BasculeAlertes } from '../canvas/BasculeAlertes'
@@ -223,6 +224,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
         <BasculeCommentaires />
         <BasculeAlertes />
         <BasculeSols />
+        <BasculeCadastre />
         <BasculeAssocies territoire={estTerritoire(terrain)} nb={scenario.elements.filter((e) => e.provenance).length} />
         <button type="button" className="canvas-hud-btn" onClick={basculerPlan} aria-pressed={plan}>
           {plan ? '⬔ Perspective' : '▦ Plan'}
@@ -256,6 +258,7 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
           </>
         )}
       </div>
+      <SourceCadastre />
       {projete && modele && <BilanModeleEncart bilan={modele.bilan} />}
       {pxParM != null && (
         <div className="echelles-canvas carte3d">

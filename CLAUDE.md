@@ -208,6 +208,16 @@ cd frontend && npm run generate:types                       # → src/types/api.
   Front : `utils/sols.ts` ; le calque (`state/calqueSols.ts`, `BasculeSols`) fixe
   leur `visible` dans `ScenarioPage`, sans rien enregistrer ; droits :
   `state/droitsSols.ts` (`actions.peutModifier`).
+- **Calque du cadastre** (spec 2 ; `utils/cadastre.ts`) : Parcellaire Express (PCI),
+  DGFiP / IGN, Géoplateforme, sans clé, France, Licence Ouverte 2.0 (source affichée
+  par `SourceCadastre`, gardée sur l'image exportée). Appelé par le navigateur, rien
+  n'est enregistré ni évalué. Réglage unique (`uiStore.afficherCadastre`,
+  `opaciteCadastre` ; `canvas/BasculeCadastre.tsx`). Cartes Leaflet : tuiles WMTS et
+  choix du fond (`components/FondsCarte.tsx`, mémorisé par carte). Plan 2D et 3D : une
+  image WMS en EPSG:4326, linéaire comme `utils/geo.ts`, donc posée sans déformation ;
+  le plan la redemande selon la vue (`canvas/useCadastrePlan.ts`), la 3D une fois pour
+  le relief (`materiauSol.poserCadastre`). Si l'IGN change ses adresses ou ses noms de
+  couches : tout est en tête de `utils/cadastre.ts`.
 - **Couverture du sol** des zones permacoles (`couverture_sol`, migration 0022) :
   pondère, par surface du bassin, le ruissellement vers les baissières
   (`hydraulique._couvertures`, `bassins.py`) ; la plus petite zone l'emporte,

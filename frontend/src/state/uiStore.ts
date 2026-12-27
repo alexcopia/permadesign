@@ -107,6 +107,14 @@ interface UIState {
   afficherSols: boolean
   setAfficherSols: (affichees: boolean) => void
 
+  // Parcelles cadastrales par-dessus le fond ou le sol, masquées par défaut ; idem.
+  afficherCadastre: boolean
+  basculerCadastre: () => void
+  opaciteCadastre: number // 0 à 1
+  setOpaciteCadastre: (opacite: number) => void
+  etatCadastre: 'pret' | 'chargement' | 'indisponible'
+  setEtatCadastre: (etat: 'pret' | 'chargement' | 'indisponible') => void
+
   // Éléments d'autres cartes (territoire du terrain, terrains du territoire),
   // affichés par défaut ; idem.
   afficherAssocies: boolean
@@ -164,6 +172,11 @@ const animationsInitiales = (): boolean => {
   const choix = typeof localStorage === 'undefined' ? null : localStorage.getItem('permadesign.animations')
   if (choix !== null) return choix !== '0'
   return typeof matchMedia === 'undefined' || !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const opaciteCadastreInitiale = (): number => {
+  const gardee = typeof localStorage === 'undefined' ? NaN : Number(localStorage.getItem('permadesign.cadastre.opacite'))
+  return gardee > 0 && gardee <= 1 ? gardee : 0.6
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -258,6 +271,19 @@ export const useUIStore = create<UIState>((set) => ({
     localStorage.setItem('permadesign.sols', affichees ? '1' : '0')
     set({ afficherSols: affichees })
   },
+  afficherCadastre: typeof localStorage !== 'undefined' && localStorage.getItem('permadesign.cadastre') === '1',
+  basculerCadastre: () =>
+    set((s) => {
+      localStorage.setItem('permadesign.cadastre', s.afficherCadastre ? '0' : '1')
+      return { afficherCadastre: !s.afficherCadastre }
+    }),
+  opaciteCadastre: opaciteCadastreInitiale(),
+  setOpaciteCadastre: (opacite) => {
+    localStorage.setItem('permadesign.cadastre.opacite', String(opacite))
+    set({ opaciteCadastre: opacite })
+  },
+  etatCadastre: 'pret',
+  setEtatCadastre: (etat) => set({ etatCadastre: etat }),
   afficherAssocies: typeof localStorage === 'undefined' || localStorage.getItem('permadesign.associes') !== '0',
   basculerAssocies: () =>
     set((s) => {

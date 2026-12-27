@@ -918,3 +918,60 @@ label:hover > .aide-infobulle {
   font-weight: 400;
   pointer-events: none;
 }
+
+/* --- Calque du cadastre (plan, 3D, limites, cartes de situation) ------------- */
+.bascule-cadastre {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bascule-cadastre input[type='range'] {
+  width: 84px;
+  height: 30px;
+  margin: 0;
+  padding: 0 6px;
+  accent-color: var(--pc-vert-500);
+  background: rgba(253, 251, 246, 0.94);
+  border: 1px solid var(--pc-bois-300);
+  border-radius: var(--pc-rayon-m);
+}
+
+.source-cadastre {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  padding: 0 0.4rem;
+  border-radius: var(--pc-rayon-s);
+  background: rgba(253, 251, 246, 0.8);
+  color: var(--pc-terre-700);
+  font-size: 0.68rem;
+  pointer-events: none;
+}
+
+.carte-choix {
+  position: relative;
+}
+
+/* Au-dessus des boutons de Leaflet (z-index 1000), à droite de ceux du zoom. */
+.choix-fond {
+  position: absolute;
+  top: 10px;
+  left: 52px;
+  right: 10px;
+  z-index: 1001;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.choix-fond > *,
+.choix-fond input {
+  pointer-events: auto;
+}
+
+.choix-fond select {
+  width: auto;
+}

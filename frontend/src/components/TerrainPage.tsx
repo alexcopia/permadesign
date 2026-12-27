@@ -35,6 +35,7 @@ import type { SystemeUnites } from '../state/uiStore'
 import { estTerritoire } from '../utils/territoire'
 import { formatSurface, formatterLongueurM } from '../utils/unites'
 import { trait, useEntreesMenuTerrains } from './menuTerrains'
+import { ChoixFond, CouchesFond, useFond, ZOOM_MAX_CARTE } from './FondsCarte'
 import { DescriptionScenarioModal } from './DescriptionScenarioModal'
 import { IntegrationTerrainsModal } from './IntegrationTerrainsModal'
 import { LibelleTerrain } from './LibelleTerrain'
@@ -175,23 +176,20 @@ function CarteSituation({ terrain }: { terrain: Terrain }) {
     [terrain],
   )
   const centre: [number, number] = [terrain.ancrage_lat, terrain.ancrage_lon]
+  const [fond, setFond] = useFond('situation', 'photo')
   return (
-    <div className="carte-situation-cadre">
+    <div className="carte-situation-cadre carte-choix">
+      <ChoixFond fond={fond} onChange={setFond} />
       <MapContainer
         key={terrain.id}
         className="carte-situation"
         center={centre}
         zoom={18}
-        maxZoom={20}
+        maxZoom={ZOOM_MAX_CARTE}
         scrollWheelZoom={false}
       >
         <CadrerParcelle contour={contour} />
-        <TileLayer
-          url={URL_ORTHO}
-          maxZoom={20}
-          maxNativeZoom={19}
-          attribution="&copy; IGN – Géoplateforme"
-        />
+        <CouchesFond fond={fond} />
         {contour.length >= 3 ? (
           <Polygon
             positions={contour}

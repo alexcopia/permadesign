@@ -15,6 +15,7 @@ import { type Mesh, Plane, Raycaster, Vector2, Vector3 } from "three";
 import type { ReliefTerrain, Terrain } from "../api/client";
 import { useMe, useModifierLimites, useRelief, useTerrain } from "../api/hooks";
 import { BarreApplication } from "../cadre/BarreApplication";
+import { BasculeCadastre, SourceCadastre } from "../canvas/BasculeCadastre";
 import { LibelleTerrain } from "../components/LibelleTerrain";
 import {
   calculerEmprise,
@@ -385,7 +386,9 @@ function EditeurLimites({
           ⤢ Ajuster
         </button>
         <SelecteurExageration />
+        <BasculeCadastre />
       </div>
+      <SourceCadastre />
 
       <aside className="limites-panneau">
         <h3>Limites du {nature}</h3>

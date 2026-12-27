@@ -3,14 +3,16 @@
 // grille de conception tracée en shader dans le repère de grille (rotation et
 // taille de cellule comprises, estompée quand les cellules deviennent trop
 // petites à l'écran), isolignes d'altitude réelle et, au besoin, teinte du
-// modelé (attribut `delta` : déblai en ocre-rouge, remblai en bleu).
+// modelé (attribut `delta` : déblai en ocre-rouge, remblai en bleu), sous le calque du
+// cadastre s'il est affiché (`poserCadastre`).
 //
 // Les couleurs sont passées telles quelles (Canvas r3f en `flat` + `linear`),
 // comme dans la palette 2D (iconRegistry).
 
-import { Color, ShaderMaterial, Vector3 } from 'three'
+import { Color, ShaderMaterial, type Texture, Vector3, Vector4 } from 'three'
 
 import { COULEUR_GRILLE, COULEUR_SOL } from '../canvas/iconRegistry'
+import type { EmpriseLocale } from '../utils/cadastre'
 
 const COULEUR_HORS_PARCELLE = 0xc9c3b2
 const COULEUR_ISOLIGNE = 0x8a6d4b
@@ -59,6 +61,9 @@ const FRAGMENT = /* glsl */ `
   uniform float uModele;
   uniform vec3 uCouleurDeblai;
   uniform vec3 uCouleurRemblai;
+  uniform sampler2D uImageCadastre;
+  uniform vec4 uEmpriseCadastre; // est min, nord min, largeur, hauteur (m)
+  uniform float uOpaciteCadastre;
   varying vec3 vNormale;
   varying vec3 vPosition;
   varying float vMasque;
@@ -97,6 +102,12 @@ const FRAGMENT = /* glsl */ `
       float t = smoothstep(0.02, 0.08, abs(vDelta)) * (0.3 + 0.45 * clamp(abs(vDelta) / 0.5, 0.0, 1.0));
       couleur = mix(couleur, vDelta < 0.0 ? uCouleurDeblai : uCouleurRemblai, t);
     }
+    if (uOpaciteCadastre > 0.0) {
+      vec2 uv = (vec2(est, nord) - uEmpriseCadastre.xy) / uEmpriseCadastre.zw;
+      vec4 c = texture2D(uImageCadastre, uv);
+      float dedans = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+      couleur = mix(couleur, c.rgb, c.a * uOpaciteCadastre * dedans);
+    }
     gl_FragColor = vec4(couleur * lumiere, 1.0);
   }
 `
@@ -123,6 +134,19 @@ export function creerMateriauSol(p: ParametresSol): ShaderMaterial {
       uModele: { value: p.deblaiRemblai ? 1 : 0 },
       uCouleurDeblai: { value: new Color(COULEUR_DEBLAI) },
       uCouleurRemblai: { value: new Color(COULEUR_REMBLAI) },
+      uImageCadastre: { value: null },
+      uEmpriseCadastre: { value: new Vector4(0, 0, 1, 1) },
+      uOpaciteCadastre: { value: 0 },
     },
   })
+}
+
+export function poserCadastre(materiau: ShaderMaterial, image: Texture | null, emprise: EmpriseLocale | null, opacite: number) {
+  const u = materiau.uniforms
+  u.uImageCadastre.value = image
+  if (emprise) {
+    const { estMin, estMax, nordMin, nordMax } = emprise
+    u.uEmpriseCadastre.value.set(estMin, nordMin, estMax - estMin, nordMax - nordMin)
+  }
+  u.uOpaciteCadastre.value = image && emprise ? opacite : 0
 }

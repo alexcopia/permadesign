@@ -33,13 +33,16 @@ import { BoussoleNord } from './BoussoleNord'
 import { ancrageBulle, tenteDeplacement } from './bulle'
 import { CourantEau } from './CourantEau'
 import { conduitDeLEau } from './courant'
+import { SourceCadastre } from './BasculeCadastre'
 import { attendreRendu, telechargerCanvasPng } from './captureImage'
+import { useCadastrePlan } from './useCadastrePlan'
 import {
   dessinerApercuPose,
   dessinerLienFlux,
   dessinerMarqueur,
   dessinerPoignees,
   dessinerRectangleSelection,
+  dessinerCadastre,
   dessinerSolEtGrille,
 } from './couchesDessin'
 import { trierParEtendue, trierParProfondeur } from './depthSort'
@@ -806,6 +809,16 @@ export function IsoCanvas({
     [camera, palier, contourGrille, emprise.minX, emprise.maxX, emprise.minY, emprise.maxY],
   )
 
+  const cadastre = useCadastrePlan(terrain, camera, wrapperRef)
+  const opaciteCadastre = useUIStore((s) => s.opaciteCadastre)
+  const drawCadastre = useCallback(
+    (g: Graphics) => {
+      if (cadastre && terrain) dessinerCadastre(g, cadastre.texture, cadastre.emprise, terrain, camera)
+      else g.clear()
+    },
+    [cadastre, terrain, camera],
+  )
+
   // L'élément dont la fiche de survol est affichée est mis en surbrillance
   // (même traitement visuel que la sélection).
   const idSurvole = survol?.element.id ?? null
@@ -1147,6 +1160,7 @@ export function IsoCanvas({
           onWheel={onWheel}
         >
           <pixiGraphics draw={drawGrille} eventMode="none" />
+          <pixiGraphics draw={drawCadastre} alpha={opaciteCadastre} eventMode="none" />
           <pixiGraphics draw={drawZones} eventMode="none" />
           <pixiGraphics draw={drawVecteursPente} eventMode="none" />
           {etiquettesZones.map((e) =>
@@ -1267,6 +1281,7 @@ export function IsoCanvas({
         onTelechargerImage={() => void telechargerImage()}
         onBasculerVuePlan={vueCamera.basculerVuePlan}
       />
+      <SourceCadastre />
       <BandeauxCanvas
         scenarioId={scenario.id}
         peutEditer={peutEditer}
