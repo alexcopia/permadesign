@@ -254,12 +254,12 @@ def _client_erp() -> ClientErp | None:
 
 
 def compte_erp_relie(user: User) -> bool:
-    """L'ERP n'est relié qu'à un compte, celui du designer (PERMADESIGN_ERP_UTILISATEUR,
-    son adresse dans PermaDesign) : sans cela, n'importe quel inscrit agirait en son nom.
+    """L'ERP n'est relié qu'à un compte, celui du designer : le compte PermaDesign de même
+    adresse (PERMADESIGN_ERP_COMPTE). Sans cela, n'importe quel inscrit agirait en son nom.
     Avec le mock, tout le monde peut essayer."""
     if not os.environ.get("PERMADESIGN_ERP_URL"):
         return True
-    relie = os.environ.get("PERMADESIGN_ERP_UTILISATEUR", "").strip().lower()
+    relie = os.environ.get("PERMADESIGN_ERP_COMPTE", "").strip().lower()
     return bool(relie) and user.email.lower() == relie
 
 

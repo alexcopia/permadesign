@@ -55,11 +55,11 @@ class Erp:
 @pytest.fixture
 def erp(monkeypatch):
     serveur = Erp()
-    client = ClientErp("http://erp.test/", "designer", "x", transport=httpx.MockTransport(serveur))
+    client = ClientErp("http://erp.test/", "p@x.y", "x", transport=httpx.MockTransport(serveur))
     ports = (dependencies.get_referentiel_guildes_port, dependencies.get_livraison_erp_port,
              dependencies.get_ressources_erp_port)
     monkeypatch.setenv("PERMADESIGN_ERP_URL", "http://erp.test/")
-    monkeypatch.setenv("PERMADESIGN_ERP_UTILISATEUR", "P@x.y")
+    monkeypatch.setenv("PERMADESIGN_ERP_COMPTE", "P@x.y")
     monkeypatch.setattr(dependencies, "_client_erp", lambda: client)
     for port in ports:
         port.cache_clear()
@@ -138,7 +138,7 @@ def test_seul_le_compte_relie_livre(api, erp, monkeypatch):  # noqa: F811
     assert api.get(f"/scenarios/{sc['id']}/livraisons/etapes", headers=h).status_code == 403
     _livrer(api, h, sc["id"], code=403)
     # Personne tant que le compte relié n'est pas désigné.
-    monkeypatch.delenv("PERMADESIGN_ERP_UTILISATEUR")
+    monkeypatch.delenv("PERMADESIGN_ERP_COMPTE")
     p = _auth(api, "p@x.y")
     _, sc = _scenario(api, p)
     _livrer(api, p, sc["id"], code=403)

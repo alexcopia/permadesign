@@ -15,7 +15,7 @@ PermaGuild. **Au choix**, mockées par défaut :
   5 par défaut). Prendre un compte de service dédié : tout ce qu'il voit devient lisible
   par les utilisateurs de PermaDesign ;
 - référentiel de guildes et livraison à l'ERP (`erp_http.py`) si `PERMADESIGN_ERP_URL`,
-  `_COMPTE`, `_MOT_DE_PASSE` (le compte du designer dans l'ERP) et `_UTILISATEUR` sont
+  `_COMPTE` et `_MOT_DE_PASSE` (adresse et mot de passe du designer dans l'ERP) sont
   définis. Les ressources liées ne sont alors plus simulées : il n'y en a pas.
 
 ## Stack
@@ -115,7 +115,7 @@ cd frontend && npm run generate:types                       # → src/types/api.
   référence. Il ne déplace ni ne modifie celles qui existent. Une guilde dessinée sans
   guilde choisie n'est pas implantée (`guildes_sans_modele`, dit à l'écran).
 - **Compte de l'ERP** (`dependencies.exiger_compte_erp`) : un seul est relié, celui du
-  designer ; seul le compte PermaDesign dont l'adresse est `PERMADESIGN_ERP_UTILISATEUR`
+  designer ; seul le compte PermaDesign de même adresse (`PERMADESIGN_ERP_COMPTE`)
   livre (créer ce compte avant de définir la variable : l'inscription est ouverte), les
   autres ne voient que les guildes publiques. À remplacer par les comptes communs.
 - **Ressources liées par l'ERP** (spec §10.5 ; `services/ressources.py`, port
