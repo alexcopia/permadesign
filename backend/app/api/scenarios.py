@@ -222,7 +222,7 @@ def _version_out(version: VersionScenario, detail: bool = False) -> dict:
             {
                 **{
                     c: getattr(l, c)
-                    for c in ("id", "livrable_id", "etape_id", "etape_libelle", "indice", "livre_le")
+                    for c in ("id", "livrable_id", "habitat_id", "habitat_libelle", "indice", "livre_le")
                 },
                 "auteur": l.auteur.nom if l.auteur else None,
             }
@@ -383,8 +383,12 @@ def liberer_verrou(
 def scenario_a_la_version(
     version_id: int,
     session: Session = SESSION,
+    user: User = Depends(get_current_user),
     scenario: Scenario = Depends(exiger_lecture_scenario),
 ):
     """Le scénario tel qu'il était à cette version, en lecture seule."""
     version = versions_service.obtenir_version(session, scenario.id, version_id)
-    return versions_service.scenario_depuis_version(session, version, _version_out(version))
+    sortie = _version_out(version)
+    if user.scenario_ouvert is not None:
+        sortie["livraisons"] = []  # un client n'a pas à connaître les autres habitats
+    return versions_service.scenario_depuis_version(session, version, sortie)

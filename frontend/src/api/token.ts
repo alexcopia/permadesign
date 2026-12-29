@@ -3,9 +3,20 @@
 const CLE = 'permadesign.token'
 
 let jetonMemoire: string | null = localStorage.getItem(CLE)
+// Jeton d'un lien de lecture (lienLecture.ts) : remplace la session le temps d'une
+// consultation, sans jamais y toucher.
+let jetonVisite: string | null = null
 
 export function getToken(): string | null {
-  return jetonMemoire
+  return jetonVisite ?? jetonMemoire
+}
+
+export function setVisite(token: string | null): void {
+  jetonVisite = token
+}
+
+export function estVisiteur(): boolean {
+  return jetonVisite !== null
 }
 
 export function setToken(token: string | null): void {

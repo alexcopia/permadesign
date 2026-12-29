@@ -1,7 +1,7 @@
 import os
 from functools import lru_cache
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,7 @@ from .ports.referentiel_guildes import ReferentielGuildesPort
 from .ports.rendement import RendementPort
 from .db import SESSION
 from .models import Annotation, Commentaire, Element, ElementSupprime, Flux, Perspective, Scenario, Signalement, Terrain, User
-from .services import permissions, securite, verrou
+from .services import acces, permissions, securite, verrou
 from .services.erreurs import IntrouvableError
 
 
@@ -40,8 +40,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=True)
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme), session: Session = SESSION
+    request: Request, token: str = Depends(oauth2_scheme), session: Session = SESSION
 ) -> User:
+    if token.startswith(acces.PREFIXE):
+        return _visiteur(request, token, session)
     jeton = securite.decoder_token(token)
     user = session.get(User, jeton.user_id) if jeton is not None else None
     # Version dépassée : jeton révoqué (mot de passe changé depuis).
@@ -50,6 +52,15 @@ def get_current_user(
             status_code=401, detail="Non authentifié", headers={"WWW-Authenticate": "Bearer"}
         )
     return user
+
+
+def _visiteur(request: Request, jeton: str, session: Session) -> User:
+    version = acces.version_ouverte(session, jeton)
+    if version is None:
+        raise HTTPException(status_code=401, detail="Ce lien n'est plus valable")
+    if not acces.autorise(version, request.method, request.scope["route"].path, request.path_params):
+        raise HTTPException(status_code=403, detail="Ce lien ouvre seulement le design partagé")
+    return acces.visiteur(version)
 
 
 # --- Gardes de permission sur un scénario ------------------------------------
@@ -253,19 +264,17 @@ def _client_erp() -> ClientErp | None:
     return ClientErp(url, os.environ["PERMADESIGN_ERP_COMPTE"], os.environ["PERMADESIGN_ERP_MOT_DE_PASSE"])
 
 
-def compte_erp_relie(user: User) -> bool:
-    """L'ERP n'est relié qu'à un compte, celui du designer : le compte PermaDesign de même
-    adresse (PERMADESIGN_ERP_COMPTE). Sans cela, n'importe quel inscrit agirait en son nom.
-    Avec le mock, tout le monde peut essayer."""
-    if not os.environ.get("PERMADESIGN_ERP_URL"):
-        return True
-    relie = os.environ.get("PERMADESIGN_ERP_COMPTE", "").strip().lower()
-    return bool(relie) and user.email.lower() == relie
+def exiger_designer(user: User = Depends(get_current_user)) -> User:
+    if not user.est_designer:
+        raise HTTPException(status_code=403, detail="Réservé aux designers")
+    return user
 
 
-def exiger_compte_erp(user: User = Depends(get_current_user)) -> None:
-    if not compte_erp_relie(user):
-        raise HTTPException(status_code=403, detail="Votre compte n'est pas relié à l'ERP : seul le designer livre")
+def voit_guildes_privees(user: User) -> bool:
+    """PermaDesign lit les guildes avec un seul compte de l'ERP (PERMADESIGN_ERP_COMPTE) :
+    ses guildes privées ne sont montrées qu'au designer de même adresse."""
+    compte = os.environ.get("PERMADESIGN_ERP_COMPTE", "").strip().lower()
+    return user.est_designer and user.email.lower() == compte
 
 
 @lru_cache

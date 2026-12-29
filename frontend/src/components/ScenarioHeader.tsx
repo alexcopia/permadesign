@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import type { Catalogue, ScenarioDetail } from '../api/client'
-import { useDefinirScenarioReference, useScenarios, useTerrain } from '../api/hooks'
+import { useDefinirScenarioReference, useEstDesigner, useScenarios, useTerrain } from '../api/hooks'
 import { BarreApplication } from '../cadre/BarreApplication'
 import { useFilTerrain, useSuffixeTerritoire } from '../state/contexteTerritoire'
 import { useHistorique } from '../state/historique'
@@ -24,7 +24,7 @@ import { VersionsModal } from './VersionsModal'
 // En-tête persistant du canvas (spec 12.15), dans la barre d'application
 // commune de la suite (fil terrain › scénario, recherche d'éléments). Allégé : seuls le verrou d'édition,
 // l'annuler/rétablir et le partage restent à plat ; les actions plus rares
-// (nouveau scénario, versions, livraison à l'ERP, import, rapport, vue géométrie)
+// (nouveau scénario, versions, export vers l'ERP, import, rapport, vue géométrie)
 // sont regroupées dans un menu « ⋯ ».
 
 export function ScenarioHeader({
@@ -44,6 +44,7 @@ export function ScenarioHeader({
   onIntegrer: (() => void) | null
 }) {
   const navigate = useNavigate()
+  const estDesigner = useEstDesigner()
   const { data: scenarios } = useScenarios(scenario.terrain_id)
   const { data: terrain } = useTerrain(scenario.terrain_id)
   const definirReference = useDefinirScenarioReference()
@@ -249,27 +250,29 @@ export function ScenarioHeader({
                       >
                         Nom et description…
                       </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={scenario.mon_role === 'viewer'}
-                        title={
-                          scenario.mon_role === 'viewer'
-                            ? 'Livraison réservée aux éditeurs du scénario'
-                            : 'Publier une version comme livrable dans l’ERP'
-                        }
-                        onClick={() => {
-                          setMenuOuvert(false)
-                          setLivraisonOuverte(true)
-                        }}
-                      >
-                        Livrer à l’ERP…
-                      </button>
+                      {estDesigner && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={scenario.mon_role === 'viewer'}
+                          title={
+                            scenario.mon_role === 'viewer'
+                              ? 'Export réservé aux éditeurs du scénario'
+                              : 'Envoyer une version dans un habitat de l’ERP'
+                          }
+                          onClick={() => {
+                            setMenuOuvert(false)
+                            setLivraisonOuverte(true)
+                          }}
+                        >
+                          Exporter vers l’ERP…
+                        </button>
+                      )}
                       {edition.estProprietaire && !scenario.est_reference && (
                         <button
                           type="button"
                           role="menuitem"
-                          title="Repère de travail du terrain (proposé par défaut) ; tout scénario peut être livré à l’ERP"
+                          title="Repère de travail du terrain (proposé par défaut) ; tout scénario peut être exporté vers l’ERP"
                           onClick={() => {
                             setMenuOuvert(false)
                             definirReference.mutate(scenario.id, {

@@ -85,8 +85,9 @@ scénario et couple modèle/version épinglé).
 
 **Versions et livraisons** — versions de scénario immuables (nommées,
 numérotées, consultables en lecture seule) ; livraison d'une version à l'ERP
-mock (étape fournie par l'ERP, indice de révision, attribution de références
-externes aux éléments), tracée sur la version.
+(habitat choisi parmi ceux du designer, indice de révision, attribution de
+références externes aux éléments), tracée sur la version. Réservée aux designers :
+`python -m app.designers <adresse>` accorde ce droit (depuis `backend/`).
 
 **Scénarios** — création vide (héritant des CMP du Terrain), duplication
 (références externes conservées, historique non copié), bascule par

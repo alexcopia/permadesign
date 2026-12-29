@@ -1,9 +1,10 @@
-"""L'ERP réel : référentiel de guildes, étapes et livraisons. Actif si
+"""L'ERP réel : référentiel de guildes, habitats et livraisons. Actif si
 PERMADESIGN_ERP_URL est défini ; mocks sinon.
 
-Les deux applications n'ont pas encore de comptes communs : un seul compte de l'ERP
-est relié, celui du designer, et seul son compte PermaDesign livre
-(`dependencies.exiger_compte_erp`). Les autres ne voient que les guildes publiques.
+Les deux applications n'ont pas encore de comptes communs : PermaDesign se connecte à
+l'ERP avec un seul compte et lui nomme le designer qui exporte (`X-Designer`), dont
+dépendent les habitats. Il se fie pour cela au droit de designer, accordé par un
+administrateur (`User.est_designer`) : une adresse saisie à l'inscription ne prouve rien.
 """
 
 import asyncio
@@ -61,18 +62,18 @@ class ClientErp:
                 self._jeton = r.json()["access"]
             return self._jeton
 
-    def appeler(self, methode: str, chemin: str, **options):
+    def appeler(self, methode: str, chemin: str, headers: dict | None = None, **options):
         """Réponse JSON. Lève ValidationMetierError si l'ERP refuse, ErpIndisponible
         s'il ne répond pas comme prévu."""
         try:
             with httpx.Client(base_url=self._url, transport=self._transport, timeout=DELAIS) as client:
                 jeton = self._jeton or self._connecter(client, None)
                 for essai in range(2):
-                    r = client.request(methode, chemin, headers={"Authorization": f"Bearer {jeton}"}, **options)
+                    r = client.request(methode, chemin, headers={**(headers or {}), "Authorization": f"Bearer {jeton}"}, **options)
                     if r.status_code != 401 or essai:
                         break
                     jeton = self._connecter(client, jeton)  # expiré : une seule reconnexion
-                if r.status_code in (400, 413):
+                if r.status_code in (400, 403, 413):
                     raise ValidationMetierError(_detail(r))
                 r.raise_for_status()
                 return r.json()
@@ -84,11 +85,13 @@ class LivraisonErpHttp(LivraisonErpPort):
     def __init__(self, client: ClientErp):
         self._client = client
 
-    def etapes(self, terrain: dict) -> list[dict]:
-        return self._client.appeler("GET", "/api/v0/design/steps/")
+    def habitats(self, designer: str) -> list[dict]:
+        return self._client.appeler("GET", "/api/v0/design/habitats/", headers={"X-Designer": designer})
 
-    def livrer(self, livrable: dict) -> dict:
-        return self._client.appeler("POST", "/api/v0/design/deliveries/", json=livrable)
+    def livrer(self, livrable: dict, designer: str) -> dict:
+        return self._client.appeler(
+            "POST", "/api/v0/design/deliveries/", json=livrable, headers={"X-Designer": designer}
+        )
 
 
 class ReferentielGuildesErp(ReferentielGuildesPort):

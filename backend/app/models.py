@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import ClassVar
 
 from sqlalchemy import (
     DDL,
@@ -42,7 +43,14 @@ class User(Base):
     # Inscrite dans chaque jeton émis ; incrémentée au changement de mot de passe,
     # ce qui révoque les jetons antérieurs.
     version_jeton: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Peut exporter vers l'ERP. Accordé par un administrateur (`python -m app.designers`),
+    # jamais par le compte lui-même : l'ERP lui ouvre les habitats du compte de même adresse.
+    est_designer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    # Visiteur venu par un lien de lecture (services/acces.py) : le seul scénario qu'il
+    # peut lire. Jamais enregistré.
+    scenario_ouvert: ClassVar[int | None] = None
 
 
 class Terrain(Base):
@@ -279,11 +287,13 @@ class LivraisonVersion(Base):
     version_id: Mapped[int] = mapped_column(
         ForeignKey("versions_scenario.id", ondelete="CASCADE"), index=True
     )
-    # Identifiant du livrable et étape (libellé opaque) tels que fournis par l'ERP.
+    # Identifiant du livrable et habitat tels que fournis par l'ERP.
     livrable_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    etape_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    etape_libelle: Mapped[str] = mapped_column(String)
+    habitat_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    habitat_libelle: Mapped[str] = mapped_column(String)
     indice: Mapped[str | None] = mapped_column(String, nullable=True)
+    # SHA-256 du jeton du lien confié à l'ERP, qui ouvre cette version en lecture.
+    empreinte_acces: Mapped[str | None] = mapped_column(String, nullable=True, unique=True, index=True)
     auteur_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     livre_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 

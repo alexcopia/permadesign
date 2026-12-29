@@ -1335,7 +1335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/scenarios/{scenario_id}/livraisons/etapes": {
+    "/livraisons/habitats": {
         parameters: {
             query?: never;
             header?: never;
@@ -1343,10 +1343,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Etapes
-         * @description Étapes proposées par l'ERP pour ce projet (maître du processus).
+         * Habitats
+         * @description Habitats de l'ERP où ce designer peut exporter.
          */
-        get: operations["etapes_scenarios__scenario_id__livraisons_etapes_get"];
+        get: operations["habitats_livraisons_habitats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
         put?: never;
         /**
          * Livrer
-         * @description Livre une version à l'ERP (l'état actuel par défaut).
+         * @description Exporte une version vers un habitat de l'ERP (l'état actuel par défaut).
          */
         post: operations["livrer_scenarios__scenario_id__livraisons_post"];
         delete?: never;
@@ -2029,16 +2029,6 @@ export interface components {
             /** Couleur Secondaire */
             couleur_secondaire?: string | null;
         };
-        /**
-         * EtapeOut
-         * @description Étape proposée par l'ERP (maître du processus).
-         */
-        EtapeOut: {
-            /** Id */
-            id: string;
-            /** Libelle */
-            libelle: string;
-        };
         /** FluxCreate */
         FluxCreate: {
             /** Type Flux Id */
@@ -2310,6 +2300,16 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HabitatOut
+         * @description Habitat de l'ERP où le designer peut exporter.
+         */
+        HabitatOut: {
+            /** Id */
+            id: string;
+            /** Libelle */
+            libelle: string;
         };
         /** HydrauliqueBaissiereOut */
         HydrauliqueBaissiereOut: {
@@ -2592,25 +2592,27 @@ export interface components {
         };
         /** LivraisonCreate */
         LivraisonCreate: {
-            /** Etape Id */
-            etape_id: string;
+            /** Habitat Id */
+            habitat_id: string;
+            /** Image */
+            image?: string | null;
             /** Version Id */
             version_id?: number | null;
         };
         /**
          * LivraisonOut
-         * @description Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis
-         *     par l'ERP, libellés opaques pour PermaDesign.
+         * @description Livraison d'une version à l'ERP (spec 10.3) ; habitat et indice fournis par
+         *     l'ERP.
          */
         LivraisonOut: {
             /** Id */
             id: number;
             /** Livrable Id */
             livrable_id: string | null;
-            /** Etape Id */
-            etape_id: string | null;
-            /** Etape Libelle */
-            etape_libelle: string;
+            /** Habitat Id */
+            habitat_id: string | null;
+            /** Habitat Libelle */
+            habitat_libelle: string;
             /** Indice */
             indice: string | null;
             /**
@@ -3459,6 +3461,8 @@ export interface components {
             parametres: {
                 [key: string]: unknown;
             };
+            /** Est Designer */
+            est_designer: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -6616,13 +6620,11 @@ export interface operations {
             };
         };
     };
-    etapes_scenarios__scenario_id__livraisons_etapes_get: {
+    habitats_livraisons_habitats_get: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                scenario_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -6633,16 +6635,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EtapeOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["HabitatOut"][];
                 };
             };
         };

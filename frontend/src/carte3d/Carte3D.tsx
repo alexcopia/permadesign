@@ -13,6 +13,7 @@ import {
   useRelief,
   useTerrain,
 } from '../api/hooks'
+import { estVisiteur } from '../api/token'
 import { BasculeCadastre, SourceCadastre } from '../canvas/BasculeCadastre'
 import { BasculeCommentaires } from '../canvas/BasculeCommentaires'
 import { BasculeAssocies } from '../canvas/BasculeAssocies'
@@ -220,9 +221,13 @@ export function Carte3D({ scenario, catalogue, onExtremitesFlux, editable = true
       </div>
       <div className="canvas-outils-vue">
         <BasculeMoteur />
-        <BasculeRessources />
-        <BasculeCommentaires />
-        <BasculeAlertes />
+        {!estVisiteur() && (
+          <>
+            <BasculeRessources />
+            <BasculeCommentaires />
+            <BasculeAlertes />
+          </>
+        )}
         <BasculeSols />
         <BasculeCadastre />
         <BasculeAssocies territoire={estTerritoire(terrain)} nb={scenario.elements.filter((e) => e.provenance).length} />

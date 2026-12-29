@@ -17,6 +17,8 @@ from ..models import PartageScenario, Scenario, Terrain, User
 
 
 def role_effectif(session: Session, scenario: Scenario, user: User) -> str | None:
+    if user.scenario_ouvert is not None:  # venu par un lien de lecture
+        return "viewer" if scenario.id == user.scenario_ouvert else None
     # Filet de sécurité pour d'éventuelles données sans propriétaire.
     if scenario.owner_id is None or scenario.owner_id == user.id:
         return "owner"

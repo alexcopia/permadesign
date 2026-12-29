@@ -7,7 +7,7 @@ import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -21,7 +21,7 @@ from app.adapters.altimetrie_mock import AltimetrieMock, altitude_mock
 from app.db import get_session
 from app.dependencies import get_altimetrie_port
 from app.main import app
-from app.models import Base, Terrain
+from app.models import Base, Terrain, User
 from app.ports.altimetrie import AltimetrieErreur, AltimetriePort, BboxWgs84, GrilleAltitudes
 from app.seed import seed_catalogue
 from app.services import mnt as service_mnt
@@ -197,6 +197,15 @@ def api():
 def _auth(api, email):
     r = api.post("/auth/register", json={"email": email, "mot_de_passe": "motdepasse", "nom": "U"})
     return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def _designer(api, email):
+    """Compte à qui un administrateur a accordé le droit d'exporter vers l'ERP."""
+    h = _auth(api, email)
+    session = next(api.app.dependency_overrides[get_session]())
+    session.scalars(select(User).where(User.email == email)).one().est_designer = True
+    session.commit()
+    return h
 
 
 def test_api_cycle_de_vie_mnt(api):

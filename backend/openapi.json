@@ -4737,56 +4737,35 @@
         }
       }
     },
-    "/scenarios/{scenario_id}/livraisons/etapes": {
+    "/livraisons/habitats": {
       "get": {
         "tags": [
           "erp"
         ],
-        "summary": "Etapes",
-        "description": "Étapes proposées par l'ERP pour ce projet (maître du processus).",
-        "operationId": "etapes_scenarios__scenario_id__livraisons_etapes_get",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "scenario_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Scenario Id"
-            }
-          }
-        ],
+        "summary": "Habitats",
+        "description": "Habitats de l'ERP où ce designer peut exporter.",
+        "operationId": "habitats_livraisons_habitats_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/EtapeOut"
+                    "$ref": "#/components/schemas/HabitatOut"
                   },
-                  "title": "Response Etapes Scenarios  Scenario Id  Livraisons Etapes Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "type": "array",
+                  "title": "Response Habitats Livraisons Habitats Get"
                 }
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/scenarios/{scenario_id}/livraisons": {
@@ -4795,7 +4774,7 @@
           "erp"
         ],
         "summary": "Livrer",
-        "description": "Livre une version à l'ERP (l'état actuel par défaut).",
+        "description": "Exporte une version vers un habitat de l'ERP (l'état actuel par défaut).",
         "operationId": "livrer_scenarios__scenario_id__livraisons_post",
         "security": [
           {
@@ -6906,25 +6885,6 @@
         "type": "object",
         "title": "ElementUpdate"
       },
-      "EtapeOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "libelle": {
-            "type": "string",
-            "title": "Libelle"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "libelle"
-        ],
-        "title": "EtapeOut",
-        "description": "Étape proposée par l'ERP (maître du processus)."
-      },
       "FluxCreate": {
         "properties": {
           "type_flux_id": {
@@ -7917,6 +7877,25 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HabitatOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "libelle"
+        ],
+        "title": "HabitatOut",
+        "description": "Habitat de l'ERP où le designer peut exporter."
+      },
       "HydrauliqueBaissiereOut": {
         "properties": {
           "element_id": {
@@ -8656,9 +8635,22 @@
       },
       "LivraisonCreate": {
         "properties": {
-          "etape_id": {
+          "habitat_id": {
             "type": "string",
-            "title": "Etape Id"
+            "title": "Habitat Id"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 15000000,
+                "pattern": "^data:image/png;base64,"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "version_id": {
             "anyOf": [
@@ -8674,7 +8666,7 @@
         },
         "type": "object",
         "required": [
-          "etape_id"
+          "habitat_id"
         ],
         "title": "LivraisonCreate"
       },
@@ -8695,7 +8687,7 @@
             ],
             "title": "Livrable Id"
           },
-          "etape_id": {
+          "habitat_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -8704,11 +8696,11 @@
                 "type": "null"
               }
             ],
-            "title": "Etape Id"
+            "title": "Habitat Id"
           },
-          "etape_libelle": {
+          "habitat_libelle": {
             "type": "string",
-            "title": "Etape Libelle"
+            "title": "Habitat Libelle"
           },
           "indice": {
             "anyOf": [
@@ -8742,13 +8734,13 @@
         "required": [
           "id",
           "livrable_id",
-          "etape_id",
-          "etape_libelle",
+          "habitat_id",
+          "habitat_libelle",
           "indice",
           "livre_le"
         ],
         "title": "LivraisonOut",
-        "description": "Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis\npar l'ERP, libellés opaques pour PermaDesign."
+        "description": "Livraison d'une version à l'ERP (spec 10.3) ; habitat et indice fournis par\nl'ERP."
       },
       "LivraisonResultatOut": {
         "properties": {
@@ -11052,6 +11044,10 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Parametres"
+          },
+          "est_designer": {
+            "type": "boolean",
+            "title": "Est Designer"
           }
         },
         "type": "object",
@@ -11059,7 +11055,8 @@
           "id",
           "email",
           "nom",
-          "parametres"
+          "parametres",
+          "est_designer"
         ],
         "title": "UserOut"
       },

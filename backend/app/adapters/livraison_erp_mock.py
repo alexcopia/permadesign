@@ -1,6 +1,5 @@
-"""Mock de la livraison à l'ERP : étapes de la loi MOP (l'ERP réel peut suivre
-un processus BIM ou une méthode permacole), indices de révision A, B, C… par
-scénario et étape, références d'objets ERP factices typées « type_objet:id »
+"""Mock de la livraison à l'ERP : habitats fictifs, indices de révision A, B, C… par
+scénario et habitat, références d'objets ERP factices typées « type_objet:id »
 comme les identifiants de l'écosystème (cf. 03_ERP_guild_API : une guilde
 livrée devient une GuildImplantation). État en mémoire (perdu au redémarrage)."""
 
@@ -10,14 +9,10 @@ from collections import Counter
 
 from ..ports.livraison_erp import LivraisonErpPort
 
-ETAPES = [
-    ("ESQ", "Esquisse"),
-    ("APS", "Avant-projet sommaire"),
-    ("APD", "Avant-projet définitif"),
-    ("PRO", "Projet"),
-    ("DCE", "Dossier de consultation des entreprises"),
-    ("EXE", "Études d'exécution"),
-    ("DOE", "Dossier des ouvrages exécutés (récolement)"),
+# Dit à l'écran que rien ne part : l'export simulé ressemble sinon au vrai.
+HABITATS = [
+    ("simulation-1", "Simulation, rien n'est envoyé · Les Restanques"),
+    ("simulation-2", "Simulation, rien n'est envoyé · La Combe"),
 ]
 
 # Catégorie ERP de l'élément → type d'objet ERP.
@@ -37,13 +32,12 @@ class LivraisonErpMock(LivraisonErpPort):
         self._livrables = itertools.count(1)
         self._revisions: Counter[tuple[int, str]] = Counter()
 
-    def etapes(self, terrain: dict) -> list[dict]:
-        return [{"id": id_, "libelle": libelle} for id_, libelle in ETAPES]
+    def habitats(self, designer: str) -> list[dict]:
+        return [{"id": id_, "libelle": libelle} for id_, libelle in HABITATS]
 
-    def livrer(self, livrable: dict) -> dict:
-        etape_id = livrable["etape_id"]
-        libelle = dict(ETAPES).get(etape_id, etape_id)
-        cle = (livrable["scenario"]["id"], etape_id)
+    def livrer(self, livrable: dict, designer: str) -> dict:
+        habitat_id = livrable["habitat_id"]
+        cle = (livrable["scenario"]["id"], habitat_id)
         indice = string.ascii_uppercase[self._revisions[cle] % 26]
         self._revisions[cle] += 1
         references = {
@@ -54,8 +48,8 @@ class LivraisonErpMock(LivraisonErpPort):
         }
         return {
             "livrable_id": f"livrable:{next(self._livrables)}",
-            "etape_id": etape_id,
-            "etape_libelle": libelle,
+            "habitat_id": habitat_id,
+            "habitat_libelle": dict(HABITATS).get(habitat_id, habitat_id),
             "indice": indice,
             "references": references,
         }

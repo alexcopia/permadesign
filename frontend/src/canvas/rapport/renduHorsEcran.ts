@@ -2,7 +2,7 @@
 // le rapport ODT. Réutilise les fonctions de dessin du canevas et un cadrage
 // commun à toutes les vues d'un même scénario, sans perturber l'UI live.
 
-import { Application, Container, Graphics, Text } from 'pixi.js'
+import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js'
 
 import type { Catalogue, ElementScenario, FluxScenario, Geometrie } from '../../api/client'
 import { couleurRessource, epaisseursFlux, rangsFlux, ressourceDuFlux, traceEchange } from '../../utils/echanges'
@@ -49,23 +49,19 @@ const STYLE_ALTITUDE = {
   stroke: { color: 0xf6f3ec, width: 3 },
 }
 
+// Les quatre coins : en perspective, la largeur vient des deux autres que la hauteur.
+const coins = (x: number, y: number, r: number): Point2D[] =>
+  [[-r, -r], [r, -r], [r, r], [-r, r]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+
 // Points monde qui délimitent une géométrie (pour le cadrage).
 export function pointsGeometrie(geometrie: Geometrie): Point2D[] {
   switch (geometrie.type) {
     case 'point':
       return [{ x: geometrie.x, y: geometrie.y }]
     case 'cercle':
-      return [
-        { x: geometrie.centre_x - geometrie.rayon, y: geometrie.centre_y - geometrie.rayon },
-        { x: geometrie.centre_x + geometrie.rayon, y: geometrie.centre_y + geometrie.rayon },
-      ]
-    case 'ellipse': {
-      const r = Math.max(geometrie.rayon_x, geometrie.rayon_y)
-      return [
-        { x: geometrie.centre_x - r, y: geometrie.centre_y - r },
-        { x: geometrie.centre_x + r, y: geometrie.centre_y + r },
-      ]
-    }
+      return coins(geometrie.centre_x, geometrie.centre_y, geometrie.rayon)
+    case 'ellipse':
+      return coins(geometrie.centre_x, geometrie.centre_y, Math.max(geometrie.rayon_x, geometrie.rayon_y))
     case 'polygone':
     case 'ligne':
       return geometrie.points.map(([x, y]) => ({ x, y }))
@@ -81,6 +77,7 @@ export interface DonneesRendu {
   rotationDeg: number // orientation du terrain (boussole)
   tailleCelluleM: number // taille d'une cellule (échelle)
   territoire: boolean // vu du dessus, échanges pondérés
+  parcelle?: [number, number][] | null // contour dessiné en fond
 }
 
 // Choisit un nombre « rond » de cellules pour que l'échelle mesure ~100 px.
@@ -183,6 +180,21 @@ async function obtenirApp(): Promise<Application> {
   return appPartagee
 }
 
+// Le cadre seul : ce qui en déborde agrandirait l'image, sans fond.
+function extraire(app: Application, racine: Container): string {
+  const frame = new Rectangle(0, 0, LARGEUR, HAUTEUR)
+  return (app.renderer.extract.canvas({ target: racine, frame }) as HTMLCanvasElement).toDataURL('image/png')
+}
+
+// Contour de la parcelle, sous le reste du dessin.
+function dessinerParcelle(g: Graphics, contour: [number, number][], camera: Camera) {
+  const pts = contour.map(([x, y]) => mondeVersEcran({ x, y }, camera))
+  tracerPolyligne(g, pts, true)
+  g.fill({ color: 0x9db98f, alpha: 0.35 })
+  tracerPolyligne(g, pts, true)
+  g.stroke({ width: 2.5, color: 0x5c6f4f })
+}
+
 // Rend la vue et renvoie une data URL PNG.
 export async function rendreVue(donnees: DonneesRendu): Promise<string> {
   const app = await obtenirApp()
@@ -205,6 +217,7 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
 
   const g = new Graphics()
   racine.addChild(g)
+  if (donnees.parcelle) dessinerParcelle(g, donnees.parcelle, camera)
 
   const contexte = (e: ElementScenario) => {
     const type = typesParSlug.get(e.type_catalogue)
@@ -289,8 +302,7 @@ export async function rendreVue(donnees: DonneesRendu): Promise<string> {
 
   dessinerBoussoleEtEchelle(racine, camera, donnees.rotationDeg, donnees.tailleCelluleM)
 
-  const canvas = app.renderer.extract.canvas(racine) as HTMLCanvasElement
-  const url = canvas.toDataURL('image/png')
+  const url = extraire(app, racine)
   racine.destroy({ children: true })
   return url
 }
@@ -328,15 +340,10 @@ export async function rendreContourTerrain(
   fond.rect(0, 0, LARGEUR, HAUTEUR).fill(COULEUR_FOND)
   racine.addChild(fond)
   const g = new Graphics()
-  const pts = contour.map(([x, y]) => mondeVersEcran({ x, y }, camera))
-  tracerPolyligne(g, pts, true)
-  g.fill({ color: 0x9db98f, alpha: 0.35 })
-  tracerPolyligne(g, pts, true)
-  g.stroke({ width: 2.5, color: 0x5c6f4f })
+  dessinerParcelle(g, contour, camera)
   racine.addChild(g)
   dessinerBoussoleEtEchelle(racine, camera, rotationDeg, tailleCelluleM)
-  const canvas = app.renderer.extract.canvas(racine) as HTMLCanvasElement
-  const url = canvas.toDataURL('image/png')
+  const url = extraire(app, racine)
   racine.destroy({ children: true })
   return url
 }

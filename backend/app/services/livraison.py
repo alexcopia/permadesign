@@ -1,7 +1,7 @@
 """Livraison de versions à l'ERP (spec 10.3) : livrer = publier une version,
 qui devient un livrable immuable côté ERP. Pas de calcul de différences :
-l'ERP compare les livrables si son processus l'exige. L'étape est fournie par
-l'ERP (maître du processus) et n'est jamais interprétée ici."""
+l'ERP compare les livrables si son processus l'exige. On choisit un habitat ; ce que
+l'ERP fait du design ensuite (l'afficher au client, le lier à une étape) reste chez lui."""
 
 import re
 
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from ..models import Element, LivraisonVersion, Terrain, VersionScenario
 from ..ports.livraison_erp import LivraisonErpPort
 from ..schemas.geometrie import Geometrie
+from . import acces
 from . import versions as versions_service
 from .erreurs import ValidationMetierError
 from .geometrie import forme_shapely, point_reference
@@ -22,11 +23,6 @@ GUILDE = "guilde"
 # Guilde de l'ERP, à distinguer de celles du référentiel fictif (numéros seuls).
 GUILDE_ERP = re.compile(r"guild:\d{1,18}")
 _GEOMETRIE = TypeAdapter(Geometrie)
-
-
-def etapes(session: Session, scenario_id: int, port: LivraisonErpPort) -> list[dict]:
-    terrain = obtenir_scenario(session, scenario_id).terrain
-    return port.etapes({"id": terrain.id, "code": terrain.code, "nom": terrain.nom})
 
 
 def _implantations(terrain: Terrain, elements: list[dict]) -> list[dict]:
@@ -59,7 +55,9 @@ def _implantations(terrain: Terrain, elements: list[dict]) -> list[dict]:
     return trouvees
 
 
-def livrable(session: Session, version: VersionScenario, etape_id: str) -> dict:
+def livrable(
+    session: Session, version: VersionScenario, habitat_id: str, jeton: str, image: str | None = None
+) -> dict:
     scenario = version.scenario
     terrain = scenario.terrain
     # La référence d'un élément peut être plus récente que la version : l'ERP doit le
@@ -76,7 +74,9 @@ def livrable(session: Session, version: VersionScenario, etape_id: str) -> dict:
         for e in version.contenu["elements"]
     ]
     return {
-        "etape_id": etape_id,
+        "habitat_id": habitat_id,
+        "lien": acces.lien(version, jeton),
+        "image": image or "",
         "terrain": {"id": terrain.id, "code": terrain.code, "nom": terrain.nom},
         "scenario": {"id": scenario.id, "nom": scenario.nom},
         "version": {
@@ -98,15 +98,16 @@ def preparer(
     session: Session,
     scenario_id: int,
     port: LivraisonErpPort,
-    etape_id: str,
+    designer: str,
+    habitat_id: str,
     version_id: int | None = None,
     auteur_id: int | None = None,
 ) -> tuple[VersionScenario, bool]:
     """Version à livrer, et si elle a été prise d'office. Un refus de l'ERP la laisse
     en place : l'essai suivant la reprend."""
     scenario = obtenir_scenario(session, scenario_id)
-    if etape_id not in {e["id"] for e in etapes(session, scenario_id, port)}:
-        raise ValidationMetierError(f"Étape « {etape_id} » inconnue de l'ERP pour ce projet")
+    if habitat_id not in {h["id"] for h in port.habitats(designer)}:
+        raise ValidationMetierError("Cet habitat ne vous est pas ouvert dans l'ERP")
     if version_id is not None:
         return versions_service.obtenir_version(session, scenario_id, version_id), False
     version = versions_service.version_courante(session, scenario)
@@ -117,7 +118,9 @@ def preparer(
     ), True
 
 
-def enregistrer(session: Session, version: VersionScenario, resultat: dict, auteur_id: int | None = None) -> dict:
+def enregistrer(
+    session: Session, version: VersionScenario, resultat: dict, jeton: str, auteur_id: int | None = None
+) -> dict:
     # Références attribuées par l'ERP : premier passage d'un élément, ou objet recréé
     # parce qu'il n'existait plus (hors conception, la version n'en est pas modifiée).
     references = {}
@@ -129,9 +132,11 @@ def enregistrer(session: Session, version: VersionScenario, resultat: dict, aute
     livraison = LivraisonVersion(
         version_id=version.id,
         livrable_id=resultat["livrable_id"],
-        etape_id=resultat["etape_id"],
-        etape_libelle=resultat["etape_libelle"],
+        habitat_id=resultat["habitat_id"],
+        habitat_libelle=resultat["habitat_libelle"],
         indice=resultat.get("indice"),
+        # Le lien n'ouvre la version qu'une fois la livraison acceptée.
+        empreinte_acces=acces.empreinte(jeton),
         auteur_id=auteur_id,
     )
     session.add(livraison)

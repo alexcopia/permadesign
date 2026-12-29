@@ -79,7 +79,7 @@ const RUBRIQUES: Rubrique[] = [
       { geste: '⚠ Alertes', effet: 'Afficher ou masquer les triangles des pentes inversées sur les baissières' },
       { geste: '⤓ Image', effet: 'Télécharger le plan courant en PNG' },
       { geste: '⚠', effet: 'Ouvrir les signalements en attente' },
-      { geste: '⋯', effet: 'Nouveau scénario, versions, livraison à l’ERP, import, rapport' },
+      { geste: '⋯', effet: 'Nouveau scénario, versions, export vers l’ERP (designers), import, rapport' },
     ],
   },
 ]
@@ -113,7 +113,7 @@ const PRATIQUES: { titre: string; texte: string }[] = [
   {
     titre: 'Itérer, et jalonner par des points de contrôle',
     texte:
-      'Un design se reprend par cycles successifs, parfois partiels. Enregistrez une version (menu « ⋯ ») avant chaque grande passe : c’est un instantané immuable, consultable, et c’est une version que l’on livre à l’ERP.',
+      'Un design se reprend par cycles successifs, parfois partiels. Enregistrez une version (menu « ⋯ ») avant chaque grande passe : c’est un instantané immuable, consultable, et c’est une version que l’on exporte vers l’ERP.',
   },
   {
     titre: 'À plusieurs, un seul stylo',

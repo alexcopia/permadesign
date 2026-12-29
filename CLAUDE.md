@@ -15,8 +15,8 @@ PermaGuild. **Au choix**, mockées par défaut :
   5 par défaut). Prendre un compte de service dédié : tout ce qu'il voit devient lisible
   par les utilisateurs de PermaDesign ;
 - référentiel de guildes et livraison à l'ERP (`erp_http.py`) si `PERMADESIGN_ERP_URL`,
-  `_COMPTE` et `_MOT_DE_PASSE` (adresse et mot de passe du designer dans l'ERP) sont
-  définis. Les ressources liées ne sont alors plus simulées : il n'y en a pas.
+  `_COMPTE` et `_MOT_DE_PASSE` sont définis. Ce compte de l'ERP doit y avoir la permission
+  `project.deliver_for_designers` (un superutilisateur l'a). Les ressources liées ne sont alors plus simulées : il n'y en a pas.
 
 ## Stack
 
@@ -100,9 +100,10 @@ cd frontend && npm run generate:types                       # → src/types/api.
   `livraison_erp`) : livrer = publier une **version** (choisie, ou l'état actuel :
   sa dernière version s'il n'a pas changé, sinon une version d'origine
   `livraison` prise d'office) ; livrable immuable côté ERP, pas de calcul de
-  différences. L'ERP est maître du processus : il fournit les **étapes**
-  (mock : loi MOP) et l'indice, que PermaDesign trace (`LivraisonVersion`) sans
-  les interpréter. Tout scénario est livrable (le scénario de référence n'est
+  différences. On choisit un **habitat**, jamais une prestation ni une étape : l'ERP
+  fournit les habitats du designer et l'indice, tracés dans `LivraisonVersion` ;
+  l'afficher au client ou le lier à un projet se fait dans l'ERP. Le mock propose des
+  habitats « Simulation, rien n'est envoyé ». Tout scénario est livrable (le scénario de référence n'est
   qu'un repère). Les références ERP attribuées (`reference_externe`) sont hors
   conception : exclues de l'empreinte des versions. Historique : les points de
   contrôle git puis l'export par comparaison (versions `export_erp`) ont été
@@ -114,10 +115,19 @@ cd frontend && npm run generate:types                       # → src/types/api.
   PermaGuild celles qui n'existent pas, au premier des statuts, et rend leur
   référence. Il ne déplace ni ne modifie celles qui existent. Une guilde dessinée sans
   guilde choisie n'est pas implantée (`guildes_sans_modele`, dit à l'écran).
-- **Compte de l'ERP** (`dependencies.exiger_compte_erp`) : un seul est relié, celui du
-  designer ; seul le compte PermaDesign de même adresse (`PERMADESIGN_ERP_COMPTE`)
-  livre (créer ce compte avant de définir la variable : l'inscription est ouverte), les
-  autres ne voient que les guildes publiques. À remplacer par les comptes communs.
+- **Droit de designer** (`User.est_designer`, `dependencies.exiger_designer`) : seul un
+  designer voit et utilise l'export. Accordé par `python -m app.designers <adresse>`
+  (`--retirer`), jamais par le compte lui-même : l'inscription est ouverte et l'ERP se fie
+  à l'adresse que PermaDesign lui envoie (`X-Designer`) pour ouvrir les habitats. Les
+  guildes privées du compte relié (`PERMADESIGN_ERP_COMPTE`) ne sont montrées qu'au
+  designer de même adresse. À remplacer par les comptes communs.
+- **Lien de lecture** (`services/acces.py`) : l'export confie à l'ERP un chemin relatif
+  `/scenarios/…/versions/…#acces=<jeton>` qui ouvre cette version, sans compte. Le jeton
+  ne passe que les routes `ROUTES`, en GET, pour cette version et son terrain : toute
+  nouvelle route lui est fermée. Seule son empreinte est stockée, une fois l'export
+  accepté. Front : `api/lienLecture.ts`, `ConsultationPage.tsx` ; un compte qui a déjà
+  accès au scénario arrive sur la page normale. Ce que la consultation ne peut pas lire
+  ne doit pas être demandé (`estVisiteur`).
 - **Ressources liées par l'ERP** (spec §10.5 ; `services/ressources.py`, port
   `ressources_erp`) : résumé en **cache** par référence ERP (`RessourceLiee`,
   `SynchroRessources`, rafraîchi au-delà de 10 min ou sur demande), **détail

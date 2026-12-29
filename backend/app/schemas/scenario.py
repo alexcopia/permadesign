@@ -40,13 +40,13 @@ class VersionCreate(BaseModel):
 
 
 class LivraisonOut(BaseModel):
-    """Livraison d'une version à l'ERP (spec 10.3) ; étape et indice fournis
-    par l'ERP, libellés opaques pour PermaDesign."""
+    """Livraison d'une version à l'ERP (spec 10.3) ; habitat et indice fournis par
+    l'ERP."""
 
     id: int
     livrable_id: str | None
-    etape_id: str | None
-    etape_libelle: str
+    habitat_id: str | None
+    habitat_libelle: str
     indice: str | None
     livre_le: datetime
     auteur: str | None = None
@@ -152,15 +152,17 @@ class VerrouActionOut(VerrouOut):
 ScenarioDetailOut.model_rebuild()
 
 
-class EtapeOut(BaseModel):
-    """Étape proposée par l'ERP (maître du processus)."""
+class HabitatOut(BaseModel):
+    """Habitat de l'ERP où le designer peut exporter."""
 
     id: str
     libelle: str
 
 
 class LivraisonCreate(BaseModel):
-    etape_id: str
+    habitat_id: str
+    # Image du plan, dessinée par le navigateur : l'ERP la montre au client.
+    image: str | None = Field(default=None, max_length=15_000_000, pattern="^data:image/png;base64,")
     # Version à livrer ; absente : l'état actuel (sa dernière version s'il n'a
     # pas changé depuis, sinon une nouvelle version prise d'office).
     version_id: int | None = None

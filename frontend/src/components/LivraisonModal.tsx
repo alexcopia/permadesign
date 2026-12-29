@@ -1,11 +1,12 @@
 import { useState } from 'react'
 
-import type { ScenarioDetail } from '../api/client'
-import { useEtapesLivraison, useLivrer, useVersions } from '../api/hooks'
+import { api, type ScenarioDetail } from '../api/client'
+import { useCatalogue, useHabitatsErp, useLivrer, useTerrain, useVersions } from '../api/hooks'
+import { rendrePlan } from '../canvas/rapport/planScenario'
+import { appliquerCalqueSols } from '../utils/sols'
 
-// Livraison à l'ERP (spec 10.3) : publier une version, qui devient un livrable
-// immuable. L'ERP est maître du processus : il fournit les étapes (loi MOP,
-// BIM, méthode permacole…), que PermaDesign propose sans les interpréter.
+// Export vers l'ERP (spec 10.3), réservé aux designers : une version rejoint un habitat.
+// L'afficher au client ou la lier à un projet se fait ensuite dans l'ERP.
 export function LivraisonModal({
   scenario,
   versionInitiale = null,
@@ -16,37 +17,53 @@ export function LivraisonModal({
   versionInitiale?: number | null
   onFermer: () => void
 }) {
-  const { data: etapes, error: erreurEtapes } = useEtapesLivraison(scenario.id)
+  const { data: habitats, error: erreurHabitats } = useHabitatsErp()
   const { data: versions } = useVersions(scenario.id)
+  const { data: catalogue } = useCatalogue()
+  const { data: terrain } = useTerrain(scenario.terrain_id)
   const livrer = useLivrer(scenario.id, scenario.terrain_id)
-  const [etapeSaisie, setEtapeSaisie] = useState<string | null>(null)
-  // L'ERP propose les étapes de tous les projets : reprendre celle de la dernière
-  // livraison, sinon laisser choisir, pour ne pas livrer chez un autre client.
-  const derniere = (versions ?? []).flatMap((v) => v.livraisons).sort((a, b) => a.id - b.id).at(-1)?.etape_id
-  const etape = etapeSaisie ?? etapes?.find((et) => et.id === derniere)?.id ?? ''
+  const [habitatSaisi, setHabitatSaisi] = useState<string | null>(null)
+  // Reprendre l'habitat du dernier export, sinon laisser choisir, pour ne pas exporter
+  // chez un autre client.
+  const dernier = (versions ?? []).flatMap((v) => v.livraisons).sort((a, b) => a.id - b.id).at(-1)?.habitat_id
+  const habitat = habitatSaisi ?? habitats?.find((h) => h.id === dernier)?.id ?? ''
   const [versionId, setVersionId] = useState<number | null>(versionInitiale)
+  const [preparation, setPreparation] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  const valider = () => {
+  // L'image accompagne l'export ; ne pas pouvoir la dessiner n'empêche pas d'exporter.
+  const dessinerPlan = async (): Promise<string | null> => {
+    if (!catalogue || !terrain) return null
+    try {
+      const montre = versionId === null ? scenario : await api.obtenirScenarioVersion(scenario.id, versionId)
+      return await rendrePlan(appliquerCalqueSols(montre, false), catalogue, terrain)
+    } catch (e) {
+      console.warn('Image du plan non jointe', e)
+      return null
+    }
+  }
+
+  const valider = async () => {
     setErreur(null)
+    setPreparation(true)
+    const image = await dessinerPlan()
+    setPreparation(false)
     livrer.mutate(
-      { etape_id: etape, version_id: versionId },
+      { habitat_id: habitat, version_id: versionId, image },
       {
         onSuccess: (r) => {
-          const refs = Object.keys(r.references_attribuees).length
           setMessage(
-            `Version ${r.version.version} livrée : ${r.livraison.etape_libelle}` +
+            `Version ${r.version.version} exportée vers « ${r.livraison.habitat_libelle} »` +
               (r.livraison.indice ? `, indice ${r.livraison.indice}` : '') +
               (r.version_creee ? ' (version prise d’office)' : '') +
-              (refs ? ` — ${refs} élément(s) référencé(s) dans l’ERP` : '') +
-              '.' +
+              '. Le client ne la voit pas encore : affichez-la depuis la page de l’habitat, dans l’ERP.' +
               (r.guildes_sans_modele
-                ? ` ${r.guildes_sans_modele} guilde(s) dessinée(s) sans guilde choisie : aucune implantation créée dans PermaGuild. Choisissez-la dans leur fiche, puis livrez à nouveau.`
+                ? ` ${r.guildes_sans_modele} guilde(s) dessinée(s) sans guilde choisie : aucune implantation créée dans PermaGuild. Choisissez-la dans leur fiche, puis exportez à nouveau.`
                 : ''),
           )
         },
-        onError: (e) => setErreur(e instanceof Error ? e.message : 'Livraison impossible'),
+        onError: (e) => setErreur(e instanceof Error ? e.message : 'Export impossible'),
       },
     )
   }
@@ -54,10 +71,10 @@ export function LivraisonModal({
   return (
     <div className="modal-backdrop" onClick={onFermer}>
       <div className="modal modal-versions" onClick={(e) => e.stopPropagation()}>
-        <h2>Livrer à l’ERP</h2>
+        <h2>Exporter vers l’ERP</h2>
         <p className="hint">
-          La version livrée devient un livrable immuable dans l’ERP. Toute évolution passera par une nouvelle
-          version livrée.
+          Le design rejoint l’habitat choisi, tel qu’il est dans cette version. Toute évolution passera par un
+          nouvel export.
         </p>
         {message ? (
           <p className="succes">{message}</p>
@@ -66,22 +83,22 @@ export function LivraisonModal({
             className="version-formulaire"
             onSubmit={(e) => {
               e.preventDefault()
-              valider()
+              void valider()
             }}
           >
             <label>
-              Étape (fournie par l’ERP)
-              <select value={etape} onChange={(e) => setEtapeSaisie(e.target.value)} disabled={!etapes}>
-                <option value="">Choisir l’étape…</option>
-                {(etapes ?? []).map((et) => (
-                  <option key={et.id} value={et.id}>
-                    {et.libelle}
+              Habitat
+              <select value={habitat} onChange={(e) => setHabitatSaisi(e.target.value)} disabled={!habitats?.length}>
+                <option value="">Choisir l’habitat…</option>
+                {(habitats ?? []).map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.libelle}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Version à livrer
+              Version à exporter
               <select
                 value={versionId ?? ''}
                 onChange={(e) => setVersionId(e.target.value ? Number(e.target.value) : null)}
@@ -94,11 +111,14 @@ export function LivraisonModal({
                 ))}
               </select>
             </label>
-            {erreurEtapes && <p className="erreur">Étapes indisponibles. {erreurEtapes.message}</p>}
+            {habitats?.length === 0 && (
+              <p className="hint">Aucun habitat ne vous est ouvert : il faut être designer d’un de ses projets dans l’ERP.</p>
+            )}
+            {erreurHabitats && <p className="erreur">Habitats indisponibles. {erreurHabitats.message}</p>}
             {erreur && <p className="erreur">{erreur}</p>}
             <div className="modal-actions">
-              <button type="submit" className="primaire" disabled={!etape || livrer.isPending}>
-                Livrer
+              <button type="submit" className="primaire" disabled={!habitat || preparation || livrer.isPending}>
+                {preparation || livrer.isPending ? 'Export en cours…' : 'Exporter'}
               </button>
             </div>
           </form>

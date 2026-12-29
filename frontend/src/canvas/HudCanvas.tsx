@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { estVisiteur } from '../api/token'
 import { BasculeMoteur } from '../carte3d/BasculeMoteur'
 import { BasculeCommentaires } from './BasculeCommentaires'
 import { BasculeAssocies } from './BasculeAssocies'
@@ -110,9 +111,13 @@ export function HudCanvas({
       </div>
       <div className="canvas-outils-vue">
         <BasculeMoteur />
-        <BasculeRessources />
-        <BasculeCommentaires />
-        <BasculeAlertes />
+        {!estVisiteur() && (
+          <>
+            <BasculeRessources />
+            <BasculeCommentaires />
+            <BasculeAlertes />
+          </>
+        )}
         <BasculeSols />
         <BasculeCadastre />
         <BasculeAssocies territoire={territoire} nb={nbAssocies} />
@@ -160,7 +165,7 @@ export function BandeauxCanvas({
   fluxSourceId: number | null
   scenarioId: number
 }) {
-  const lecture = peutEditer
+  const lecture = peutEditer || estVisiteur()
     ? null
     : !editable
       ? 'Lecture seule — vous n’avez pas la main sur ce scénario'

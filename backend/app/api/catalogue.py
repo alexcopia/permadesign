@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ..db import SESSION
-from ..dependencies import compte_erp_relie, get_current_user, get_referentiel_guildes_port
+from ..dependencies import get_current_user, get_referentiel_guildes_port, voit_guildes_privees
 from ..models import User
 from ..ports.referentiel_guildes import ReferentielGuildesPort
 from ..schemas.catalogue import CatalogueOut
@@ -32,4 +32,4 @@ async def rechercher_guildes(
     user: User = Depends(get_current_user),
 ):
     # Les guildes privées du compte relié ne sont montrées qu'à lui.
-    return await port.rechercher(zone, publiques=not compte_erp_relie(user))
+    return await port.rechercher(zone, publiques=not voit_guildes_privees(user))

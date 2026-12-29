@@ -270,6 +270,11 @@ h3 .code-terrain {
   min-width: 40px;
 }
 
+.barre-app-lien {
+  color: var(--pc-barre-texte);
+  font-size: var(--pc-taille-s);
+}
+
 .barre-app-actions {
   display: flex;
   align-items: center;

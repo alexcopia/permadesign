@@ -3,10 +3,9 @@ from sqlalchemy.orm import Session
 
 from ..db import SESSION
 from ..dependencies import (
-    exiger_compte_erp,
+    exiger_designer,
     exiger_lecture_scenario,
     exiger_role_editeur_scenario,
-    get_current_user,
     get_livraison_erp_port,
     get_ressources_erp_port,
 )
@@ -15,11 +14,12 @@ from ..ports.livraison_erp import LivraisonErpPort
 from ..ports.ressources_erp import RessourcesErpPort
 from ..schemas.scenario import (
     DetailRessourceOut,
-    EtapeOut,
+    HabitatOut,
     LivraisonCreate,
     LivraisonResultatOut,
     RessourcesScenarioOut,
 )
+from ..services import acces
 from ..services import livraison as service
 from ..services import ressources as ressources_service
 from .scenarios import _version_out
@@ -27,41 +27,37 @@ from .scenarios import _version_out
 router = APIRouter(tags=["erp"])
 
 
-@router.get(
-    "/scenarios/{scenario_id}/livraisons/etapes",
-    response_model=list[EtapeOut],
-    dependencies=[Depends(exiger_compte_erp)],
-)
-def etapes(
-    session: Session = SESSION,
-    scenario: Scenario = Depends(exiger_lecture_scenario),
+@router.get("/livraisons/habitats", response_model=list[HabitatOut])
+def habitats(
     port: LivraisonErpPort = Depends(get_livraison_erp_port),
+    user: User = Depends(exiger_designer),
 ):
-    """Étapes proposées par l'ERP pour ce projet (maître du processus)."""
-    return service.etapes(session, scenario.id, port)
+    """Habitats de l'ERP où ce designer peut exporter."""
+    return port.habitats(user.email)
 
 
 @router.post(
     "/scenarios/{scenario_id}/livraisons",
     response_model=LivraisonResultatOut,
     status_code=201,
-    dependencies=[Depends(exiger_role_editeur_scenario), Depends(exiger_compte_erp)],
+    dependencies=[Depends(exiger_role_editeur_scenario)],
 )
 def livrer(
     scenario_id: int,
     data: LivraisonCreate,
     session: Session = SESSION,
     port: LivraisonErpPort = Depends(get_livraison_erp_port),
-    user: User = Depends(get_current_user),
+    user: User = Depends(exiger_designer),
 ):
-    """Livre une version à l'ERP (l'état actuel par défaut)."""
+    """Exporte une version vers un habitat de l'ERP (l'état actuel par défaut)."""
     version, version_creee = service.preparer(
-        session, scenario_id, port, data.etape_id, data.version_id, user.id
+        session, scenario_id, port, user.email, data.habitat_id, data.version_id, user.id
     )
-    livrable = service.livrable(session, version, data.etape_id)
+    jeton = acces.creer_jeton()
+    livrable = service.livrable(session, version, data.habitat_id, jeton, data.image)
     # L'ERP est lent à répondre : ne pas garder le verrou d'écriture de SQLite.
     session.commit()
-    resultat = service.enregistrer(session, version, port.livrer(livrable), user.id)
+    resultat = service.enregistrer(session, version, port.livrer(livrable, user.email), jeton, user.id)
     resultat["version_creee"] = version_creee
     version = _version_out(resultat["version"])
     livraison = next(l for l in version["livraisons"] if l["id"] == resultat["livraison"].id)

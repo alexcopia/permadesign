@@ -10,6 +10,8 @@ class UserOut(BaseModel):
     email: EmailStr
     nom: str
     parametres: dict
+    # Peut exporter vers l'ERP (non modifiable par le compte lui-même).
+    est_designer: bool
 
 
 class RegisterRequest(BaseModel):

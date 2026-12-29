@@ -1,17 +1,17 @@
 """ERP réel (transport simulé, aucun appel réseau) : guildes proposées, implantations
-envoyées à la livraison, compte relié."""
+envoyées à la livraison, designer nommé à l'ERP."""
 
 import json
 
 import httpx
 import pytest
-from test_mnt import _auth, api  # noqa: F401 (fixture)
+from test_mnt import _auth, _designer, api  # noqa: F401 (fixture)
 from test_versions import POS
 
 from app import dependencies
 from app.adapters.erp_http import ClientErp
 
-ETAPE = {"id": "12", "libelle": "Verger · Création · Esquisse"}
+HABITAT = {"id": "12", "libelle": "Grande Fontaine · 1 rue du Verger"}
 
 
 class Erp:
@@ -19,6 +19,7 @@ class Erp:
 
     def __init__(self):
         self.jeton, self.recus, self.connexions, self.refus, self.panne = "j1", [], 0, None, False
+        self.designers = []
         self.guildes = [
             {"id": n, "name": nom, "shortname": nom[:3], "description": None, "guild_type": genre, "public": public}
             for n, nom, genre, public in (
@@ -37,15 +38,18 @@ class Erp:
             vues = [g for g in self.guildes if g["public"] or r.url.params.get("scope") != "public"]
             n = int(r.url.params["page"])
             return httpx.Response(200, json={"results": vues[n - 1 : n], "next": "suite" if n < len(vues) else None})
-        if r.url.path == "/api/v0/design/steps/":
-            return httpx.Response(200, json=[ETAPE])
+        if r.url.path == "/api/v0/design/habitats/":
+            self.designers.append(r.headers["X-Designer"])
+            return httpx.Response(200, json=[HABITAT] if r.headers["X-Designer"] != "sans@x.y" else [])
         assert (r.method, r.url.path) == ("POST", "/api/v0/design/deliveries/")
         if self.refus:
             return httpx.Response(400, json={"detail": self.refus})
+        self.designers.append(r.headers["X-Designer"])
         recu = json.loads(r.content)
         self.recus.append(recu)
         return httpx.Response(201, json={
-            "livrable_id": f"design:{len(self.recus)}", "etape_id": ETAPE["id"], "etape_libelle": "Esquisse",
+            "livrable_id": f"design:{len(self.recus)}", "habitat_id": HABITAT["id"],
+            "habitat_libelle": "Grande Fontaine",
             "indice": "A",
             "references": {str(i["element_id"]): f"guild_implantation:{500 + i['element_id']}"
                            for i in recu["implantations"] if not i["reference"]},
@@ -83,7 +87,7 @@ def _guilde(api, h, sid, geometrie, modele="guild:4"):  # noqa: F811
 
 
 def _livrer(api, h, sid, code=201, **data):  # noqa: F811
-    r = api.post(f"/scenarios/{sid}/livraisons", json={"etape_id": "12", **data}, headers=h)
+    r = api.post(f"/scenarios/{sid}/livraisons", json={"habitat_id": "12", **data}, headers=h)
     assert r.status_code == code, r.text
     return r.json()
 
@@ -92,16 +96,16 @@ CERCLE = {"type": "cercle", "centre_x": 10, "centre_y": 0, "rayon": 5}
 
 
 def test_guildes_de_l_erp(api, erp):  # noqa: F811
-    lues = api.get("/referentiel/guildes?zone=2", headers=_auth(api, "p@x.y")).json()
+    lues = api.get("/referentiel/guildes?zone=2", headers=_designer(api, "p@x.y")).json()
     assert [(g["id"], g["name"], g["categorie"]) for g in lues] == [
         ("guild:2", "abri", ""), ("guild:9", "Buttes", "nourriciere"), ("guild:4", "Verger", "nourriciere")]
     # Les guildes privées du designer ne sont montrées qu'à lui.
-    autres = api.get("/referentiel/guildes", headers=_auth(api, "q@x.y")).json()
+    autres = api.get("/referentiel/guildes", headers=_designer(api, "q@x.y")).json()
     assert [g["id"] for g in autres] == ["guild:2", "guild:4"]
 
 
 def test_les_guildes_dessinees_partent_comme_implantations(api, erp):  # noqa: F811
-    h = _auth(api, "p@x.y")
+    h = _designer(api, "p@x.y")
     terrain, sc = _scenario(api, h)
     cercle = _guilde(api, h, sc["id"], CERCLE)
     point = _guilde(api, h, sc["id"], {"type": "point", "x": 0, "y": 0})
@@ -132,21 +136,37 @@ def test_les_guildes_dessinees_partent_comme_implantations(api, erp):  # noqa: F
     assert {e["reference_externe"] for e in erp.recus[1]["modele"]["elements"]} >= attribuees
 
 
-def test_seul_le_compte_relie_livre(api, erp, monkeypatch):  # noqa: F811
-    h = _auth(api, "q@x.y")
+def test_l_adresse_seule_ne_montre_pas_les_guildes_privees(api, erp):  # noqa: F811
+    """L'inscription est ouverte : prendre l'adresse du compte relié ne donne rien."""
+    lues = api.get("/referentiel/guildes", headers=_auth(api, "p@x.y")).json()
+    assert "guild:9" not in [g["id"] for g in lues]
+
+
+def test_l_export_est_fait_au_nom_du_designer(api, erp):  # noqa: F811
+    h = _designer(api, "q@x.y")
     _, sc = _scenario(api, h)
-    assert api.get(f"/scenarios/{sc['id']}/livraisons/etapes", headers=h).status_code == 403
-    _livrer(api, h, sc["id"], code=403)
-    # Personne tant que le compte relié n'est pas désigné.
-    monkeypatch.delenv("PERMADESIGN_ERP_COMPTE")
-    p = _auth(api, "p@x.y")
-    _, sc = _scenario(api, p)
-    _livrer(api, p, sc["id"], code=403)
-    assert erp.recus == []
+    assert api.get("/livraisons/habitats", headers=h).json() == [HABITAT]
+    image = "data:image/png;base64,AAAA"
+    _livrer(api, h, sc["id"], image=image)
+    assert set(erp.designers) == {"q@x.y"}
+    recu = erp.recus[0]
+    assert (recu["habitat_id"], recu["image"]) == ("12", image)
+    assert recu["lien"].startswith(f"/scenarios/{sc['id']}/versions/")
+    _livrer(api, h, sc["id"], code=422, image="https://exemple.fr/a.png")
+    # Sans droit dans PermaDesign, ou sans habitat dans l'ERP.
+    simple = _auth(api, "r@x.y")
+    _, sien = _scenario(api, simple)
+    assert api.get("/livraisons/habitats", headers=simple).status_code == 403
+    _livrer(api, simple, sien["id"], code=403)
+    sans = _designer(api, "sans@x.y")
+    _, sien = _scenario(api, sans)
+    assert api.get("/livraisons/habitats", headers=sans).json() == []
+    _livrer(api, sans, sien["id"], code=422)
+    assert len(erp.recus) == 1
 
 
 def test_refus_panne_et_jeton_expire(api, erp):  # noqa: F811
-    h = _auth(api, "p@x.y")
+    h = _designer(api, "p@x.y")
     _, sc = _scenario(api, h)
     _guilde(api, h, sc["id"], CERCLE)
     erp.refus = "Ces guildes sont inconnues. Rien n'a été livré."
@@ -159,5 +179,5 @@ def test_refus_panne_et_jeton_expire(api, erp):  # noqa: F811
     liees = api.get(f"/scenarios/{sc['id']}/ressources-liees", headers=h).json()["par_reference"]
     assert not any(liees.values())
     erp.panne = True
-    r = api.get(f"/scenarios/{sc['id']}/livraisons/etapes", headers=h)
+    r = api.get("/livraisons/habitats", headers=h)
     assert r.status_code == 502 and "injoignable" in r.json()["detail"]

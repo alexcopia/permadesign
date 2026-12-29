@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { ScenarioDetail } from '../api/client'
-import { useCreerVersion, usePropositionVersion, useVersions } from '../api/hooks'
+import { useCreerVersion, useEstDesigner, usePropositionVersion, useVersions } from '../api/hooks'
 import { useSuffixeTerritoire } from '../state/contexteTerritoire'
 import { LivraisonModal } from './LivraisonModal'
 
 // Versions d'un scénario : instantanés immuables, nommés et numérotés, pour
 // suivre les évolutions d'un projet client. Création (rôle éditeur) et
-// historique, avec les livraisons à l'ERP de chaque version.
+// historique, avec les exports de chaque version vers l'ERP.
 export function VersionsModal({
   scenario,
   peutCreer,
@@ -19,6 +19,7 @@ export function VersionsModal({
   onFermer: () => void
 }) {
   const suffixe = useSuffixeTerritoire()
+  const estDesigner = useEstDesigner()
   const { data: versions } = useVersions(scenario.id)
   const { data: proposition } = usePropositionVersion(scenario.id)
   const creer = useCreerVersion(scenario.id, scenario.terrain_id)
@@ -29,7 +30,7 @@ export function VersionsModal({
   const [description, setDescription] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  // Version à livrer (fenêtre de livraison ouverte depuis l'historique).
+  // Version à exporter (fenêtre d'export ouverte depuis l'historique).
   const [aLivrer, setALivrer] = useState<number | null>(null)
 
   const valider = () => {
@@ -114,7 +115,7 @@ export function VersionsModal({
                 {v.description && <p>{v.description}</p>}
                 {v.livraisons.map((l) => (
                   <span key={l.id} className="version-livraison" title={l.livrable_id ?? undefined}>
-                    Livrée : {l.etape_libelle}
+                    Exportée : {l.habitat_libelle}
                     {l.indice ? `, indice ${l.indice}` : ''} ·{' '}
                     {new Date(l.livre_le).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}
                   </span>
@@ -124,14 +125,14 @@ export function VersionsModal({
                   {v.auteur ? ` · ${v.auteur}` : ''}
                 </span>
               </div>
-              {peutCreer && (
+              {peutCreer && estDesigner && (
                 <button
                   type="button"
                   className="bouton-lien"
                   onClick={() => setALivrer(v.id)}
-                  title="Livrer cette version à l’ERP"
+                  title="Exporter cette version vers un habitat de l’ERP"
                 >
-                  Livrer…
+                  Exporter…
                 </button>
               )}
               {scenario.version_consultee?.id === v.id ? (

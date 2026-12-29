@@ -1,5 +1,5 @@
 import type { components } from '../types/api'
-import { getToken, jetonRemplace, setToken } from './token'
+import { estVisiteur, getToken, jetonRemplace, setToken } from './token'
 
 export type Utilisateur = components['schemas']['UserOut']
 export type TokenReponse = components['schemas']['TokenOut']
@@ -53,7 +53,7 @@ export type GuildeModele = components['schemas']['GuildeModeleOut']
 export type RendementSnapshot = components['schemas']['RendementSnapshotOut']
 export type CaptureTerrain = components['schemas']['GeometrieSnapshotOut']
 export type Ecart = components['schemas']['EcartOut']
-export type EtapeLivraison = components['schemas']['EtapeOut']
+export type HabitatErp = components['schemas']['HabitatOut']
 export type LivraisonCreate = components['schemas']['LivraisonCreate']
 export type LivraisonResultat = components['schemas']['LivraisonResultatOut']
 export type RessourceLiee = components['schemas']['RessourceLieeOut']
@@ -148,7 +148,7 @@ async function envoyer(path: string, init?: RequestInit): Promise<Response> {
     // (uniquement si un jeton existait — une tentative de login qui échoue ne
     // doit pas déclencher ce comportement). Jeton remplacé entre-temps
     // (changement de mot de passe, ici ou dans un autre onglet) : on le garde.
-    if (response.status === 401 && token && token === getToken()) {
+    if (response.status === 401 && token && token === getToken() && !estVisiteur()) {
       if (!jetonRemplace()) setToken(null)
       window.location.reload()
     }
@@ -405,9 +405,8 @@ export const api = {
     request<DetailRessource>(
       `/scenarios/${scenarioId}/ressources-liees/detail?ressource_id=${encodeURIComponent(ressourceId)}`,
     ),
-  // Livraison d'une version à l'ERP (étapes fournies par l'ERP).
-  etapesLivraison: (scenarioId: number) =>
-    request<EtapeLivraison[]>(`/scenarios/${scenarioId}/livraisons/etapes`),
+  // Export d'une version vers un habitat de l'ERP (réservé aux designers).
+  habitatsErp: () => request<HabitatErp[]>('/livraisons/habitats'),
   livrer: (scenarioId: number, data: LivraisonCreate) =>
     request<LivraisonResultat>(`/scenarios/${scenarioId}/livraisons`, {
       method: 'POST',

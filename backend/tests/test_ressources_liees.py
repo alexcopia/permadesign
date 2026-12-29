@@ -1,7 +1,7 @@
 """Ressources liées par l'ERP (spec 10.5) : résumé en cache, détail à la
 demande, mode dégradé quand l'ERP est injoignable."""
 
-from test_mnt import _auth, api  # noqa: F401 (fixture)
+from test_mnt import _designer, api  # noqa: F401 (fixture)
 from test_versions import POS, _element
 
 
@@ -9,12 +9,12 @@ def _scenario_livre(api, h):  # noqa: F811
     t = api.post("/terrains", json={"nom": "Projet", **POS}, headers=h).json()
     sc = api.post(f"/terrains/{t['id']}/scenarios", json={"nom": "S"}, headers=h).json()
     e = _element(api, h, sc["id"], 1)
-    refs = api.post(f"/scenarios/{sc['id']}/livraisons", json={"etape_id": "APS"}, headers=h).json()
+    refs = api.post(f"/scenarios/{sc['id']}/livraisons", json={"habitat_id": "simulation-1"}, headers=h).json()
     return sc, e, refs["references_attribuees"][str(e["id"])]
 
 
 def test_resume_en_cache_et_detail(api, monkeypatch):  # noqa: F811
-    h = _auth(api, "p@x.y")
+    h = _designer(api, "p@x.y")
     sc, _, ref = _scenario_livre(api, h)
     url = f"/scenarios/{sc['id']}/ressources-liees"
     r = api.get(url, headers=h).json()
@@ -30,7 +30,7 @@ def test_resume_en_cache_et_detail(api, monkeypatch):  # noqa: F811
 
 
 def test_detail_a_la_demande(api):  # noqa: F811
-    h = _auth(api, "p@x.y")
+    h = _designer(api, "p@x.y")
     t = api.post("/terrains", json={"nom": "Projet", **POS}, headers=h).json()
     sc = api.post(f"/terrains/{t['id']}/scenarios", json={"nom": "S"}, headers=h).json()
     # Guilde implantée importée de PermaGuild : référence déjà connue de l'ERP.
@@ -53,7 +53,7 @@ def test_detail_a_la_demande(api):  # noqa: F811
 
 
 def test_cache_frais_non_redemande(api, monkeypatch):  # noqa: F811
-    h = _auth(api, "p@x.y")
+    h = _designer(api, "p@x.y")
     sc, _, ref = _scenario_livre(api, h)
     url = f"/scenarios/{sc['id']}/ressources-liees"
     premiere = api.get(url, headers=h).json()["synchronise_le"]

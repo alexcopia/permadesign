@@ -2,16 +2,18 @@ from abc import ABC, abstractmethod
 
 
 class LivraisonErpPort(ABC):
-    """Livraison de versions à l'ERP (spec 10.3). L'ERP est maître du
-    processus : il fournit les étapes, PermaDesign ne les interprète pas."""
+    """Export de versions vers l'ERP (spec 10.3). `designer` : adresse de qui exporte.
+    L'ERP décide des habitats qui lui sont ouverts, puis de la suite (affichage au
+    client, projet, étape) : PermaDesign n'en sait rien."""
 
     @abstractmethod
-    def etapes(self, terrain: dict) -> list[dict]:
-        """-> [{id, libelle}] étapes proposées par l'ERP pour ce projet."""
+    def habitats(self, designer: str) -> list[dict]:
+        """-> [{id, libelle}] habitats où ce designer peut exporter."""
 
     @abstractmethod
-    def livrer(self, livrable: dict) -> dict:
+    def livrer(self, livrable: dict, designer: str) -> dict:
         """Publie un livrable (immuable côté ERP). `livrable["implantations"]` : les
         guildes dessinées, que l'ERP crée dans PermaGuild si elles n'y sont pas encore.
-        -> {livrable_id, etape_id, etape_libelle, indice, references: {element_id: reference_externe}}
+        `livrable["lien"]` : chemin relatif qui ouvre cette version en lecture.
+        -> {livrable_id, habitat_id, habitat_libelle, indice, references: {element_id: reference_externe}}
         (références nouvelles : premier passage, ou objet recréé)."""

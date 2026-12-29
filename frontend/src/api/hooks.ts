@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 
 import {
   api,
+  ErreurApi,
   type AnnotationUpdate,
   type ClimatSaisie,
   type Commentaire,
@@ -29,7 +30,7 @@ import { attendreRelecture, elementEnCache, retenirSaisie } from '../state/saisi
 import { useUIStore } from '../state/uiStore'
 import { type EtatCommentairesElement, etatsCommentairesParElement } from '../utils/commentaires'
 import { ZONE_SOL } from '../utils/sols'
-import { getToken, setToken } from './token'
+import { estVisiteur, getToken, setToken } from './token'
 
 // --- Authentification & profil ---
 
@@ -37,10 +38,15 @@ export function useMe() {
   return useQuery({
     queryKey: ['me'],
     queryFn: api.moi,
-    enabled: getToken() !== null,
+    enabled: getToken() !== null && !estVisiteur(),
     retry: false,
     staleTime: Infinity,
   })
+}
+
+// Peut exporter vers l'ERP (droit accordé par un administrateur, vérifié par le serveur).
+export function useEstDesigner(): boolean {
+  return useMe().data?.est_designer ?? false
 }
 
 export function useLogin() {
@@ -384,6 +390,8 @@ export function useScenarioVersion(scenarioId: number, versionId: number | null)
     queryFn: () => api.obtenirScenarioVersion(scenarioId, versionId!),
     enabled: versionId !== null,
     staleTime: Infinity,
+    // Un refus ne change pas en insistant.
+    retry: (essais, e) => !(e instanceof ErreurApi && e.statut < 500) && essais < 3,
   })
 }
 
@@ -482,6 +490,7 @@ export function useRessourcesLiees(scenarioId: number) {
   return useQuery({
     queryKey: ['scenarios', scenarioId, 'ressources-liees'],
     queryFn: () => api.ressourcesLiees(scenarioId),
+    enabled: !estVisiteur(),
     staleTime: 60_000,
   })
 }
@@ -524,12 +533,8 @@ export function useDetailRessource(scenarioId: number, ressourceId: string | nul
 }
 
 // Étapes de livraison proposées par l'ERP (maître du processus).
-export function useEtapesLivraison(scenarioId: number) {
-  return useQuery({
-    queryKey: ['scenarios', scenarioId, 'livraisons', 'etapes'],
-    queryFn: () => api.etapesLivraison(scenarioId),
-    staleTime: 5 * 60_000,
-  })
+export function useHabitatsErp() {
+  return useQuery({ queryKey: ['livraisons', 'habitats'], queryFn: api.habitatsErp, staleTime: 60_000, retry: false })
 }
 
 // Livre une version à l'ERP (l'état actuel par défaut ; une version peut être
